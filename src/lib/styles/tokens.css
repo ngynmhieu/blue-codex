@@ -1,0 +1,38 @@
+:root {
+  --night-000: #080c1d;
+  --night-100: #0e1530;
+  --night-200: #17203d;
+  --night-300: #1e2a52;
+  --field-700: #121c66;
+  --field-500: #1f2f9c;
+  --line: #2a3557;
+  --line-strong: #5e6eab;
+  --lapis: #7f8fd6;
+  --ink: #ece6d6;
+  --ink-muted: #a9b0c8;
+  --ink-faint: #8088a6;
+  --gold: #d9ae55;
+  --gold-bright: #f0c977;
+  --gold-deep: #6b5527;
+  --gold-wash: #231f15;
+  --on-gold: #1a1408;
+  --ok: #7fd1a3;
+  --warn: #e8a06a;
+  --paper-white: #ffffff;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-24: 96px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-ui: "Mona Sans", "Segoe UI", system-ui, sans-serif;
+  --font-read: Literata, Georgia, serif;
+  --font-code: "JetBrains Mono", Consolas, monospace;
+}

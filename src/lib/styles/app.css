@@ -1,0 +1,19 @@
+@import "@fontsource/cormorant-garamond/400.css";
+@import "@fontsource/cormorant-garamond/500.css";
+@import "@fontsource/cormorant-garamond/600.css";
+@import "@fontsource-variable/literata/wght.css";
+@import "@fontsource-variable/literata/wght-italic.css";
+@import "@fontsource-variable/mona-sans/wdth.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "./tokens.css";
+@import "./components.css";
+
+html, body { height: 100%; }
+body { background: var(--night-100); font-family: var(--font-ui); }
+
+/* Fontsource variable packages register "Mona Sans Variable" / "Literata Variable";
+   tokens.css keeps the design system's family names, so prepend the bundled names. */
+:root {
+  --font-ui: "Mona Sans Variable", "Mona Sans", "Segoe UI", system-ui, sans-serif;
+  --font-read: "Literata Variable", Literata, Georgia, serif;
+}
