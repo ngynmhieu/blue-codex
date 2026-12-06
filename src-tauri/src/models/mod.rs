@@ -5,5 +5,5 @@ pub mod runner;
 
 pub use config::{load_configs, ConfigError, ModelConfig, Role};
 pub use download::{download, DownloadError};
-pub use resolve::{resolve, ModelLocation, SearchPaths};
+pub use resolve::{normalize_endpoint, resolve, ModelLocation, SearchPaths};
 pub use runner::{Endpoint, ModelRunner, RunnerError, ServerProcess, SidecarSpawner, Spawner, DEFAULT_HEALTH_TIMEOUT};

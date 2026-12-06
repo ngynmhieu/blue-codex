@@ -96,7 +96,7 @@ pub fn app_paths(
         settings_file: app_data_dir.join("settings.json"),
         sidecar_exe: exe_dir.join("llama-server.exe"),
         dll_dir,
-        eval_dir: eval_dir(app_data_dir, dev_manifest_dir),
+        eval_dir: eval_dir(app_data_dir),
     }
 }
 
@@ -172,7 +172,7 @@ mod tests {
                 settings_file: data.join("settings.json"),
                 sidecar_exe: res.join("llama-server.exe"),
                 dll_dir: res.clone(),
-                eval_dir: dev.join("..").join("data").join("eval"),
+                eval_dir: data.join("eval"),
             }
         );
     }
@@ -189,6 +189,7 @@ mod tests {
         assert_eq!(p.configs_dir, dev.join("..").join("models"));
         assert_eq!(p.dll_dir, dev.join("binaries"));
         assert_eq!(p.sidecar_exe, res.join("llama-server.exe"));
+        assert_eq!(p.eval_dir, data.join("eval"), "eval data never lives in the source tree");
 
         let release = app_paths(&res, &data, &res, None);
         assert_eq!(release.configs_dir, res.join("models"));

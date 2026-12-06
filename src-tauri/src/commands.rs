@@ -2,7 +2,7 @@
 //! Errors are plain strings the UI shows next to what they concern.
 
 use crate::eval::{
-    judging, load_fixture, rating_from_labels, run_models, run_stamp, summarize, AppModelHost, EvalRun, JudgeItem,
+    judging, rating_from_labels, run_models, run_stamp, summarize, AppModelHost, EvalRun, JudgeItem,
     LabelRating, ModelSummary,
 };
 use crate::models::{self, resolve, ModelConfig, ModelLocation, Role, SearchPaths};
@@ -95,11 +95,12 @@ pub fn set_model_file(state: State<'_, AppState>, id: String, path: PathBuf) -> 
     })
 }
 
-/// `None` or a blank URL removes the override.
+/// `None` or a blank URL removes the override. The URL is stored as the
+/// server's base address (see `normalize_endpoint`).
 #[tauri::command]
 pub fn set_model_endpoint(state: State<'_, AppState>, id: String, url: Option<String>) -> Result<(), String> {
     state.config(&id)?;
-    let url = url.map(|u| u.trim().to_string()).filter(|u| !u.is_empty());
+    let url = url.as_deref().and_then(models::normalize_endpoint);
     if let Some(u) = &url
         && !(u.starts_with("http://") || u.starts_with("https://"))
     {
@@ -217,8 +218,7 @@ pub fn run_eval(app: AppHandle, state: State<'_, AppState>, models: Vec<String>)
             return Err(format!("{} is listed twice", cfg.name));
         }
     }
-    let fixture = state.eval.fixture_path();
-    let lines = load_fixture(&fixture).map_err(|e| format!("The test lines could not be read: {e}"))?;
+    let lines = state.eval.load_lines()?;
     if state.eval_running.swap(true, Ordering::SeqCst) {
         return Err("A model test is already running.".into());
     }
@@ -269,7 +269,7 @@ pub fn list_eval_runs(state: State<'_, AppState>) -> Vec<EvalRunInfo> {
 #[tauri::command]
 pub fn get_judging(state: State<'_, AppState>, run_id: String) -> Result<Vec<JudgeItem>, String> {
     let run = state.eval.load_run(&run_id)?;
-    let lines = load_fixture(&state.eval.fixture_path()).map_err(|e| e.to_string())?;
+    let lines = state.eval.load_lines()?;
     Ok(judging(&run, &lines, &state.eval.load_ratings(&run_id)?))
 }
 

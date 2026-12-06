@@ -23,6 +23,19 @@ pub enum RunnerError {
     Cancelled(String),
 }
 
+/// What to show when the server died during load: its stderr, or failing
+/// that its exit code (hex for NTSTATUS-like codes such as 0xC0000135).
+fn exit_message(stderr: String, code: Option<i32>) -> String {
+    if !stderr.is_empty() {
+        return stderr;
+    }
+    match code {
+        Some(c) if (c as u32) >= 0xC000_0000 => format!("no output, exit code 0x{:08X}", c as u32),
+        Some(c) => format!("no output, exit code {c}"),
+        None => "no output".into(),
+    }
+}
+
 fn tail_suffix(stderr: &str) -> String {
     if stderr.is_empty() { String::new() } else { format!(": {stderr}") }
 }
@@ -39,6 +52,8 @@ pub trait ServerProcess: Send {
     fn kill(&mut self);
     fn has_exited(&mut self) -> bool;
     fn stderr_tail(&self) -> String;
+    /// The exit code once the process has exited, if known.
+    fn exit_code(&self) -> Option<i32>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,7 +134,8 @@ impl ModelRunner {
             ModelLocation::Missing => return Err(RunnerError::Missing(cfg.id.clone())),
             ModelLocation::Endpoint(url) => {
                 self.kill_locked(&mut state).await;
-                return Ok(Endpoint { base_url: url.clone(), model_id: cfg.id.clone() });
+                let model_id = self.served_model(url).await.unwrap_or_else(|| cfg.id.clone());
+                return Ok(Endpoint { base_url: url.clone(), model_id });
             }
             ModelLocation::File(path) => path,
         };
@@ -162,7 +178,10 @@ impl ModelRunner {
                 kill_off_runtime(process).await;
                 return Err(RunnerError::Cancelled(cfg.id.clone()));
             }
-            Health::Exited => return Err(RunnerError::Exited(kill_off_runtime(process).await)),
+            Health::Exited => {
+                let code = process.exit_code();
+                return Err(RunnerError::Exited(exit_message(kill_off_runtime(process).await, code)));
+            }
             Health::TimedOut => {
                 let stderr = kill_off_runtime(process).await;
                 return Err(RunnerError::HealthTimeout { waited: self.health_timeout, stderr });
@@ -209,6 +228,17 @@ impl ModelRunner {
                 return;
             }
             notified.await;
+        }
+    }
+
+    /// The model name a running server answers to: its only entry in
+    /// `GET /v1/models`. `None` if the list cannot be read or has 0 or 2+ models.
+    async fn served_model(&self, base_url: &str) -> Option<String> {
+        let resp = self.http.get(format!("{base_url}/v1/models")).send().await.ok()?;
+        let list: serde_json::Value = resp.error_for_status().ok()?.json().await.ok()?;
+        match list["data"].as_array()?.as_slice() {
+            [only] => only["id"].as_str().map(str::to_string),
+            _ => None,
         }
     }
 
@@ -391,7 +421,7 @@ impl Spawner for SidecarSpawner {
             }
             let _ = done_tx.send(());
         });
-        Ok(Box::new(SidecarProcess { child, tail, reader_done: done_rx, reaped: false }))
+        Ok(Box::new(SidecarProcess { child, tail, reader_done: done_rx, status: None }))
     }
 }
 
@@ -399,7 +429,8 @@ struct SidecarProcess {
     child: Child,
     tail: Arc<Mutex<VecDeque<String>>>,
     reader_done: mpsc::Receiver<()>,
-    reaped: bool,
+    /// Set once the process has been reaped.
+    status: Option<std::process::ExitStatus>,
 }
 
 impl SidecarProcess {
@@ -412,27 +443,31 @@ impl SidecarProcess {
 
 impl ServerProcess for SidecarProcess {
     fn kill(&mut self) {
-        if !self.reaped {
+        if self.status.is_none() {
             let _ = self.child.kill();
-            let _ = self.child.wait();
-            self.reaped = true;
+            // A failed wait still counts as reaped: there is nothing left to wait for.
+            self.status = Some(self.child.wait().unwrap_or_else(|_| std::process::ExitStatus::default()));
         }
         self.drain_stderr();
     }
 
     /// Never blocks: called from the health loop on the async runtime.
     fn has_exited(&mut self) -> bool {
-        if self.reaped {
+        if self.status.is_some() {
             return true;
         }
         match self.child.try_wait() {
-            Ok(Some(_)) => {
-                self.reaped = true;
+            Ok(Some(status)) => {
+                self.status = Some(status);
                 true
             }
             Ok(None) => false,
             Err(_) => true,
         }
+    }
+
+    fn exit_code(&self) -> Option<i32> {
+        self.status.and_then(|s| s.code())
     }
 
     fn stderr_tail(&self) -> String {
@@ -463,6 +498,8 @@ mod tests {
         Serve,
         /// Exits at once with stderr text.
         Exit(&'static str),
+        /// Exits at once with this code and no stderr, like a missing DLL.
+        Crash(i32),
         /// Stays alive but never answers.
         Hang,
     }
@@ -510,7 +547,11 @@ mod tests {
             };
             Ok(Box::new(FakeProcess {
                 n,
-                exited: matches!(self.behaviour, Behaviour::Exit(_)),
+                exited: matches!(self.behaviour, Behaviour::Exit(_) | Behaviour::Crash(_)),
+                code: match self.behaviour {
+                    Behaviour::Crash(c) => Some(c),
+                    _ => None,
+                },
                 stderr: match self.behaviour {
                     Behaviour::Exit(s) => s.to_string(),
                     _ => String::new(),
@@ -525,6 +566,7 @@ mod tests {
     struct FakeProcess {
         n: usize,
         exited: bool,
+        code: Option<i32>,
         stderr: String,
         server: Option<HealthServer>,
         kill_delay: Duration,
@@ -545,6 +587,9 @@ mod tests {
         }
         fn stderr_tail(&self) -> String {
             self.stderr.clone()
+        }
+        fn exit_code(&self) -> Option<i32> {
+            self.code
         }
     }
 
@@ -738,6 +783,18 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn exit_without_stderr_reports_the_exit_code() {
+        // STATUS_DLL_NOT_FOUND, as Windows reports it.
+        let sp = FakeSpawner::new(Behaviour::Crash(0xC000_0135_u32 as i32));
+        let err = ModelRunner::new(sp, LONG).ensure(&cfg("a"), &file("a.gguf")).await.unwrap_err();
+        assert_eq!(err.to_string(), "llama-server exited: no output, exit code 0xC0000135");
+
+        let sp = FakeSpawner::new(Behaviour::Crash(1));
+        let err = ModelRunner::new(sp, LONG).ensure(&cfg("a"), &file("a.gguf")).await.unwrap_err();
+        assert_eq!(err.to_string(), "llama-server exited: no output, exit code 1");
+    }
+
+    #[tokio::test]
     async fn ensure_times_out() {
         let sp = FakeSpawner::new(Behaviour::Hang);
         let timeout = Duration::from_millis(300);
@@ -752,17 +809,43 @@ mod tests {
         assert_eq!(runner.current(), None);
     }
 
+    async fn models_server(ids: &[&str]) -> wiremock::MockServer {
+        use wiremock::matchers::{method, path};
+        let server = wiremock::MockServer::start().await;
+        let data: Vec<_> = ids.iter().map(|id| serde_json::json!({ "id": id, "object": "model" })).collect();
+        wiremock::Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(serde_json::json!({ "object": "list", "data": data })))
+            .mount(&server)
+            .await;
+        server
+    }
+
     #[tokio::test]
     async fn endpoint_location_needs_no_process() {
         let sp = FakeSpawner::new(Behaviour::Serve);
         let runner = ModelRunner::new(sp.clone(), LONG);
-        let loc = ModelLocation::Endpoint("http://192.168.1.5:8080".into());
+        // Port 1 is never listening: the model list cannot be read, so the config id is sent.
+        let loc = ModelLocation::Endpoint("http://127.0.0.1:1".into());
         let ep = runner.ensure(&cfg("remote"), &loc).await.unwrap();
-        assert_eq!(
-            ep,
-            Endpoint { base_url: "http://192.168.1.5:8080".into(), model_id: "remote".into() }
-        );
+        assert_eq!(ep, Endpoint { base_url: "http://127.0.0.1:1".into(), model_id: "remote".into() });
         assert!(sp.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn endpoint_uses_the_served_model_name_when_there_is_exactly_one() {
+        let runner = ModelRunner::new(FakeSpawner::new(Behaviour::Serve), LONG);
+        let one = models_server(&["Qwen3.8-27B-UD-Q3_K_XL.gguf"]).await;
+        let ep = runner.ensure(&cfg("qwen3.8-27b"), &ModelLocation::Endpoint(one.uri())).await.unwrap();
+        assert_eq!(ep, Endpoint { base_url: one.uri(), model_id: "Qwen3.8-27B-UD-Q3_K_XL.gguf".into() });
+
+        let two = models_server(&["a", "b"]).await;
+        let ep = runner.ensure(&cfg("qwen3.8-27b"), &ModelLocation::Endpoint(two.uri())).await.unwrap();
+        assert_eq!(ep.model_id, "qwen3.8-27b", "several models: fall back to the config id");
+
+        let none = models_server(&[]).await;
+        let ep = runner.ensure(&cfg("qwen3.8-27b"), &ModelLocation::Endpoint(none.uri())).await.unwrap();
+        assert_eq!(ep.model_id, "qwen3.8-27b");
     }
 
     #[tokio::test]
@@ -896,5 +979,30 @@ mod tests {
         println!("stopped in {:.1}s", stopping.elapsed().as_secs_f64());
         println!("VRAM after stop: {}", vram_used());
         assert_eq!(runner.current(), None);
+    }
+
+    /// Loads Qwen from a path with spaces and Vietnamese characters. Needs a
+    /// hard link to the Qwen GGUF at `%TEMP%\bc-path-test\Mô hình\Qwen 27B.gguf`
+    /// (`mklink /H`, same volume, no extra disk):
+    /// `cargo test --manifest-path src-tauri/Cargo.toml real_unicode_path_starts -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore]
+    async fn real_unicode_path_starts() {
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let bin = manifest.join("binaries");
+        let configs = crate::models::load_configs(&manifest.join("..").join("models")).unwrap();
+        let qwen = configs.into_iter().find(|c| c.id == "qwen3.8-27b").unwrap();
+        let path = std::env::temp_dir().join("bc-path-test").join("Mô hình").join("Qwen 27B.gguf");
+        assert!(path.is_file(), "create the hard link first: {}", path.display());
+
+        let spawner = SidecarSpawner::new(bin.join("llama-server-x86_64-pc-windows-msvc.exe"), bin);
+        let runner = ModelRunner::new(Arc::new(spawner), DEFAULT_HEALTH_TIMEOUT);
+        let started = Instant::now();
+        let result = runner.ensure(&qwen, &ModelLocation::File(path.clone())).await;
+        println!("{} -> {:?} in {:.1}s", path.display(), result, started.elapsed().as_secs_f64());
+        assert_eq!(runner.current().as_deref(), if result.is_ok() { Some("qwen3.8-27b") } else { None });
+        runner.stop().await;
+        assert_eq!(runner.current(), None);
+        result.unwrap_or_else(|e| panic!("{e}"));
     }
 }

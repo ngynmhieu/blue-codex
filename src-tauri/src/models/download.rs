@@ -2,6 +2,7 @@ use super::config::ModelConfig;
 
 use futures_util::StreamExt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 
 
@@ -40,6 +41,21 @@ pub async fn download(
     base_url: &str,
     on_progress: impl Fn(u64, Option<u64>) + Send,
 ) -> Result<PathBuf, DownloadError> {
+    download_with_read_timeout(cfg, dest_dir, base_url, READ_TIMEOUT, on_progress).await
+}
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+/// A read that waits this long without a byte fails the download.
+const READ_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// `download` with the stall limit as a parameter, so tests can shorten it.
+pub(crate) async fn download_with_read_timeout(
+    cfg: &ModelConfig,
+    dest_dir: &Path,
+    base_url: &str,
+    read_timeout: Duration,
+    on_progress: impl Fn(u64, Option<u64>) + Send,
+) -> Result<PathBuf, DownloadError> {
     let repo = cfg.hf_repo.as_deref().ok_or(DownloadError::MissingRepo)?;
     let file = cfg.gguf_file.as_deref().ok_or(DownloadError::MissingFile)?;
     let url = format!("{}/{}/resolve/main/{}", base_url.trim_end_matches('/'), repo, file);
@@ -53,7 +69,10 @@ pub async fn download(
         Err(_) => 0,
     };
 
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(read_timeout)
+        .build()?;
     let mut resp = send(&client, &url, offset).await?;
     if resp.status().as_u16() == 416 && offset > 0 {
         // The .part is not a valid prefix of the remote file; start over.
@@ -87,7 +106,14 @@ pub async fn download(
     on_progress(written, total);
     let mut stream = resp.bytes_stream();
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk?;
+        let chunk = match chunk {
+            Ok(c) => c,
+            Err(e) => {
+                // Keep what arrived so the next attempt resumes from it.
+                out.flush().await.map_err(io_err(&part_path))?;
+                return Err(e.into());
+            }
+        };
         out.write_all(&chunk).await.map_err(io_err(&part_path))?;
         written += chunk.len() as u64;
         on_progress(written, total);
@@ -230,6 +256,49 @@ mod tests {
         assert!(res.is_err());
         assert!(tmp.path().join("model.gguf.part").exists());
         assert!(!tmp.path().join("model.gguf").exists());
+    }
+
+    /// Sends headers and the first 100 of 1000 bytes, then goes silent while
+    /// keeping the connection open until the returned sender is dropped.
+    fn stalling_server() -> (String, std::sync::mpsc::Sender<()>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = s.read(&mut buf);
+            let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n");
+            let _ = s.write_all(&[7u8; 100]);
+            let _ = s.flush();
+            let _ = rx.recv_timeout(std::time::Duration::from_secs(60));
+        });
+        (url, tx)
+    }
+
+    #[tokio::test]
+    async fn download_that_stalls_fails_keeps_part_and_frees_the_model() {
+        let (url, _hold) = stalling_server();
+        let tmp = tempfile::tempdir().unwrap();
+        let downloads = crate::state::Downloads::default();
+        let model = cfg(Some("org/repo"), Some("model.gguf"));
+        let result = {
+            let _guard = downloads.begin("m").unwrap();
+            let run = download_with_read_timeout(
+                &model,
+                tmp.path(),
+                &url,
+                Duration::from_millis(300),
+                |_, _| {},
+            );
+            tokio::time::timeout(Duration::from_secs(10), run).await
+        };
+        let result = result.expect("a stalled download must fail, not hang");
+        assert!(matches!(result, Err(DownloadError::Network(_))), "{result:?}");
+        assert_eq!(std::fs::read(tmp.path().join("model.gguf.part")).unwrap(), vec![7u8; 100]);
+        assert!(!tmp.path().join("model.gguf").exists());
+        assert!(downloads.begin("m").is_ok(), "the download guard is released");
     }
 
     #[tokio::test]

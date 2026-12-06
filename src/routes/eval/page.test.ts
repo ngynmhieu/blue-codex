@@ -72,4 +72,34 @@ describe('Model test page', () => {
     expect(await screen.findByRole('region', { name: 'Line 1 of 1' })).toBeInTheDocument();
     expect(invokeMock).toHaveBeenCalledWith('get_judging', { runId: 'r1' });
   });
+
+  it('picks up a run already going when the page opens', async () => {
+    invokeMock.mockImplementation(async (cmd) => {
+      switch (cmd) {
+        case 'list_models':
+          return [qwen];
+        case 'list_eval_runs':
+          return [];
+        case 'eval_running':
+          return true;
+        case 'get_judging':
+          return [line];
+        default:
+          return null;
+      }
+    });
+    render(Page);
+
+    expect(await screen.findByRole('region', { name: 'Test in progress' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Run test' })).not.toBeInTheDocument();
+
+    handlers['eval-progress']({ payload: { model_id: 'qwen3.8-27b', done: 3, total: 30 } });
+    expect(await screen.findByText('3 of 30 lines')).toBeInTheDocument();
+    expect(screen.getByText('Qwen3.8 27B')).toBeInTheDocument();
+
+    handlers['eval-done']({ payload: { run_id: 'r9', error: null } });
+    expect(await screen.findByRole('region', { name: 'Line 1 of 1' })).toBeInTheDocument();
+    expect(invokeMock).toHaveBeenCalledWith('get_judging', { runId: 'r9' });
+    expect(invokeMock).not.toHaveBeenCalledWith('run_eval', expect.anything());
+  });
 });

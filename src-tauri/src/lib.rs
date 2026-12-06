@@ -4,6 +4,7 @@ pub mod llm;
 pub mod models;
 pub mod settings;
 pub mod state;
+pub mod util;
 
 use state::{app_paths, AppState};
 use std::time::Duration;
@@ -15,7 +16,6 @@ const EXIT_STOP_LIMIT: Duration = Duration::from_secs(3);
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let exe = std::env::current_exe()?;

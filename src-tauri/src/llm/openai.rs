@@ -15,7 +15,9 @@ pub struct OpenAiCompatible {
 
 impl OpenAiCompatible {
     pub fn new(base_url: String, model: String, extra: Option<Value>) -> Self {
+        // Local or LAN servers only: a system proxy would swallow these requests.
         let client = reqwest::Client::builder()
+            .no_proxy()
             .timeout(Duration::from_secs(120))
             .build()
             .expect("reqwest client");

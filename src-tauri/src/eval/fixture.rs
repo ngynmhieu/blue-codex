@@ -110,12 +110,14 @@ mod tests {
         assert!(matches!(load_fixture(&path), Err(FixtureError::Parse { line: 1, .. })));
     }
 
-    /// Checks the hand-made fixture in `data/eval` (not in git):
+    /// Checks the hand-made fixture in the app data folder
+    /// (`%APPDATA%\dev.hieu.bluecodex\eval`, never in git):
     /// `cargo test --manifest-path src-tauri/Cargo.toml real_fixture_is_well_formed -- --ignored`
     #[test]
     #[ignore]
     fn real_fixture_is_well_formed() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("data").join("eval").join("fft-30.jsonl");
+        let app_data = PathBuf::from(std::env::var_os("APPDATA").expect("APPDATA")).join("dev.hieu.bluecodex");
+        let path = crate::eval::eval_dir(&app_data).join("fft-30.jsonl");
         let lines = load_fixture(&path).unwrap();
         assert_eq!(lines.len(), 30);
         for kind in [LineKind::Archaic, LineKind::Address, LineKind::Term] {

@@ -42,17 +42,25 @@ fn find_in_hf_cache(cache: &Path, repo: &str, file: &str) -> Option<PathBuf> {
     dirs.into_iter().map(|d| d.join(file)).find(|p| p.is_file())
 }
 
+/// The server's base address: trimmed, without trailing `/` or `/v1` (the
+/// client adds `/v1/...` itself). `None` when nothing is left.
+pub fn normalize_endpoint(url: &str) -> Option<String> {
+    let url = url.trim().trim_end_matches('/');
+    let url = url.strip_suffix("/v1").unwrap_or(url).trim_end_matches('/');
+    (!url.is_empty()).then(|| url.to_string())
+}
+
 /// Order: settings endpoint, settings file (if it exists), config endpoint,
 /// `app_models_dir/<gguf_file>`, HF cache, else `Missing`.
 pub fn resolve(cfg: &ModelConfig, settings: &Settings, paths: &SearchPaths) -> ModelLocation {
-    if let Some(url) = settings.model_endpoints.get(&cfg.id) {
-        return ModelLocation::Endpoint(url.clone());
+    if let Some(url) = settings.model_endpoints.get(&cfg.id).and_then(|u| normalize_endpoint(u)) {
+        return ModelLocation::Endpoint(url);
     }
     if let Some(p) = settings.model_files.get(&cfg.id).filter(|p| p.is_file()) {
         return ModelLocation::File(p.clone());
     }
-    if let Some(url) = &cfg.endpoint_url {
-        return ModelLocation::Endpoint(url.clone());
+    if let Some(url) = cfg.endpoint_url.as_deref().and_then(normalize_endpoint) {
+        return ModelLocation::Endpoint(url);
     }
     if let Some(file) = &cfg.gguf_file {
         let local = paths.app_models_dir.join(file);
@@ -125,6 +133,23 @@ mod tests {
 
         s.model_endpoints.insert(cfg.id.clone(), "http://set".into());
         assert_eq!(resolve(&cfg, &s, &paths), ModelLocation::Endpoint("http://set".into()));
+    }
+
+    #[test]
+    fn endpoint_urls_are_normalised() {
+        assert_eq!(normalize_endpoint("  http://192.168.1.5:8080/v1/ \n"), Some("http://192.168.1.5:8080".into()));
+        assert_eq!(normalize_endpoint("http://host:8080/"), Some("http://host:8080".into()));
+        assert_eq!(normalize_endpoint("http://host:8080/v1"), Some("http://host:8080".into()));
+        assert_eq!(normalize_endpoint("https://host/api"), Some("https://host/api".into()));
+        assert_eq!(normalize_endpoint("   "), None);
+        assert_eq!(normalize_endpoint("/"), None);
+
+        let mut s = Settings::default();
+        s.model_endpoints.insert("qwen3.8-27b".into(), "http://set/v1/".into());
+        let paths = SearchPaths { app_models_dir: "none".into(), hf_cache_dirs: vec![] };
+        assert_eq!(resolve(&qwen(), &s, &paths), ModelLocation::Endpoint("http://set".into()));
+        let cfg = ModelConfig { endpoint_url: Some("http://cfg/".into()), ..qwen() };
+        assert_eq!(resolve(&cfg, &Settings::default(), &paths), ModelLocation::Endpoint("http://cfg".into()));
     }
 
     #[test]

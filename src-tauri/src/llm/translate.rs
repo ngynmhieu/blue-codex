@@ -198,11 +198,12 @@ pub async fn translate_lines(
         Ok(glosses) => lines
             .iter()
             .map(|l| {
-                glosses
-                    .iter()
-                    .find(|g| g.id == l.id)
+                // One line in, one gloss out: it is that line's, whatever id the model wrote.
+                let only = (lines.len() == 1 && glosses.len() == 1).then(|| &glosses[0]);
+                only.or_else(|| glosses.iter().find(|g| g.id == l.id))
                     .map(|g| {
                         let mut g = g.clone();
+                        g.id = l.id.clone();
                         if g.speaker.is_none() {
                             g.speaker = l.speaker.clone();
                         }
@@ -336,5 +337,19 @@ mod tests {
         assert_eq!(out[1], Err(LineError::Missing));
         assert!(out[2].is_ok());
         assert_eq!(out.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn one_line_one_gloss_with_another_id_is_that_lines_gloss() {
+        let fake = Fake::new(&[&glosses(&["1"])]);
+        let out = translate_lines(&fake, &ctx(), &[line("fft-007", "a")]).await.unwrap();
+        let g = out[0].as_ref().unwrap();
+        assert_eq!((g.id.as_str(), g.vi.as_str()), ("fft-007", "vi-1"));
+        assert_eq!(g.speaker.as_deref(), Some("Ramza"));
+
+        // Two glosses for one line stay ambiguous.
+        let fake = Fake::new(&[&glosses(&["x", "y"])]);
+        let out = translate_lines(&fake, &ctx(), &[line("fft-007", "a")]).await.unwrap();
+        assert_eq!(out[0], Err(LineError::Missing));
     }
 }

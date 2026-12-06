@@ -18,13 +18,10 @@ use std::sync::Arc;
 
 pub const FIXTURE_FILE: &str = "fft-30.jsonl";
 
-/// Debug builds keep the test in the source tree (`data/eval`, gitignored);
-/// release builds use the app data folder.
-pub fn eval_dir(app_data_dir: &Path, dev_manifest_dir: Option<&Path>) -> PathBuf {
-    match dev_manifest_dir {
-        Some(dev) => dev.join("..").join("data").join("eval"),
-        None => app_data_dir.join("eval"),
-    }
+/// The fixture and runs live in the app data folder in every build, never in
+/// the (OneDrive-synced) source tree.
+pub fn eval_dir(app_data_dir: &Path) -> PathBuf {
+    app_data_dir.join("eval")
 }
 
 /// Where runs and their ratings are saved under the eval dir.
@@ -39,6 +36,17 @@ impl EvalStore {
 
     pub fn fixture_path(&self) -> PathBuf {
         self.dir.join(FIXTURE_FILE)
+    }
+
+    /// The fixture's lines, with an error the UI can show as is.
+    pub fn load_lines(&self) -> Result<Vec<EvalLine>, String> {
+        let path = self.fixture_path();
+        load_fixture(&path).map_err(|e| match e {
+            FixtureError::Io { source, .. } if source.kind() == std::io::ErrorKind::NotFound => {
+                format!("The test lines are missing. Put {FIXTURE_FILE} at {}", path.display())
+            }
+            e => format!("The test lines could not be read: {e}"),
+        })
     }
 
     fn runs_dir(&self) -> PathBuf {
@@ -93,17 +101,8 @@ impl EvalStore {
     }
 }
 
-/// Writes a sibling temp file and renames it over `path`, so a crash never
-/// leaves half a file.
 fn write_atomic(path: &Path, value: &impl serde::Serialize) -> Result<(), String> {
-    let fail = |e: std::io::Error| format!("cannot write {}: {e}", path.display());
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(fail)?;
-    }
-    let json = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, json).map_err(fail)?;
-    std::fs::rename(&tmp, path).map_err(fail)
+    crate::util::write_atomic(path, value).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
 /// The real host: finds the model, starts it on the GPU (stopping whatever
@@ -130,11 +129,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn eval_dir_is_source_tree_in_debug_and_app_data_in_release() {
-        let data = Path::new("C:/Users/Hiếu/AppData/Roaming/blue-codex");
-        let dev = Path::new("D:/src/blue-codex/src-tauri");
-        assert_eq!(eval_dir(data, Some(dev)), dev.join("..").join("data").join("eval"));
-        assert_eq!(eval_dir(data, None), data.join("eval"));
+    fn eval_dir_is_in_app_data() {
+        let data = Path::new("C:/Users/Hiếu/AppData/Roaming/dev.hieu.bluecodex");
+        assert_eq!(eval_dir(data), data.join("eval"));
+    }
+
+    #[test]
+    fn missing_fixture_says_where_to_put_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = EvalStore::new(tmp.path().join("Dữ liệu").join("eval"));
+        let want = tmp.path().join("Dữ liệu").join("eval").join("fft-30.jsonl");
+        assert_eq!(
+            store.load_lines().unwrap_err(),
+            format!("The test lines are missing. Put fft-30.jsonl at {}", want.display())
+        );
+
+        std::fs::create_dir_all(want.parent().unwrap()).unwrap();
+        std::fs::write(&want, "{ not json").unwrap();
+        assert!(store.load_lines().unwrap_err().starts_with("The test lines could not be read: "));
     }
 
     #[test]
@@ -177,7 +189,8 @@ mod tests {
         use crate::models::{SidecarSpawner, DEFAULT_HEALTH_TIMEOUT};
         let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let bin = manifest.join("binaries");
-        let store = EvalStore::new(eval_dir(Path::new("unused"), Some(&manifest)));
+        let app_data = PathBuf::from(std::env::var_os("APPDATA").expect("APPDATA")).join("dev.hieu.bluecodex");
+        let store = EvalStore::new(eval_dir(&app_data));
         let lines = load_fixture(&store.fixture_path()).unwrap();
         let spawner = SidecarSpawner::new(bin.join("llama-server-x86_64-pc-windows-msvc.exe"), bin);
         let runner = Arc::new(ModelRunner::new(Arc::new(spawner), DEFAULT_HEALTH_TIMEOUT));

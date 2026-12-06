@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import {
     errorText,
+    evalRunning,
     evalSummary,
     getJudging,
     listEvalRuns,
@@ -32,8 +33,9 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
 
-  // The run in progress.
-  let running = $state<{ id: string; models: string[]; started: number } | null>(null);
+  // The run in progress. A run found already going when the page opened has
+  // no id and no model list here: its models show as their progress arrives.
+  let running = $state<{ id: string | null; models: string[]; started: number } | null>(null);
   let progress = $state<Record<string, EvalProgress>>({});
   let current = $state<string | null>(null);
   let now = $state(Date.now());
@@ -68,8 +70,12 @@
   // `eval-done` events not matched to the run on screen yet.
   const finished = new Map<string, EvalDone>();
 
+  const runningModels = $derived(
+    running ? (running.models.length > 0 ? running.models : Object.keys(progress)) : null,
+  );
+
   function finish(d: EvalDone) {
-    if (running?.id !== d.run_id) {
+    if (running?.id !== d.run_id && !(running && running.id === null)) {
       finished.set(d.run_id, d);
       return;
     }
@@ -133,6 +139,13 @@
     }).then(keep);
     onEvalDone(finish).then(keep);
     attempt(refresh);
+    // A test started before this page opened (it runs on in the background).
+    attempt(async () => {
+      if ((await evalRunning()) && !running) {
+        running = { id: null, models: [], started: Date.now() };
+        now = Date.now();
+      }
+    });
     const tick = setInterval(() => {
       if (running) now = Date.now();
     }, 1000);
@@ -160,7 +173,7 @@
     <RunPanel
       models={translators}
       {runs}
-      running={running?.models ?? null}
+      running={runningModels}
       {progress}
       {current}
       elapsedMs={running ? now - running.started : 0}
