@@ -14,6 +14,8 @@ makes a doc wrong, fix the doc in the same change.
 
 | Where | Read when |
 |---|---|
+| `docs/architecture.md` | First, to see the whole system: components, processes, commands, data flow |
+| `docs/adr/` | Before changing anything a decision record covers; add a record for a new architectural choice |
 | `docs/superpowers/HANDOFF.md` | Starting a session: where things stand, decisions already made, rules |
 | `docs/superpowers/specs/` | Product design (the binding authority) |
 | `docs/superpowers/plans/` | Implementation plans, one per phase |
@@ -35,7 +37,8 @@ blue-codex/
 ├─ models/             model configs (JSON data, bundled with the app)
 ├─ scripts/            setup scripts (fetch llama-server)
 ├─ tools/dither/       dithered-image generators + reference images
-├─ docs/superpowers/   spec, plans, handoff (local only, gitignored)
+├─ docs/               architecture.md + adr/ (decision records)
+│  └─ superpowers/     spec, plans, handoff (local only, gitignored)
 └─ data/               personal data, gitignored, never committed
 ```
 

@@ -1,0 +1,38 @@
+# Architecture Decision Records
+
+Why Blue Codex is built the way it is. One decision per file, in Michael
+Nygard's format (Context, Decision, Alternatives, Consequences). The current
+shape of the system is in [`../architecture.md`](../architecture.md).
+
+## How to add one
+
+1. Copy [`template.md`](template.md) to `NNNN-short-title.md` with the next
+   number.
+2. Fill it in; keep it short and free of game text or personal data.
+3. Add a row below, in the same change as the code it explains.
+4. Never rewrite an accepted record. To change a decision, write a new one
+   and set the old one's status to "Superseded by ADR-NNNN".
+
+Write one when a change adds a dependency, a process or a store, moves a
+boundary between modules, or reverses an earlier record.
+
+## Index
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-tauri-svelte-desktop-app.md) | A standalone Tauri 2 + Svelte 5 desktop app | Accepted |
+| [0003](0003-generic-core-adapters-plugins-providers.md) | Generic core with input adapters, game data and model providers | Accepted |
+| [0004](0004-local-models-bundled-llama-server.md) | Local models by default, through a bundled llama-server | Accepted |
+| [0005](0005-one-model-on-the-gpu.md) | One model on the GPU, owned by the ModelRunner | Accepted |
+| [0006](0006-model-configs-as-data-and-lookup-order.md) | Model configs are data; files are found, never bundled | Accepted |
+| [0007](0007-translator-chosen-by-blind-test.md) | The translator is chosen by a blind side-by-side test | Accepted |
+| [0008](0008-structured-llm-output.md) | Structured LLM output with a JSON schema, retried once | Accepted |
+| [0009](0009-personal-data-stays-out-of-the-repo.md) | Personal data and binaries stay out of the repo | Accepted |
+| [0010](0010-feature-modules-frontend-backend.md) | Feature modules on both sides, with docs per module | Accepted |
+| [0011](0011-tauri-commands-and-events.md) | The UI talks to Rust through Tauri commands and events | Accepted |
+| [0012](0012-visual-style.md) | Night-blue and gold design system with dithered imagery | Accepted |
+| [0013](0013-phone-photo-over-lan.md) | Phase 1 input is a phone photo over the home LAN | Accepted (planned) |
+| [0014](0014-automatic-knowledge-no-review-step.md) | Knowledge is built automatically, with no review step | Accepted (planned) |
+| [0015](0015-corrections-mark-glosses-stale.md) | Corrections are stored as examples and mark glosses stale | Accepted (planned) |
+| [0016](0016-storage-sqlite-and-game-folders.md) | SQLite for app state, a plain folder per game | Accepted (planned) |

@@ -42,7 +42,9 @@ and the spec section for the feature in `docs/superpowers/specs/`.
 
 Write `backend/docs/modules/<feature>.md` and
 `frontend/docs/modules/<feature>.md` (Overview, Structure tree, Notes), and
-add them to the map in `.claude/CLAUDE.md`.
+add them to the map in `.claude/CLAUDE.md`. Add the feature's components,
+commands and events to `docs/architecture.md`, and write an ADR in
+`docs/adr/` for any new dependency, process, store or module boundary.
 
 ## 4. Done
 

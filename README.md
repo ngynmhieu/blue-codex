@@ -10,7 +10,7 @@ frontend/   SvelteKit SPA: routes, lib/app (shell), lib/shared, lib/modules/<fea
 backend/    Rust/Tauri: src/app (wiring), src/shared, src/modules/<feature>
 models/     model configs (JSON), bundled with the app
 scripts/    setup scripts
-docs/       spec, plans, handoff
+docs/       architecture.md (system overview) and adr/ (decision records)
 .claude/    agent guide (CLAUDE.md) and project skills
 ```
 

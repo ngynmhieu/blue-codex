@@ -16,7 +16,8 @@ Run from the repo root and read the output; report failures as they are.
      (only `frontend/src/routes` may import `…/pages`);
    - no colour literals in components:
      `grep -rnE "#[0-9a-fA-F]{3,6}" frontend/src --include=*.svelte`.
-5. If docs describe what you changed, they are updated (module docs, CLAUDE.md map).
+5. If docs describe what you changed, they are updated (module docs, CLAUDE.md map,
+   `docs/architecture.md`), and a new architectural choice has an ADR in `docs/adr/`.
 6. Touched the runner, commands or the UI? Check in the app: `npm run dev`.
    Afterwards make sure no `llama-server` is left running
    (`Get-Process llama-server*` in PowerShell).
