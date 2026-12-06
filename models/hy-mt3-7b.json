@@ -1,0 +1,9 @@
+{
+  "id": "hy-mt3-7b",
+  "name": "Hy-MT3 7B",
+  "roles": ["translator"],
+  "hf_repo": "tencent/Hy-MT3-7B-GGUF",
+  "gguf_file": "Hy-MT3-7B-Q8_0.gguf",
+  "n_ctx": 8192,
+  "n_gpu_layers": -1
+}

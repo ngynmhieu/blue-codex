@@ -5,15 +5,14 @@ Written 2026-12-06. Read this first, then the spec and Plan 1.
 ## 1. Where things stand
 
 - **Design: done and approved.** Spec: `docs/superpowers/specs/2026-12-06-blue-codex-phase1-design.md` (commit `cac7829`).
-- **Plan 1: written and committed** (`2c68a2d`): `docs/superpowers/plans/2026-12-06-blue-codex-01-foundation-and-model-test.md`.
-- **Code: none yet.** The repo holds only `docs/`.
-- **Waiting on Hieu:** he has to review Plan 1 and choose how to run it:
-  - **Subagent-driven**, which I recommended: a fresh implementer per task plus a reviewer per task, because later tasks and Plans 2 and 3 depend on the exact interfaces of earlier tasks.
-  - **Native:** the agent builds everything inline, with one review at the end.
-- **Your next step:** confirm Hieu's review and choice, then follow the workflow skills:
-  - Subagent-driven → `superpowers:subagent-driven-development`.
-  - Native → `superpowers:executing-plans`.
-  - Either way, set up a worktree or branch first (`superpowers:using-git-worktrees`); the repo is on `main` with two commits.
+- **Plan 1: implemented** on branch `plan-1-foundation` (subagent-driven, reviewed per task and as a whole): `docs/superpowers/plans/2026-12-06-blue-codex-01-foundation-and-model-test.md`.
+  - The app shell, model settings (find, download, load, external server), the `llama-server` runner and the blind side-by-side model test all work; `README.md` has setup, test and build commands.
+  - App data (settings, models, the eval fixture and runs) lives in `%APPDATA%\dev.hieu.bluecodex\`, never in the repo.
+- **Next: Hieu's Step 6 of Task 7** (the only step of Plan 1 left):
+  1. `npm run tauri dev` → Settings → download Hy-MT3-7B and TranslateGemma-12B.
+  2. Model test → run all three translators, then judge the 30 lines blind.
+  3. Record the Results table (scores and timings only, no game text) in `docs/superpowers/notes/2026-translator-test.md`, and keep the winner as the translator.
+- **Then:** write and run Plan 2 (Prepare) and Plan 3 (Play) with the chosen translator; merge `plan-1-foundation` when Hieu is happy with it.
 
 ## 2. What Blue Codex is
 
