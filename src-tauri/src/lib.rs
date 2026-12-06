@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod eval;
 pub mod llm;
 pub mod models;
 pub mod settings;
@@ -37,6 +38,11 @@ pub fn run() {
             commands::load_model,
             commands::unload_model,
             commands::set_translator,
+            commands::run_eval,
+            commands::list_eval_runs,
+            commands::get_judging,
+            commands::save_rating,
+            commands::eval_summary,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

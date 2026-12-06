@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  type Section = 'library' | 'prepare' | 'play' | 'settings';
+  type Section = 'library' | 'prepare' | 'play' | 'settings' | 'eval';
   let {
     active,
     status,
@@ -42,6 +42,10 @@
 
   <div class="right">
     <a
+      class="link link--small"
+      href="/eval"
+      aria-current={active === 'eval' ? 'page' : undefined}>Model test</a>
+    <a
       class="link"
       href="/settings/models"
       aria-current={active === 'settings' ? 'page' : undefined}>Settings</a>
@@ -75,6 +79,7 @@
     border-bottom: 2px solid transparent;
     transition: color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out);
   }
+  .link--small { font-size: 12px; color: var(--ink-faint); }
   .link:hover { color: var(--ink); }
   .link[aria-current='page'] { color: var(--ink); border-bottom-color: var(--gold); }
   .link:focus-visible, .brand:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }

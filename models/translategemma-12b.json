@@ -5,5 +5,6 @@
   "hf_repo": "bullerwins/translategemma-12b-it-GGUF",
   "gguf_file": "translategemma-12b-it-Q6_K.gguf",
   "n_ctx": 8192,
-  "n_gpu_layers": -1
+  "n_gpu_layers": -1,
+  "extra_args": ["--chat-template", "gemma"]
 }

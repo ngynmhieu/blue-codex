@@ -1,9 +1,11 @@
 //! App state shared by the commands, and where its files live on disk.
 
+use crate::eval::{eval_dir, EvalStore};
 use crate::models::{load_configs, ConfigError, ModelConfig, ModelRunner, SearchPaths, SidecarSpawner, DEFAULT_HEALTH_TIMEOUT};
 use crate::settings::Settings;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -15,6 +17,9 @@ pub struct AppState {
     pub settings: Mutex<Settings>,
     pub runner: Arc<ModelRunner>,
     pub downloads: Downloads,
+    pub eval: Arc<EvalStore>,
+    /// Set while a translator test runs; one at a time.
+    pub eval_running: Arc<AtomicBool>,
 }
 
 impl AppState {
@@ -30,6 +35,8 @@ impl AppState {
             settings: Mutex::new(settings),
             runner: Arc::new(ModelRunner::new(Arc::new(spawner), DEFAULT_HEALTH_TIMEOUT)),
             downloads: Downloads::default(),
+            eval: Arc::new(EvalStore::new(paths.eval_dir.clone())),
+            eval_running: Arc::new(AtomicBool::new(false)),
             paths,
         })
     }
@@ -62,6 +69,8 @@ pub struct AppPaths {
     pub settings_file: PathBuf,
     pub sidecar_exe: PathBuf,
     pub dll_dir: PathBuf,
+    /// The translator test's fixture and runs.
+    pub eval_dir: PathBuf,
 }
 
 /// `dev_manifest_dir` is `CARGO_MANIFEST_DIR` in debug builds: used when the
@@ -87,6 +96,7 @@ pub fn app_paths(
         settings_file: app_data_dir.join("settings.json"),
         sidecar_exe: exe_dir.join("llama-server.exe"),
         dll_dir,
+        eval_dir: eval_dir(app_data_dir, dev_manifest_dir),
     }
 }
 
@@ -162,6 +172,7 @@ mod tests {
                 settings_file: data.join("settings.json"),
                 sidecar_exe: res.join("llama-server.exe"),
                 dll_dir: res.clone(),
+                eval_dir: dev.join("..").join("data").join("eval"),
             }
         );
     }
@@ -182,6 +193,7 @@ mod tests {
         let release = app_paths(&res, &data, &res, None);
         assert_eq!(release.configs_dir, res.join("models"));
         assert_eq!(release.dll_dir, res);
+        assert_eq!(release.eval_dir, data.join("eval"));
     }
 
     #[test]

@@ -10,6 +10,7 @@
     if (p.startsWith('/prepare')) return 'prepare';
     if (p.startsWith('/play')) return 'play';
     if (p.startsWith('/settings')) return 'settings';
+    if (p.startsWith('/eval')) return 'eval';
     return 'library';
   });
 </script>
