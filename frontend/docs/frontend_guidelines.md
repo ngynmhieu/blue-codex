@@ -1,0 +1,62 @@
+# Frontend guidelines
+
+SvelteKit in SPA mode (`adapter-static`, `ssr = false`), Svelte 5 runes,
+TypeScript. It runs inside the Tauri window and talks to the Rust core only
+through Tauri commands and events.
+
+## Layout
+
+```
+frontend/
+├─ docs/                     this file, styling_guidelines.md, modules/<feature>.md
+├─ src/
+│  ├─ routes/                URLs only: each +page.svelte mounts one module page
+│  │  ├─ +layout.svelte      global CSS + app shell (Nav)
+│  │  ├─ +page.svelte        → library
+│  │  ├─ eval/               → eval
+│  │  ├─ settings/models/    → models
+│  │  ├─ prepare/  play/     → prepare, play
+│  └─ lib/
+│     ├─ app/                app shell: Nav (and later global stores, status)
+│     ├─ shared/             business-agnostic: api helpers, styles, generic ui
+│     │  ├─ api/             invoke/listen re-exports, errorText
+│     │  └─ styles/          tokens.css, components.css (bc-*), app.css
+│     └─ modules/<feature>/  one vertical slice per feature
+│        ├─ api.ts           typed wrappers over core/src/modules/<feature>/commands.rs
+│        ├─ index.ts         public API: what other modules may import
+│        ├─ widgets/         components of this feature (+ their tests)
+│        └─ pages/           full screens; pages/index.ts exports them for routes
+└─ static/                   favicon and other files served as-is
+```
+
+## Rules
+
+1. **Routes stay thin.** A `+page.svelte` imports its page from
+   `$lib/modules/<feature>/pages` and renders it. No logic, no styles.
+2. **One feature, one folder.** Everything a feature needs (API wrappers,
+   types, widgets, pages, tests) lives under `lib/modules/<feature>/`.
+3. **Cross-module imports go through `index.ts`.** Inside a module, use
+   relative imports (`../api`, `../widgets/X.svelte`). From another module,
+   import only `$lib/modules/<other>` — never its `widgets/` or `pages/`.
+   Example: the eval page uses `listModels` from `$lib/modules/models`.
+4. **`index.ts` exports API and types, not pages.** Pages are mounted only by
+   routes via `pages/index.ts`. This keeps modules from importing each other's
+   screens and avoids import cycles.
+5. **Dependency direction:** `routes → modules → shared`, `app → shared`.
+   `shared/` never imports from `modules/` or `app/`.
+6. **Talking to Rust:** every command goes through a typed wrapper in the
+   module's `api.ts` (`invoke<T>('command_name', args)`). Field names stay
+   snake_case, matching the Rust structs. Show errors with `errorText(e)` next
+   to what they concern.
+7. **Styling:** see `styling_guidelines.md`. Colours only as CSS variables.
+8. **Tests sit beside the code** (`X.svelte` + `X.test.ts`). Mock
+   `@tauri-apps/api/core`, `@tauri-apps/api/event` and
+   `@tauri-apps/plugin-dialog`, then assert what the user sees.
+
+## Commands (from `frontend/`, or prefix `-w frontend` from the root)
+
+```
+npm test          # vitest run (jsdom)
+npm run check     # svelte-check
+npm run dev       # Vite alone on :1420 (no Rust; use the root `npm run dev` for the app)
+```

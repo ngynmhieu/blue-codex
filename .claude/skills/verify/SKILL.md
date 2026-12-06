@@ -1,0 +1,25 @@
+---
+name: verify
+description: Use before saying any Blue Codex change is done, committing, or opening a PR — runs every check for core and frontend and the manual checks that need the real app.
+---
+
+# Verify
+
+Run from the repo root and read the output; report failures as they are.
+
+1. `npm test` — vitest (frontend) then `cargo test` (core). Expect 0 failed.
+2. `npm run check` — svelte-check: 0 errors, 0 warnings.
+3. `cargo clippy --manifest-path core/Cargo.toml --all-targets` — no warnings.
+4. Boundaries — both greps print nothing:
+   - no module reaches into another module's `widgets/` or `pages/`:
+     `grep -rnE "modules/[a-z]+/(widgets|pages)" frontend/src/lib`
+     (only `frontend/src/routes` may import `…/pages`);
+   - no colour literals in components:
+     `grep -rnE "#[0-9a-fA-F]{3,6}" frontend/src --include=*.svelte`.
+5. If docs describe what you changed, they are updated (module docs, CLAUDE.md map).
+6. Touched the runner, commands or the UI? Check in the app: `npm run dev`.
+   Afterwards make sure no `llama-server` is left running
+   (`Get-Process llama-server*` in PowerShell).
+7. Touched bundling (`tauri.conf.json`, binaries, models)? `npm run build`
+   and check the installer in `core/target/release/bundle/nsis/`.
+8. `git status`: nothing from `data/`, no `*.gguf`, no binaries staged.

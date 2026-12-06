@@ -1,0 +1,75 @@
+# Blue Codex — agent guide
+
+A personal Windows app that translates English game dialogue into Vietnamese
+with local LLMs. Tauri 2 (Rust core) + SvelteKit (Svelte 5) frontend.
+
+## Rule 1 — Read the module docs before doing anything else
+
+Before you read code, plan or edit, open the guideline of the top-level module
+you will touch, then the doc of the feature inside it. They say where code
+goes, what each module may import, and what is already decided. If your change
+makes a doc wrong, fix the doc in the same change.
+
+## Documentation map
+
+| Where | Read when |
+|---|---|
+| `docs/superpowers/HANDOFF.md` | Starting a session: where things stand, decisions already made, rules |
+| `docs/superpowers/specs/` | Product design (the binding authority) |
+| `docs/superpowers/plans/` | Implementation plans, one per phase |
+| `frontend/docs/frontend_guidelines.md` | Any change under `frontend/` |
+| `frontend/docs/styling_guidelines.md` | Any markup or CSS change |
+| `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`models`, `eval`, `library`) |
+| `core/docs/core_guidelines.md` | Any change under `core/` |
+| `core/docs/modules/<feature>.md` | Changing that feature's Rust code (`models`, `llm`, `eval`, `settings`) |
+| `models/docs/models_guideline.md` | Adding or changing a model config |
+
+## Repository layout
+
+```
+blue-codex/
+├─ .claude/            this guide + project skills (skills/<name>/SKILL.md)
+├─ frontend/           SvelteKit SPA: app shell, shared, one folder per feature
+├─ core/               Rust/Tauri: app wiring, shared, one folder per feature
+├─ models/             model configs (JSON data, bundled with the app)
+├─ scripts/            setup scripts (fetch llama-server)
+├─ docs/superpowers/   spec, plans, handoff
+└─ data/               personal data, gitignored, never committed
+```
+
+A feature has the same name on both sides: `frontend/src/lib/modules/models`
+talks to `core/src/modules/models` through Tauri commands.
+
+## Skills
+
+| Skill | Use it to |
+|---|---|
+| `add-model` | Add a model config (a new GGUF or an external server) |
+| `add-feature` | Add a feature module across core and frontend |
+| `design-system` | Build or restyle UI with the Blue Codex tokens and `bc-*` classes |
+| `verify` | Run every check before saying work is done |
+
+## Working rules
+
+- **English only:** reply and write files in English.
+- **Personal data:** game scripts, the eval fixture and translations live under
+  `data/` or the app data dir (`%APPDATA%\dev.hieu.bluecodex\`). They are never
+  committed, published or pasted into public places.
+- **No binaries in git:** model weights are never committed or bundled;
+  `llama-server` comes from `scripts/fetch-llama-server.ps1`.
+- **No Docker** on this machine.
+- **Commits:** only when a plan step or Hieu says so. End the message with the
+  Co-Authored-By line for the model you run on.
+- **Decisions:** offer one recommendation with a short reason, not a menu.
+- **Look:** night blue and gold, dithered imagery; never a terminal or
+  monospace look.
+
+## Commands (from the repo root)
+
+```
+npm install                 # installs the frontend workspace and the Tauri CLI
+npm run dev                 # tauri dev: Vite on :1420 + the Rust app
+npm test                    # vitest (frontend) + cargo test (core)
+npm run check               # svelte-check
+npm run build               # NSIS installer in core/target/release/bundle/
+```

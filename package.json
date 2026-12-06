@@ -4,36 +4,19 @@
   "private": true,
   "description": "Blue Codex: translates game dialogue into Vietnamese with local LLMs.",
   "type": "module",
+  "workspaces": [
+    "frontend"
+  ],
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
-    "preview": "vite preview",
-    "prepare": "svelte-kit sync || echo ''",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+    "dev": "tauri dev",
+    "build": "tauri build",
     "tauri": "tauri",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "@fontsource-variable/literata": "^5.3.0",
-    "@fontsource-variable/mona-sans": "^5.3.0",
-    "@fontsource/cormorant-garamond": "^5.3.0",
-    "@fontsource/jetbrains-mono": "^5.3.0",
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-dialog": "^2.9.0"
+    "check": "npm run check -w frontend",
+    "test:frontend": "npm test -w frontend",
+    "test:core": "cargo test --manifest-path core/Cargo.toml",
+    "test": "npm run test:frontend && npm run test:core"
   },
   "devDependencies": {
-    "@sveltejs/adapter-static": "^3.0.10",
-    "@sveltejs/kit": "^2.65.1",
-    "@sveltejs/vite-plugin-svelte": "^7.1.2",
-    "@tauri-apps/cli": "^2",
-    "@testing-library/jest-dom": "^8.0.0",
-    "@testing-library/svelte": "^5.4.2",
-    "jsdom": "^31.0.1",
-    "svelte": "^5.56.3",
-    "svelte-check": "^4.6.0",
-    "typescript": "~6.0.3",
-    "vite": "^8.0.16",
-    "vitest": "^5.1.2"
+    "@tauri-apps/cli": "^2"
   }
 }

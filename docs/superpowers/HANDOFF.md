@@ -1,18 +1,19 @@
 # Blue Codex — Handoff for the next agent
 
-Written 2026-12-06. Read this first, then the spec and Plan 1.
+Written 2026-12-06. Read this first, then `.claude/CLAUDE.md` (code layout, module docs, skills), the spec and Plan 1.
 
 ## 1. Where things stand
 
 - **Design: done and approved.** Spec: `docs/superpowers/specs/2026-12-06-blue-codex-phase1-design.md` (commit `cac7829`).
-- **Plan 1: implemented** on branch `plan-1-foundation` (subagent-driven, reviewed per task and as a whole): `docs/superpowers/plans/2026-12-06-blue-codex-01-foundation-and-model-test.md`.
+- **Plan 1: implemented and merged into `main`** (PR #1, branch `plan-1-foundation`) (subagent-driven, reviewed per task and as a whole): `docs/superpowers/plans/2026-12-06-blue-codex-01-foundation-and-model-test.md`.
   - The app shell, model settings (find, download, load, external server), the `llama-server` runner and the blind side-by-side model test all work; `README.md` has setup, test and build commands.
   - App data (settings, models, the eval fixture and runs) lives in `%APPDATA%\dev.hieu.bluecodex\`, never in the repo.
 - **Next: Hieu's Step 6 of Task 7** (the only step of Plan 1 left):
-  1. `npm run tauri dev` → Settings → download Hy-MT3-7B and TranslateGemma-12B.
+  1. `npm run dev` → Settings → download Hy-MT3-7B and TranslateGemma-12B.
   2. Model test → run all three translators, then judge the 30 lines blind.
   3. Record the Results table (scores and timings only, no game text) in `docs/superpowers/notes/2026-translator-test.md`, and keep the winner as the translator.
-- **Then:** write and run Plan 2 (Prepare) and Plan 3 (Play) with the chosen translator; merge `plan-1-foundation` when Hieu is happy with it.
+- **Then:** write and run Plan 2 (Prepare) and Plan 3 (Play) with the chosen translator.
+- **Code layout:** feature modules on both sides (`core/src/modules/<feature>`, `frontend/src/lib/modules/<feature>`), each top-level folder with a `docs/` folder, and project skills in `.claude/skills/`. See `.claude/CLAUDE.md`.
 
 ## 2. What Blue Codex is
 

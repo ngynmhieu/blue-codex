@@ -1,7 +1,7 @@
 .DS_Store
 node_modules
-/build
-/.svelte-kit
+/frontend/build
+/frontend/.svelte-kit
 /package
 .env
 .env.*
@@ -11,7 +11,7 @@ vite.config.ts.timestamp-*
 
 # Blue Codex
 data/
-src-tauri/binaries/*.exe
-src-tauri/binaries/*.dll
-src-tauri/target
-src-tauri/binaries/*.version
+core/binaries/*.exe
+core/binaries/*.dll
+core/target
+core/binaries/*.version
