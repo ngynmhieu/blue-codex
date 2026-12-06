@@ -33,7 +33,7 @@ blue-codex/
 ├─ core/               Rust/Tauri: app wiring, shared, one folder per feature
 ├─ models/             model configs (JSON data, bundled with the app)
 ├─ scripts/            setup scripts (fetch llama-server)
-├─ docs/superpowers/   spec, plans, handoff
+├─ docs/superpowers/   spec, plans, handoff (local only, gitignored)
 └─ data/               personal data, gitignored, never committed
 ```
 

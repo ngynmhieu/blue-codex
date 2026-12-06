@@ -15,3 +15,7 @@ core/binaries/*.exe
 core/binaries/*.dll
 core/target
 core/binaries/*.version
+
+# Local only: superpowers specs, plans, handoff and workspace
+docs/superpowers/
+.superpowers/
