@@ -2,6 +2,7 @@
 
 The Blue Codex look: night-blue grounds, lapis lines, gold accents, dithered
 imagery (8×8 Bayer, three tones). Calm and bookish — never a terminal look.
+For any image, follow [dithering_guidelines.md](dithering_guidelines.md).
 The source of truth is the Design System artifact
 (https://claude.ai/artifact/XW8RC3STFRQJ7encQgrvTT); the files below are its
 copy in the app.

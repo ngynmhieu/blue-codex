@@ -2,7 +2,7 @@
 
 Dithered imagery is the signature look of Blue Codex, and Hieu explicitly loves it. Every picture in the app (hero, feature art, empty states, game covers we draw ourselves) follows this guide. Do not substitute photos, gradients, 3D renders, AI-generated illustrations, or a different dither (Floyd–Steinberg, halftone dots, noise) without asking Hieu.
 
-Reference images: `tools/dither/examples/`. Look at `hero-codex.png` and the `art-*.png` files before making anything new.
+Generators and reference images live at the repo root in `tools/dither/` (outside `frontend/`, because they are design tools, not app code). Reference images: `tools/dither/examples/`. Look at `hero-codex.png` and the `art-*.png` files before making anything new.
 
 ## 1. The look in one paragraph
 
@@ -62,14 +62,14 @@ All in `tools/dither/`. Run them with any Python that has numpy (no PIL needed; 
 |---|---|
 | `codex_hero.py OUT_DIR` | `hero-codex.png` (dithered, 1440×960) and `hero-gray.png` (the brightness map, useful for tuning). A numpy-projected 3D open book with arched pages, gutter shadow, text lines, one gold glossed line, the diamond and rays |
 | `small_art.py OUT_DIR` | `art-read`, `art-remember`, `art-gloss`, `art-moon`, `art-gem` (160–200 px, field-700 ground) |
-| `live-dither-featurecard.html` | The FeatureCard component: the same three scenes drawn live on a 120×120 `<canvas>` in the browser, reading the palette from CSS variables. This is the pattern to port into Svelte (`<canvas data-scene>` + an `onMount` that fills `ImageData`). It needs `tokens.css` loaded, otherwise the colours fall back to black |
+| `live-dither-featurecard.html` | The FeatureCard component: the same three scenes drawn live on a 120×120 `<canvas>` in the browser, reading the palette from CSS variables. This is the pattern to port into Svelte (`<canvas data-scene>` + an `onMount` that fills `ImageData`). It needs `frontend/src/lib/shared/styles/tokens.css` loaded, otherwise the colours fall back to black |
 
 To make a new picture: copy `small_art.py`, add a function that returns a brightness array `L` in a 0..1 grid (`x`, `y` from `grid(W, H)`), and pass it to `dither()`. Check `hero-gray.png`-style output first if the result looks muddy.
 
 ## 5. In the app (Svelte)
 
-- **Static art** (hero, empty states): ship the PNG in `static/` and render with `<img style="image-rendering: pixelated">` at an integer multiple of its size.
-- **Live art** (feature cards, anything themed): a `DitherCanvas.svelte` component that takes a `scene` function `(x, y) => L` and a `tone: 'field' | 'night'` for the dark colour, reads the palette from `getComputedStyle`, and draws once on mount. Respect `prefers-reduced-motion` if a scene ever animates.
+- **Static art** (hero, empty states): ship the PNG in `frontend/static/` and render with `<img style="image-rendering: pixelated">` at an integer multiple of its size.
+- **Live art** (feature cards, anything themed): a shared `DitherCanvas.svelte` component under `frontend/src/lib/shared/` that takes a `scene` function `(x, y) => L` and a `tone: 'field' | 'night'` for the dark colour, reads the palette from `getComputedStyle`, and draws once on mount. Respect `prefers-reduced-motion` if a scene ever animates.
 - Art panels use `--radius-sm` and the dark tone as their background, so edges never flash white while loading.
 
 ## 6. Don'ts

@@ -22,6 +22,9 @@ description: Use when building or restyling any Blue Codex screen or component â
 6. Motion: 150 ms hovers (`--dur-hover`), 700 ms reveals (`--dur-reveal`).
    Visible gold focus outline on everything interactive.
 7. Imagery: dithered (8Ã—8 Bayer, three tones: deep blue, lapis, gold).
+   Read `frontend/docs/dithering_guidelines.md` and use the generators in
+   `tools/dither/` before drawing anything; never substitute photos,
+   gradients or another dither.
 8. Look at it: run `npm run dev` (or Vite alone with `npm run dev -w frontend`
    for pure UI) and take a screenshot before calling it done. Hieu cares a
    lot about design: show, don't describe.
