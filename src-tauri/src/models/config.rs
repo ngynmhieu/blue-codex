@@ -21,10 +21,20 @@ pub struct ModelConfig {
     pub n_gpu_layers: i32,
     #[serde(default)]
     pub extra_args: Vec<String>,
+    /// `--jinja` (the GGUF's own Jinja template) or `--no-jinja`. Off for a
+    /// model that names one of llama.cpp's built-in templates with
+    /// `--chat-template`: with Jinja on (llama-server's default), that name is
+    /// compiled as the template text itself.
+    #[serde(default = "default_true")]
+    pub jinja: bool,
     #[serde(default)]
     pub endpoint_url: Option<String>,
     #[serde(default)]
     pub request_extra: Option<serde_json::Value>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -83,6 +93,7 @@ mod tests {
         assert_eq!(ids, ["a-model", "b-model"]);
         assert_eq!(cfgs[0].roles, vec![Role::Translator]);
         assert!(cfgs[0].extra_args.is_empty());
+        assert!(cfgs[0].jinja, "jinja defaults to on");
 
         write(tmp.path(), "c.json", "a-model");
         assert!(matches!(
@@ -100,5 +111,9 @@ mod tests {
         let q = cfgs.iter().find(|c| c.id == "qwen3.8-27b").unwrap();
         assert_eq!(q.roles, vec![Role::Builder, Role::Translator]);
         assert!(q.request_extra.is_some());
+        assert!(q.jinja);
+        let g = cfgs.iter().find(|c| c.id == "translategemma-12b").unwrap();
+        assert!(!g.jinja, "TranslateGemma uses llama.cpp's built-in gemma template");
+        assert_eq!(g.extra_args, ["--chat-template", "gemma"]);
     }
 }

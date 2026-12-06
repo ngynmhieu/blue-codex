@@ -10,6 +10,7 @@
     onEvalProgress,
     runEval,
     setTranslator,
+    type EvalDone,
     type EvalProgress,
     type EvalRunInfo,
     type JudgeItem,
@@ -59,7 +60,24 @@
       const id = await runEval(ids);
       running = { id, models: ids, started: Date.now() };
       now = Date.now();
+      // A run whose models are all missing can end before runEval resolves.
+      const early = finished.get(id);
+      if (early) finish(early);
     });
+
+  // `eval-done` events not matched to the run on screen yet.
+  const finished = new Map<string, EvalDone>();
+
+  function finish(d: EvalDone) {
+    if (running?.id !== d.run_id) {
+      finished.set(d.run_id, d);
+      return;
+    }
+    finished.delete(d.run_id);
+    running = null;
+    if (d.error) error = d.error;
+    else openJudging(d.run_id);
+  }
 
   const openJudging = (runId: string) =>
     attempt(async () => {
@@ -113,12 +131,7 @@
       progress[p.model_id] = p;
       current = p.model_id;
     }).then(keep);
-    onEvalDone((d) => {
-      if (running?.id !== d.run_id) return;
-      running = null;
-      if (d.error) error = d.error;
-      else openJudging(d.run_id);
-    }).then(keep);
+    onEvalDone(finish).then(keep);
     attempt(refresh);
     const tick = setInterval(() => {
       if (running) now = Date.now();

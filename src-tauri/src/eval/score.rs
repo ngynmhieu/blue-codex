@@ -158,9 +158,11 @@ fn nearest_rank(sorted: &[u64], pct: u64) -> u64 {
     sorted[rank - 1]
 }
 
-/// One row per model, best average first. A failed line scores 0 whatever
-/// was rated; lines not yet rated are left out of the average. Timings
-/// count only lines that produced a translation.
+/// One row per model, best average first. The average covers judged lines
+/// only, where a failed line scores 0 whatever was rated, so a half-judged
+/// run is not skewed by failures on lines nobody has looked at yet.
+/// `failures` counts every failed line. Timings count only lines that
+/// produced a translation.
 pub fn summarize(run: &EvalRun, ratings: &Ratings) -> Vec<ModelSummary> {
     let mut rows: Vec<ModelSummary> = run
         .models
@@ -170,9 +172,12 @@ pub fn summarize(run: &EvalRun, ratings: &Ratings) -> Vec<ModelSummary> {
             let failures = mine.iter().filter(|o| o.error.is_some()).count() as u32;
             let scores: Vec<u8> = mine
                 .iter()
-                .filter_map(|o| match o.error {
-                    Some(_) => Some(0),
-                    None => ratings.get(&o.line_id).and_then(|r| r.scores.get(model)).copied(),
+                .filter_map(|o| {
+                    let rating = ratings.get(&o.line_id)?;
+                    match o.error {
+                        Some(_) => Some(0),
+                        None => rating.scores.get(model).copied(),
+                    }
                 })
                 .collect();
             let avg_score = if scores.is_empty() {
@@ -249,6 +254,8 @@ mod tests {
             outputs.push(out(line, b, [1000, 50, 60, 70][i], i == 0));
             outputs.push(out(line, c, 0, true));
         }
+        // Not judged yet: a's success and b's and c's failures all stay out of the averages.
+        outputs.extend([out("l5", a, 500, false), out("l5", b, 900, true), out("l5", c, 0, true)]);
         let run = EvalRun { id: RUN.into(), created: "2026-12-06T19:30:12Z".into(), models: vec![c.into(), b.into(), a.into()], outputs };
         let ratings: Ratings = [
             ("l1", rating(&[(a, 3), (b, 2), (c, 0)], Some(a))),
@@ -272,9 +279,9 @@ mod tests {
         assert_eq!(
             got,
             vec![
-                row(a, 2.5, 2, 0, 250, 400),
-                row(b, 1.5, 1, 1, 60, 70),
-                row(c, 0.0, 0, 4, 0, 0),
+                row(a, 2.5, 2, 0, 300, 500),
+                row(b, 1.5, 1, 2, 60, 70),
+                row(c, 0.0, 0, 5, 0, 0),
             ]
         );
     }

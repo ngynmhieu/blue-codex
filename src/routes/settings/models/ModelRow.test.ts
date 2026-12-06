@@ -98,6 +98,15 @@ describe('ModelRow', () => {
     });
   });
 
+  it('locks Load and Unload while a model test runs', () => {
+    const { unmount } = render(ModelRow, { model: model(), testRunning: true });
+    expect(screen.getByRole('button', { name: 'Load' })).toBeDisabled();
+    expect(screen.getByText('In use by the model test')).toBeInTheDocument();
+    unmount();
+    render(ModelRow, { model: model({ loaded: true }), testRunning: true });
+    expect(screen.getByRole('button', { name: 'Unload' })).toBeDisabled();
+  });
+
   it('shows a load error in the row', async () => {
     invokeMock.mockRejectedValue('llama-server exited: CUDA error: out of memory');
     render(ModelRow, { model: model() });

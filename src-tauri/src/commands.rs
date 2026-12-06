@@ -136,9 +136,19 @@ pub async fn download_model(app: AppHandle, state: State<'_, AppState>, id: Stri
     Ok(())
 }
 
+/// The model test owns the GPU while it runs: loading or unloading would
+/// kill its server mid-run.
+fn gpu_free(eval_running: &AtomicBool) -> Result<(), String> {
+    if eval_running.load(Ordering::SeqCst) {
+        return Err("A model test is running.".into());
+    }
+    Ok(())
+}
+
 /// Starts the model's server (or switches to its endpoint).
 #[tauri::command]
 pub async fn load_model(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    gpu_free(&state.eval_running)?;
     let cfg = state.config(&id)?;
     let loc = resolve(cfg, &state.settings(), &state.search);
     state.runner.ensure(cfg, &loc).await.map(|_| ()).map_err(|e| e.to_string())
@@ -146,6 +156,7 @@ pub async fn load_model(state: State<'_, AppState>, id: String) -> Result<(), St
 
 #[tauri::command]
 pub async fn unload_model(state: State<'_, AppState>) -> Result<(), String> {
+    gpu_free(&state.eval_running)?;
     state.runner.stop().await;
     Ok(())
 }
@@ -281,6 +292,12 @@ pub fn save_rating(
     state.eval.save_ratings(&run_id, &ratings)
 }
 
+/// Whether a model test is running (it owns the GPU until it ends).
+#[tauri::command]
+pub fn eval_running(state: State<'_, AppState>) -> bool {
+    state.eval_running.load(Ordering::SeqCst)
+}
+
 #[tauri::command]
 pub fn eval_summary(state: State<'_, AppState>, run_id: String) -> Result<Vec<ModelSummary>, String> {
     let run = state.eval.load_run(&run_id)?;
@@ -302,9 +319,18 @@ mod tests {
             n_ctx: 8192,
             n_gpu_layers: -1,
             extra_args: vec![],
+            jinja: true,
             endpoint_url: None,
             request_extra: None,
         }
+    }
+
+    #[test]
+    fn gpu_is_not_free_while_a_model_test_runs() {
+        let running = AtomicBool::new(false);
+        assert_eq!(gpu_free(&running), Ok(()));
+        running.store(true, Ordering::SeqCst);
+        assert_eq!(gpu_free(&running), Err("A model test is running.".to_string()));
     }
 
     #[test]
@@ -363,6 +389,60 @@ mod tests {
         assert_eq!(json["location"], "missing");
         assert_eq!(json["roles"][0], "translator");
         assert_eq!(json["is_translator"], false);
+    }
+
+    /// Starts Qwen the way TranslateGemma is configured (no `--jinja`,
+    /// `--chat-template gemma`) and checks llama.cpp renders the built-in gemma
+    /// template and still honours the strict json_schema request:
+    /// `cargo test --manifest-path src-tauri/Cargo.toml real_builtin_gemma_template -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore]
+    async fn real_builtin_gemma_template() {
+        use crate::llm::{translate_lines, LineIn, OpenAiCompatible, TranslationContext};
+        use crate::models::{ModelRunner, SidecarSpawner, DEFAULT_HEALTH_TIMEOUT};
+        use std::sync::Arc;
+
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let bin = manifest.join("binaries");
+        let configs = crate::models::load_configs(&manifest.join("..").join("models")).unwrap();
+        let gemma = configs.iter().find(|c| c.id == "translategemma-12b").unwrap();
+        let qwen = configs.iter().find(|c| c.id == "qwen3.8-27b").unwrap();
+        // Qwen's weights with TranslateGemma's template settings.
+        let cfg = ModelConfig { jinja: gemma.jinja, extra_args: gemma.extra_args.clone(), request_extra: None, ..qwen.clone() };
+        assert!(!cfg.jinja);
+        let paths = SearchPaths::from_env(std::env::temp_dir().join("blue-codex-none"));
+        let loc = resolve(qwen, &Settings::default(), &paths);
+        let spawner = SidecarSpawner::new(bin.join("llama-server-x86_64-pc-windows-msvc.exe"), bin);
+        let runner = ModelRunner::new(Arc::new(spawner), DEFAULT_HEALTH_TIMEOUT);
+        let ep = runner.ensure(&cfg, &loc).await.unwrap_or_else(|e| panic!("{e}"));
+
+        let rendered: serde_json::Value = reqwest::Client::new()
+            .post(format!("{}/apply-template", ep.base_url))
+            .json(&serde_json::json!({ "messages": [
+                { "role": "system", "content": "SYSTEM-MARKER be brief" },
+                { "role": "user", "content": "USER-MARKER hello" }
+            ]}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let prompt = rendered["prompt"].as_str().unwrap_or_default().to_string();
+        println!("rendered prompt: {prompt:?}");
+
+        let llm = OpenAiCompatible::new(ep.base_url.clone(), cfg.id.clone(), None);
+        let ctx = TranslationContext { scene_summary: "Two friends part at a gate.".into(), ..Default::default() };
+        let lines = vec![LineIn { id: "t1".into(), speaker: Some("Ramza".into()), text: "Farewell, my friend.".into() }];
+        let started = Instant::now();
+        let result = translate_lines(&llm, &ctx, &lines).await;
+        println!("translate_lines in {:.1}s: {result:?}", started.elapsed().as_secs_f64());
+        runner.stop().await;
+
+        assert!(prompt.contains("<start_of_turn>user"), "{prompt}");
+        assert!(prompt.contains("SYSTEM-MARKER") && prompt.contains("USER-MARKER"), "{prompt}");
+        let glosses = result.unwrap_or_else(|e| panic!("{e}"));
+        assert!(glosses[0].is_ok(), "{:?}", glosses[0]);
     }
 
     /// Loads Qwen on the real GPU and translates two lines through the strict

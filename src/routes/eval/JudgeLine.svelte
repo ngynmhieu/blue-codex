@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { errorText, saveRating, type JudgeItem, type Score } from '$lib/api';
 
   let {
@@ -65,8 +66,16 @@
     }
   }
 
+  let root: HTMLElement;
+  // Each line mounts afresh (keyed by line): focus card A so judging goes on from the keyboard.
+  onMount(() => root.querySelector<HTMLElement>('.card')?.focus());
+
   function cardKeys(e: KeyboardEvent, label: string, failed: boolean) {
-    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target as HTMLElement;
+    const card = e.currentTarget as HTMLElement;
+    // Keys reach the card from the card itself or a button clicked inside it.
+    if (!card.contains(target) || target.matches('input, textarea, select, [contenteditable]')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!failed && ['0', '1', '2', '3'].includes(e.key)) {
       e.preventDefault();
       score(label, Number(e.key) as Score);
@@ -80,7 +89,7 @@
   }
 </script>
 
-<section class="judge" aria-label="Line {position} of {total}">
+<section class="judge" bind:this={root} aria-label="Line {position} of {total}">
   <div class="source">
     <div class="source__head">
       <span class="bc-label">

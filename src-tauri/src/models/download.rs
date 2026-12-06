@@ -130,6 +130,7 @@ mod tests {
             n_ctx: 4096,
             n_gpu_layers: 0,
             extra_args: vec![],
+            jinja: true,
             endpoint_url: None,
             request_extra: None,
         }

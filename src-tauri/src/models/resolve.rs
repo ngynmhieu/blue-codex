@@ -88,6 +88,7 @@ mod tests {
             n_ctx: 16384,
             n_gpu_layers: -1,
             extra_args: vec![],
+            jinja: true,
             endpoint_url: None,
             request_extra: None,
         }

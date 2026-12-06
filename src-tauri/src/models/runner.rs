@@ -145,8 +145,9 @@ impl ModelRunner {
             cfg.n_ctx.to_string(),
             "-ngl".into(),
             cfg.n_gpu_layers.to_string(),
-            "--jinja".into(),
         ];
+        // This llama-server enables Jinja by default, so the off case must be explicit.
+        args.push(if cfg.jinja { "--jinja" } else { "--no-jinja" }.into());
         args.extend(cfg.extra_args.iter().cloned());
 
         let mut process = self.spawner.spawn(args)?;
@@ -592,6 +593,7 @@ mod tests {
             n_ctx: 16384,
             n_gpu_layers: -1,
             extra_args: vec!["--flash-attn".into(), "on".into()],
+            jinja: true,
             endpoint_url: None,
             request_extra: None,
         }
@@ -631,6 +633,26 @@ mod tests {
         runner.stop().await;
         assert_eq!(runner.current(), None);
         assert_eq!(sp.log(), vec!["spawn 1", "kill 1"]);
+    }
+
+    #[tokio::test]
+    async fn ensure_omits_jinja_for_a_model_that_uses_a_built_in_template() {
+        let sp = FakeSpawner::new(Behaviour::Serve);
+        let runner = ModelRunner::new(sp.clone(), LONG);
+        let gemma = ModelConfig {
+            jinja: false,
+            extra_args: vec!["--chat-template".into(), "gemma".into()],
+            ..cfg("translategemma-12b")
+        };
+        runner.ensure(&gemma, &file(r"C:\m\gemma.gguf")).await.unwrap();
+        runner.stop().await;
+
+        let args = &sp.calls()[0];
+        assert!(!args.iter().any(|a| a == "--jinja"), "{args:?}");
+        assert_eq!(
+            args[args.len() - 3..],
+            ["--no-jinja".to_string(), "--chat-template".to_string(), "gemma".to_string()]
+        );
     }
 
     #[tokio::test]

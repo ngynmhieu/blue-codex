@@ -100,6 +100,7 @@ export const listEvalRuns = () => invoke<EvalRunInfo[]>('list_eval_runs');
 export const getJudging = (runId: string) => invoke<JudgeItem[]>('get_judging', { runId });
 export const saveRating = (runId: string, lineId: string, scores: Record<string, Score>, best: string | null) =>
   invoke<void>('save_rating', { runId, lineId, scores, best });
+export const evalRunning = () => invoke<boolean>('eval_running');
 export const evalSummary = (runId: string) => invoke<ModelSummary[]>('eval_summary', { runId });
 
 export const onEvalProgress = (cb: (p: EvalProgress) => void): Promise<UnlistenFn> =>

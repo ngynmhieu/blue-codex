@@ -43,6 +43,7 @@ pub fn run() {
             commands::get_judging,
             commands::save_rating,
             commands::eval_summary,
+            commands::eval_running,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

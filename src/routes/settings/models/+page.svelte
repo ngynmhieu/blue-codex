@@ -1,15 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { errorText, listModels, onDownloadProgress, type DownloadProgress, type ModelStatus } from '$lib/api';
+  import { errorText, evalRunning, listModels, onDownloadProgress, type DownloadProgress, type ModelStatus } from '$lib/api';
   import ModelRow from './ModelRow.svelte';
 
   let models = $state<ModelStatus[]>([]);
   let progress = $state<Record<string, DownloadProgress>>({});
   let listError = $state<string | null>(null);
+  let testRunning = $state(false);
 
   async function refresh() {
     try {
-      models = await listModels();
+      [models, testRunning] = await Promise.all([listModels(), evalRunning()]);
       listError = null;
     } catch (e) {
       listError = errorText(e);
@@ -53,6 +54,7 @@
         progress={progress[model.id] ?? null}
         onchange={refresh}
         ondownloadend={() => delete progress[model.id]}
+        {testRunning}
       />
     {/each}
   </section>

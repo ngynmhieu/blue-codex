@@ -108,6 +108,21 @@ describe('JudgeLine', () => {
     expect(screen.getByRole('button', { name: 'See results' })).toBeInTheDocument();
   });
 
+  it('focuses the first card on each new line and takes keys after a mouse click inside a card', async () => {
+    invokeMock.mockResolvedValue(undefined);
+    const onnext = vi.fn();
+    render(JudgeLine, { runId: 'r1', item: item(), position: 3, total: 30, onnext });
+
+    expect(card('A')).toHaveFocus();
+    await pick('B', 1);
+    const scoreButton = within(card('B')).getByRole('radio', { name: /^1:/ });
+    scoreButton.focus();
+    await fireEvent.keyDown(scoreButton, { key: '3' });
+    expect(within(card('B')).getByRole('radio', { name: /^3:/ })).toHaveAttribute('aria-checked', 'true');
+    await fireEvent.keyDown(scoreButton, { key: 's' });
+    expect(screen.getByRole('button', { name: 'Best: B' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('scores a failed output 0 and keeps a saved rating when coming back', () => {
     render(JudgeLine, {
       runId: 'r1',

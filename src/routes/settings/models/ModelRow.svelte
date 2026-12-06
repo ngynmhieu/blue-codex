@@ -19,6 +19,7 @@
     progress = null,
     onchange,
     ondownloadend,
+    testRunning = false,
   }: {
     model: ModelStatus;
     /** Latest `model-download` event for this model, while it downloads. */
@@ -27,6 +28,8 @@
     onchange?: () => void;
     /** The download finished or failed: drop its progress. */
     ondownloadend?: () => void;
+    /** The model test owns the graphics card: no loading or unloading. */
+    testRunning?: boolean;
   } = $props();
 
   let busy = $state<Busy | null>(null);
@@ -168,12 +171,13 @@
     {#if model.location === 'missing' && !downloading}
       <button class="bc-btn bc-btn--outline" type="button" disabled={busy !== null} onclick={download}>Download</button>
     {:else if model.location === 'file' && model.loaded}
-      <button class="bc-btn bc-btn--outline" type="button" disabled={busy !== null} onclick={unload}>Unload</button>
+      <button class="bc-btn bc-btn--outline" type="button" disabled={busy !== null || testRunning} onclick={unload}>Unload</button>
     {:else if model.location === 'file'}
-      <button class="bc-btn bc-btn--outline" type="button" disabled={busy !== null} onclick={load}>
+      <button class="bc-btn bc-btn--outline" type="button" disabled={busy !== null || testRunning} onclick={load}>
         {busy === 'load' ? 'Loading…' : 'Load'}
       </button>
     {/if}
+    {#if testRunning && model.location === 'file'}<span class="locked">In use by the model test</span>{/if}
   </div>
 </article>
 
@@ -208,7 +212,8 @@
 
   .error { margin: 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
 
-  .actions { display: flex; align-items: flex-start; gap: var(--space-2); }
+  .actions { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+  .locked { font-size: 12px; color: var(--ink-faint); }
   .actions .bc-btn { min-width: 112px; }
   .bc-btn:disabled { opacity: 0.5; cursor: default; pointer-events: none; }
 </style>
