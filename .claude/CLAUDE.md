@@ -21,8 +21,8 @@ makes a doc wrong, fix the doc in the same change.
 | `frontend/docs/styling_guidelines.md` | Any markup or CSS change |
 | `frontend/docs/dithering_guidelines.md` | Making or changing any image or illustration (generators in `tools/dither/`) |
 | `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`models`, `eval`, `library`) |
-| `core/docs/core_guidelines.md` | Any change under `core/` |
-| `core/docs/modules/<feature>.md` | Changing that feature's Rust code (`models`, `llm`, `eval`, `settings`) |
+| `backend/docs/backend_guidelines.md` | Any change under `backend/` |
+| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`models`, `llm`, `eval`, `settings`) |
 | `models/docs/models_guideline.md` | Adding or changing a model config |
 
 ## Repository layout
@@ -31,7 +31,7 @@ makes a doc wrong, fix the doc in the same change.
 blue-codex/
 ├─ .claude/            this guide + project skills (skills/<name>/SKILL.md)
 ├─ frontend/           SvelteKit SPA: app shell, shared, one folder per feature
-├─ core/               Rust/Tauri: app wiring, shared, one folder per feature
+├─ backend/            Rust/Tauri: app wiring, shared, one folder per feature
 ├─ models/             model configs (JSON data, bundled with the app)
 ├─ scripts/            setup scripts (fetch llama-server)
 ├─ tools/dither/       dithered-image generators + reference images
@@ -40,14 +40,14 @@ blue-codex/
 ```
 
 A feature has the same name on both sides: `frontend/src/lib/modules/models`
-talks to `core/src/modules/models` through Tauri commands.
+talks to `backend/src/modules/models` through Tauri commands.
 
 ## Skills
 
 | Skill | Use it to |
 |---|---|
 | `add-model` | Add a model config (a new GGUF or an external server) |
-| `add-feature` | Add a feature module across core and frontend |
+| `add-feature` | Add a feature module across backend and frontend |
 | `design-system` | Build or restyle UI with the Blue Codex tokens and `bc-*` classes |
 | `verify` | Run every check before saying work is done |
 
@@ -71,7 +71,7 @@ talks to `core/src/modules/models` through Tauri commands.
 ```
 npm install                 # installs the frontend workspace and the Tauri CLI
 npm run dev                 # tauri dev: Vite on :1420 + the Rust app
-npm test                    # vitest (frontend) + cargo test (core)
+npm test                    # vitest (frontend) + cargo test (backend)
 npm run check               # svelte-check
-npm run build               # NSIS installer in core/target/release/bundle/
+npm run build               # NSIS installer in backend/target/release/bundle/
 ```

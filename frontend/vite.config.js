@@ -25,8 +25,8 @@ export default defineConfig(() => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `core`
-      ignored: ["**/core/**"],
+      // 3. tell Vite to ignore watching `backend`
+      ignored: ["**/backend/**"],
     },
   },
 }));

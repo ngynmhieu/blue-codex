@@ -3,7 +3,7 @@
 **A model is data; the module is the code.** Each JSON file here describes one
 model. Adding a model never needs Rust or Svelte changes: drop a file here and
 it appears on the Models screen. The code that reads these files is
-`core/src/modules/models` (see `core/docs/modules/models.md`).
+`backend/src/modules/models` (see `backend/docs/modules/models.md`).
 
 The files ship inside the installer (`bundle.resources: "../models/*.json"`)
 and are read at start-up by `load_configs`. Only `*.json` directly in this

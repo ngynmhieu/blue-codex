@@ -1,4 +1,4 @@
-# Core guidelines
+# Backend guidelines
 
 The Rust side of Blue Codex: a Tauri 2 app (crate `blue-codex-app`, library
 `blue_codex_app_lib`). It owns the GPU (one `llama-server` at a time), files,
@@ -8,7 +8,7 @@ commands and events.
 ## Layout
 
 ```
-core/
+backend/
 ├─ docs/                     this file + modules/<feature>.md
 ├─ src/
 │  ├─ main.rs                calls lib::run()
@@ -60,7 +60,7 @@ core/
 ## Commands
 
 ```
-cargo test --manifest-path core/Cargo.toml                      # unit tests
-cargo test --manifest-path core/Cargo.toml --test real_gpu <name> -- --ignored --nocapture
-cargo clippy --manifest-path core/Cargo.toml --all-targets
+cargo test --manifest-path backend/Cargo.toml                      # unit tests
+cargo test --manifest-path backend/Cargo.toml --test real_gpu <name> -- --ignored --nocapture
+cargo clippy --manifest-path backend/Cargo.toml --all-targets
 ```

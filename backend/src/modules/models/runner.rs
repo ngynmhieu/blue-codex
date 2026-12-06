@@ -953,7 +953,7 @@ mod tests {
     }
 
     /// Loads Qwen on the real GPU with the fetched binaries:
-    /// `cargo test --manifest-path core/Cargo.toml real_qwen_starts -- --ignored --nocapture`
+    /// `cargo test --manifest-path backend/Cargo.toml real_qwen_starts -- --ignored --nocapture`
     #[tokio::test]
     #[ignore]
     async fn real_qwen_starts() {
@@ -984,7 +984,7 @@ mod tests {
     /// Loads Qwen from a path with spaces and Vietnamese characters. Needs a
     /// hard link to the Qwen GGUF at `%TEMP%\bc-path-test\Mô hình\Qwen 27B.gguf`
     /// (`mklink /H`, same volume, no extra disk):
-    /// `cargo test --manifest-path core/Cargo.toml real_unicode_path_starts -- --ignored --nocapture`
+    /// `cargo test --manifest-path backend/Cargo.toml real_unicode_path_starts -- --ignored --nocapture`
     #[tokio::test]
     #[ignore]
     async fn real_unicode_path_starts() {

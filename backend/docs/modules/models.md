@@ -1,4 +1,4 @@
-# Models (core)
+# Models (backend)
 
 ## Overview
 

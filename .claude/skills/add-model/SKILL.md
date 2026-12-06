@@ -16,7 +16,7 @@ A model is a JSON file in `models/`; no code changes are needed.
    `"extra_args": ["--chat-template", "<name>"]` **and** `"jinja": false`.
 4. Write `models/<id>.json` with a new, stable `id` (lowercase, dashes/dots).
    For an external server, set `endpoint_url` instead of the file fields.
-5. Run `cargo test --manifest-path core/Cargo.toml models::config` — the
+5. Run `cargo test --manifest-path backend/Cargo.toml models::config` — the
    config tests load every file in `models/`.
 6. Add the model to the "Current models" table in the guideline.
 7. Ask Hieu before downloading big files, then check in the app

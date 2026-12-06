@@ -1,15 +1,15 @@
 ---
 name: verify
-description: Use before saying any Blue Codex change is done, committing, or opening a PR — runs every check for core and frontend and the manual checks that need the real app.
+description: Use before saying any Blue Codex change is done, committing, or opening a PR — runs every check for backend and frontend and the manual checks that need the real app.
 ---
 
 # Verify
 
 Run from the repo root and read the output; report failures as they are.
 
-1. `npm test` — vitest (frontend) then `cargo test` (core). Expect 0 failed.
+1. `npm test` — vitest (frontend) then `cargo test` (backend). Expect 0 failed.
 2. `npm run check` — svelte-check: 0 errors, 0 warnings.
-3. `cargo clippy --manifest-path core/Cargo.toml --all-targets` — no warnings.
+3. `cargo clippy --manifest-path backend/Cargo.toml --all-targets` — no warnings.
 4. Boundaries — both greps print nothing:
    - no module reaches into another module's `widgets/` or `pages/`:
      `grep -rnE "modules/[a-z]+/(widgets|pages)" frontend/src/lib`
@@ -21,5 +21,5 @@ Run from the repo root and read the output; report failures as they are.
    Afterwards make sure no `llama-server` is left running
    (`Get-Process llama-server*` in PowerShell).
 7. Touched bundling (`tauri.conf.json`, binaries, models)? `npm run build`
-   and check the installer in `core/target/release/bundle/nsis/`.
+   and check the installer in `backend/target/release/bundle/nsis/`.
 8. `git status`: nothing from `data/`, no `*.gguf`, no binaries staged.

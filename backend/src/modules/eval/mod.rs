@@ -183,7 +183,7 @@ mod tests {
 
     /// Runs the first fixture line through Qwen on the real GPU with the
     /// production host. Prints only timing, never game text:
-    /// `cargo test --manifest-path core/Cargo.toml real_eval_one_line -- --ignored --nocapture`
+    /// `cargo test --manifest-path backend/Cargo.toml real_eval_one_line -- --ignored --nocapture`
     #[tokio::test]
     #[ignore]
     async fn real_eval_one_line() {

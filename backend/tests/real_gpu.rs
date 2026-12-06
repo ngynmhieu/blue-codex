@@ -1,6 +1,6 @@
 //! Tests that need the real GPU, the fetched llama-server and Qwen on disk.
 //! All are `#[ignore]`; run one with
-//! `cargo test --manifest-path core/Cargo.toml --test real_gpu <name> -- --ignored --nocapture`.
+//! `cargo test --manifest-path backend/Cargo.toml --test real_gpu <name> -- --ignored --nocapture`.
 
 use blue_codex_app_lib::modules::llm::{translate_lines, CharacterNote, LineIn, OpenAiCompatible, TranslationContext};
 use blue_codex_app_lib::modules::models::{
@@ -14,7 +14,7 @@ use std::time::Instant;
 /// Starts Qwen the way TranslateGemma is configured (no `--jinja`,
 /// `--chat-template gemma`) and checks llama.cpp renders the built-in gemma
 /// template and still honours the strict json_schema request:
-/// `cargo test --manifest-path core/Cargo.toml --test real_gpu real_builtin_gemma_template -- --ignored --nocapture`
+/// `cargo test --manifest-path backend/Cargo.toml --test real_gpu real_builtin_gemma_template -- --ignored --nocapture`
 #[tokio::test]
 #[ignore]
 async fn real_builtin_gemma_template() {
@@ -63,7 +63,7 @@ async fn real_builtin_gemma_template() {
 
 /// Loads Qwen on the real GPU and translates two lines through the strict
 /// json_schema path:
-/// `cargo test --manifest-path core/Cargo.toml --test real_gpu real_translate_smoke -- --ignored --nocapture`
+/// `cargo test --manifest-path backend/Cargo.toml --test real_gpu real_translate_smoke -- --ignored --nocapture`
 #[tokio::test]
 #[ignore]
 async fn real_translate_smoke() {

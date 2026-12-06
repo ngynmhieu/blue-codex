@@ -112,7 +112,7 @@ mod tests {
 
     /// Checks the hand-made fixture in the app data folder
     /// (`%APPDATA%\dev.hieu.bluecodex\eval`, never in git):
-    /// `cargo test --manifest-path core/Cargo.toml real_fixture_is_well_formed -- --ignored`
+    /// `cargo test --manifest-path backend/Cargo.toml real_fixture_is_well_formed -- --ignored`
     #[test]
     #[ignore]
     fn real_fixture_is_well_formed() {

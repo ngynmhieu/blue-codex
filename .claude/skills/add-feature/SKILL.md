@@ -1,30 +1,30 @@
 ---
 name: add-feature
-description: Use when adding a new Blue Codex feature or screen (e.g. Prepare, Play, a new settings page) or a new Tauri command — anything that spans core/src/modules and frontend/src/lib/modules.
+description: Use when adding a new Blue Codex feature or screen (e.g. Prepare, Play, a new settings page) or a new Tauri command — anything that spans backend/src/modules and frontend/src/lib/modules.
 ---
 
 # Add a feature module
 
 A feature is one vertical slice with the same name on both sides:
-`core/src/modules/<feature>/` and `frontend/src/lib/modules/<feature>/`.
+`backend/src/modules/<feature>/` and `frontend/src/lib/modules/<feature>/`.
 
 ## 0. Read first
 
-`.claude/CLAUDE.md`, `core/docs/core_guidelines.md`,
+`.claude/CLAUDE.md`, `backend/docs/backend_guidelines.md`,
 `frontend/docs/frontend_guidelines.md`, `frontend/docs/styling_guidelines.md`,
 and the spec section for the feature in `docs/superpowers/specs/`.
 
 ## 1. Core
 
-1. Create `core/src/modules/<feature>/mod.rs` with a `//!` doc line; add
-   `pub mod <feature>;` to `core/src/modules/mod.rs`.
+1. Create `backend/src/modules/<feature>/mod.rs` with a `//!` doc line; add
+   `pub mod <feature>;` to `backend/src/modules/mod.rs`.
 2. Write the logic in plain files (no Tauri types), test-first, with
    `#[cfg(test)]` tests beside it. Use fakes for `Spawner` / `LlmProvider`.
 3. Add `commands.rs`: thin `#[tauri::command]` fns returning
    `Result<T, String>`, `Serialize` payloads, `pub const <NAME>_EVENT` for
    events. Need the GPU? Go through `state.runner.ensure`.
-4. Register each command in `core/src/app/mod.rs` (`generate_handler!`). New
-   shared state goes in `core/src/app/state.rs` (`AppState`).
+4. Register each command in `backend/src/app/mod.rs` (`generate_handler!`). New
+   shared state goes in `backend/src/app/state.rs` (`AppState`).
 
 ## 2. Frontend
 
@@ -40,7 +40,7 @@ and the spec section for the feature in `docs/superpowers/specs/`.
 
 ## 3. Docs
 
-Write `core/docs/modules/<feature>.md` and
+Write `backend/docs/modules/<feature>.md` and
 `frontend/docs/modules/<feature>.md` (Overview, Structure tree, Notes), and
 add them to the map in `.claude/CLAUDE.md`.
 

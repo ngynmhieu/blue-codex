@@ -1,4 +1,4 @@
-# LLM (core)
+# LLM (backend)
 
 ## Overview
 

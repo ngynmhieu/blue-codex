@@ -1,4 +1,4 @@
-# Settings (core)
+# Settings (backend)
 
 ## Overview
 

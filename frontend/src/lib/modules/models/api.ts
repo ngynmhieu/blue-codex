@@ -1,4 +1,4 @@
-// Typed wrappers over core/src/modules/models/commands.rs.
+// Typed wrappers over backend/src/modules/models/commands.rs.
 import { open } from '@tauri-apps/plugin-dialog';
 import { invoke, listen, type UnlistenFn } from '$lib/shared/api';
 

@@ -7,14 +7,14 @@ It runs local LLMs through a bundled `llama-server` (Tauri 2 + SvelteKit, Rust c
 
 ```
 frontend/   SvelteKit SPA: routes, lib/app (shell), lib/shared, lib/modules/<feature>
-core/       Rust/Tauri: src/app (wiring), src/shared, src/modules/<feature>
+backend/    Rust/Tauri: src/app (wiring), src/shared, src/modules/<feature>
 models/     model configs (JSON), bundled with the app
 scripts/    setup scripts
 docs/       spec, plans, handoff
 .claude/    agent guide (CLAUDE.md) and project skills
 ```
 
-Each of `frontend/`, `core/` and `models/` has a `docs/` folder: start with its guideline, then
+Each of `frontend/`, `backend/` and `models/` has a `docs/` folder: start with its guideline, then
 the doc of the feature you are changing.
 
 ## Prerequisites
@@ -27,7 +27,7 @@ the doc of the feature you are changing.
 
 ```powershell
 npm install
-powershell -File scripts/fetch-llama-server.ps1   # llama-server + DLLs into core/binaries (not in git)
+powershell -File scripts/fetch-llama-server.ps1   # llama-server + DLLs into backend/binaries (not in git)
 ```
 
 ## Run
@@ -39,7 +39,7 @@ npm run dev        # tauri dev: Vite + the Rust app
 ## Test
 
 ```powershell
-npm test           # vitest (frontend) + cargo test (core)
+npm test           # vitest (frontend) + cargo test (backend)
 npm run check      # svelte-check
 ```
 
@@ -47,13 +47,13 @@ Real-GPU and real-data tests are `#[ignore]`d. They need the fetched binaries, t
 Hugging Face cache, and (for the eval ones) `fft-30.jsonl` in the app data folder:
 
 ```powershell
-cargo test --manifest-path core/Cargo.toml print_resolution -- --ignored --nocapture
-cargo test --manifest-path core/Cargo.toml real_qwen_starts -- --ignored --nocapture
-cargo test --manifest-path core/Cargo.toml real_unicode_path_starts -- --ignored --nocapture
-cargo test --manifest-path core/Cargo.toml --test real_gpu real_translate_smoke -- --ignored --nocapture
-cargo test --manifest-path core/Cargo.toml --test real_gpu real_builtin_gemma_template -- --ignored --nocapture
-cargo test --manifest-path core/Cargo.toml real_fixture_is_well_formed -- --ignored
-cargo test --manifest-path core/Cargo.toml real_eval_one_line -- --ignored --nocapture
+cargo test --manifest-path backend/Cargo.toml print_resolution -- --ignored --nocapture
+cargo test --manifest-path backend/Cargo.toml real_qwen_starts -- --ignored --nocapture
+cargo test --manifest-path backend/Cargo.toml real_unicode_path_starts -- --ignored --nocapture
+cargo test --manifest-path backend/Cargo.toml --test real_gpu real_translate_smoke -- --ignored --nocapture
+cargo test --manifest-path backend/Cargo.toml --test real_gpu real_builtin_gemma_template -- --ignored --nocapture
+cargo test --manifest-path backend/Cargo.toml real_fixture_is_well_formed -- --ignored
+cargo test --manifest-path backend/Cargo.toml real_eval_one_line -- --ignored --nocapture
 ```
 
 `real_unicode_path_starts` loads the model from `%TEMP%\bc-path-test\Mô hình\Qwen 27B.gguf`; create it first as
@@ -65,7 +65,7 @@ a hard link to the Qwen GGUF (`mklink /H`, same drive, no extra disk) and delete
 npm run build
 ```
 
-The installer lands in `core/target/release/bundle/`.
+The installer lands in `backend/target/release/bundle/`.
 
 ## Where data lives
 

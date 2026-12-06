@@ -1,4 +1,4 @@
-//! Blue Codex core. Layout (see core/docs/core_guidelines.md):
+//! Blue Codex backend. Layout (see backend/docs/backend_guidelines.md):
 //! - `app`: Tauri setup, shared state, command registration
 //! - `modules`: one folder per feature (models, llm, eval, settings)
 //! - `shared`: business-agnostic helpers

@@ -1,4 +1,4 @@
-# Eval — the blind translator test (core)
+# Eval — the blind translator test (backend)
 
 ## Overview
 

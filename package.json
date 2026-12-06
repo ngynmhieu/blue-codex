@@ -13,8 +13,8 @@
     "tauri": "tauri",
     "check": "npm run check -w frontend",
     "test:frontend": "npm test -w frontend",
-    "test:core": "cargo test --manifest-path core/Cargo.toml",
-    "test": "npm run test:frontend && npm run test:core"
+    "test:backend": "cargo test --manifest-path backend/Cargo.toml",
+    "test": "npm run test:frontend && npm run test:backend"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"
