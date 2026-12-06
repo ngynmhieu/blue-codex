@@ -2,7 +2,17 @@
   import type { Snippet } from 'svelte';
 
   type Section = 'library' | 'prepare' | 'play' | 'settings';
-  let { active, status }: { active: Section; status?: Snippet } = $props();
+  let {
+    active,
+    status,
+  }: {
+    active: Section;
+    /**
+     * Right-hand status. Render one `.bc-status` element so it gets the dot:
+     * `<span class="bc-status" data-state="ok|warn|off">PC ready</span>`.
+     */
+    status?: Snippet;
+  } = $props();
 
   const links: { id: Section; label: string; href: string }[] = [
     { id: 'library', label: 'Library', href: '/' },
@@ -35,7 +45,7 @@
       class="link"
       href="/settings/models"
       aria-current={active === 'settings' ? 'page' : undefined}>Settings</a>
-    <div class="status">{#if status}{@render status()}{/if}</div>
+    {#if status}<div class="status">{@render status()}</div>{/if}
   </div>
 </header>
 

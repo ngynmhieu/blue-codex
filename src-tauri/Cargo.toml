@@ -28,6 +28,7 @@ futures-util = "0.3"
 schemars = "0.8"
 async-trait = "0.1"
 tokio = { version = "1", features = ["fs", "io-util", "rt", "macros", "time", "sync"] }
+tauri-plugin-dialog = "2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -41,3 +42,6 @@ strip = true
 [dev-dependencies]
 tempfile = "3"
 wiremock = "0.6"
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading"] }

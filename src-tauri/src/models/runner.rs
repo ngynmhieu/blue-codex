@@ -29,8 +29,11 @@ pub trait Spawner: Send + Sync {
     fn spawn(&self, args: Vec<String>) -> Result<Box<dyn ServerProcess>, RunnerError>;
 }
 
+/// A running server. `kill` and `stderr_tail` may block, so the runner calls
+/// them on tokio's blocking pool, never on an async worker.
 pub trait ServerProcess: Send {
-    /// Kills the process and waits for it, so its VRAM is released.
+    /// Kills the process and waits for it, so its VRAM is released, then
+    /// collects its last stderr lines.
     fn kill(&mut self);
     fn has_exited(&mut self) -> bool;
     fn stderr_tail(&self) -> String;
@@ -49,7 +52,25 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 struct Running {
     endpoint: Endpoint,
+    model_path: PathBuf,
     process: Box<dyn ServerProcess>,
+}
+
+/// Kills `process` on the blocking pool and returns its last stderr lines.
+async fn kill_off_runtime(mut process: Box<dyn ServerProcess>) -> String {
+    tokio::task::spawn_blocking(move || {
+        process.kill();
+        process.stderr_tail()
+    })
+    .await
+    .unwrap_or_default()
+}
+
+/// How a start attempt ended, before the process is cleaned up.
+enum Health {
+    Ready,
+    Exited,
+    TimedOut,
 }
 
 /// Owns at most one `llama-server`. `ensure`/`stop` are serialised by `state`;
@@ -85,7 +106,7 @@ impl ModelRunner {
         let path = match loc {
             ModelLocation::Missing => return Err(RunnerError::Missing(cfg.id.clone())),
             ModelLocation::Endpoint(url) => {
-                self.kill_locked(&mut state);
+                self.kill_locked(&mut state).await;
                 return Ok(Endpoint { base_url: url.clone(), model_id: cfg.id.clone() });
             }
             ModelLocation::File(path) => path,
@@ -93,11 +114,12 @@ impl ModelRunner {
 
         if let Some(running) = state.as_mut()
             && running.endpoint.model_id == cfg.id
+            && running.model_path == *path
             && !running.process.has_exited()
         {
             return Ok(running.endpoint.clone());
         }
-        self.kill_locked(&mut state);
+        self.kill_locked(&mut state).await;
 
         let port = free_port()?;
         let mut args: Vec<String> = vec![
@@ -117,11 +139,15 @@ impl ModelRunner {
 
         let mut process = self.spawner.spawn(args)?;
         let endpoint = Endpoint { base_url: format!("http://127.0.0.1:{port}"), model_id: cfg.id.clone() };
-        if let Err(e) = self.wait_healthy(&endpoint.base_url, process.as_mut()).await {
-            process.kill();
-            return Err(e);
+        match self.wait_healthy(&endpoint.base_url, process.as_mut()).await {
+            Health::Ready => {}
+            Health::Exited => return Err(RunnerError::Exited(kill_off_runtime(process).await)),
+            Health::TimedOut => {
+                let stderr = kill_off_runtime(process).await;
+                return Err(RunnerError::HealthTimeout { waited: self.health_timeout, stderr });
+            }
         }
-        *state = Some(Running { endpoint: endpoint.clone(), process });
+        *state = Some(Running { endpoint: endpoint.clone(), model_path: path.clone(), process });
         *self.current.lock().unwrap() = Some(cfg.id.clone());
         Ok(endpoint)
     }
@@ -129,7 +155,7 @@ impl ModelRunner {
     /// Kills the running server, if any, and waits for it to exit.
     pub async fn stop(&self) {
         let mut state = self.state.lock().await;
-        self.kill_locked(&mut state);
+        self.kill_locked(&mut state).await;
     }
 
     /// Id of the model whose server is running, if any.
@@ -137,19 +163,19 @@ impl ModelRunner {
         self.current.lock().unwrap().clone()
     }
 
-    fn kill_locked(&self, state: &mut Option<Running>) {
-        if let Some(mut running) = state.take() {
-            running.process.kill();
-        }
+    async fn kill_locked(&self, state: &mut Option<Running>) {
         *self.current.lock().unwrap() = None;
+        if let Some(running) = state.take() {
+            kill_off_runtime(running.process).await;
+        }
     }
 
-    async fn wait_healthy(&self, base_url: &str, process: &mut dyn ServerProcess) -> Result<(), RunnerError> {
+    async fn wait_healthy(&self, base_url: &str, process: &mut dyn ServerProcess) -> Health {
         let deadline = tokio::time::Instant::now() + self.health_timeout;
         let url = format!("{base_url}/health");
         loop {
             if process.has_exited() {
-                return Err(RunnerError::Exited(process.stderr_tail()));
+                return Health::Exited;
             }
             let now = tokio::time::Instant::now();
             if now >= deadline {
@@ -159,7 +185,7 @@ impl ModelRunner {
             if let Ok(resp) = request.await
                 && resp.status() == reqwest::StatusCode::OK
             {
-                return Ok(());
+                return Health::Ready;
             }
             let now = tokio::time::Instant::now();
             if now >= deadline {
@@ -167,10 +193,7 @@ impl ModelRunner {
             }
             tokio::time::sleep(POLL_INTERVAL.min(deadline - now)).await;
         }
-        if process.has_exited() {
-            return Err(RunnerError::Exited(process.stderr_tail()));
-        }
-        Err(RunnerError::HealthTimeout { waited: self.health_timeout, stderr: process.stderr_tail() })
+        if process.has_exited() { Health::Exited } else { Health::TimedOut }
     }
 }
 
@@ -189,6 +212,71 @@ fn free_port() -> Result<u16, RunnerError> {
         .local_addr()
         .map(|a| a.port())
         .map_err(|e| RunnerError::Spawn(format!("no free port: {e}")))
+}
+
+/// A Windows Job Object whose processes are killed when its last handle
+/// closes, including when Blue Codex itself crashes or is killed.
+#[cfg(windows)]
+pub(crate) struct KillOnCloseJob(windows_sys::Win32::Foundation::HANDLE);
+
+// SAFETY: a job handle is a kernel object handle, usable from any thread.
+#[cfg(windows)]
+unsafe impl Send for KillOnCloseJob {}
+#[cfg(windows)]
+unsafe impl Sync for KillOnCloseJob {}
+
+#[cfg(windows)]
+impl KillOnCloseJob {
+    pub(crate) fn new() -> std::io::Result<Self> {
+        use windows_sys::Win32::System::JobObjects::{
+            CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        };
+        // SAFETY: plain Win32 calls; the handle is owned by the returned value.
+        unsafe {
+            let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if handle.is_null() {
+                return Err(std::io::Error::last_os_error());
+            }
+            let job = Self(handle);
+            let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let ok = SetInformationJobObject(
+                job.0,
+                JobObjectExtendedLimitInformation,
+                &info as *const _ as *const std::ffi::c_void,
+                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            );
+            if ok == 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(job)
+        }
+    }
+
+    pub(crate) fn assign(&self, child: &Child) -> std::io::Result<()> {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::System::JobObjects::AssignProcessToJobObject;
+        // SAFETY: both handles are valid for the duration of the call.
+        let ok = unsafe { AssignProcessToJobObject(self.0, child.as_raw_handle()) };
+        if ok == 0 { Err(std::io::Error::last_os_error()) } else { Ok(()) }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for KillOnCloseJob {
+    fn drop(&mut self) {
+        // SAFETY: we own the handle and close it once.
+        unsafe { windows_sys::Win32::Foundation::CloseHandle(self.0) };
+    }
+}
+
+/// One job for the whole app, never closed: Windows closes it when Blue Codex
+/// exits for any reason, which kills every `llama-server` in it.
+#[cfg(windows)]
+fn sidecar_job() -> Option<&'static KillOnCloseJob> {
+    static JOB: std::sync::OnceLock<Option<KillOnCloseJob>> = std::sync::OnceLock::new();
+    JOB.get_or_init(|| KillOnCloseJob::new().ok()).as_ref()
 }
 
 const STDERR_LINES: usize = 50;
@@ -229,6 +317,14 @@ impl Spawner for SidecarSpawner {
         let mut child = cmd
             .spawn()
             .map_err(|e| RunnerError::Spawn(format!("{}: {e}", self.exe_path.display())))?;
+        #[cfg(windows)]
+        if let Some(job) = sidecar_job()
+            && let Err(e) = job.assign(&child)
+        {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(RunnerError::Spawn(format!("could not tie llama-server to Blue Codex: {e}")));
+        }
 
         let tail = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_LINES)));
         let (done_tx, done_rx) = mpsc::channel();
@@ -261,6 +357,7 @@ struct SidecarProcess {
 
 impl SidecarProcess {
     /// Gives the stderr reader a moment to take the last lines after exit.
+    /// Returns at once on later calls: the reader has hung up by then.
     fn drain_stderr(&self) {
         let _ = self.reader_done.recv_timeout(Duration::from_secs(1));
     }
@@ -268,14 +365,15 @@ impl SidecarProcess {
 
 impl ServerProcess for SidecarProcess {
     fn kill(&mut self) {
-        if self.reaped {
-            return;
+        if !self.reaped {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+            self.reaped = true;
         }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        self.reaped = true;
+        self.drain_stderr();
     }
 
+    /// Never blocks: called from the health loop on the async runtime.
     fn has_exited(&mut self) -> bool {
         if self.reaped {
             return true;
@@ -283,7 +381,6 @@ impl ServerProcess for SidecarProcess {
         match self.child.try_wait() {
             Ok(Some(_)) => {
                 self.reaped = true;
-                self.drain_stderr();
                 true
             }
             Ok(None) => false,
@@ -327,13 +424,18 @@ mod tests {
 
     struct FakeSpawner {
         behaviour: Behaviour,
+        kill_delay: Duration,
         calls: Mutex<Vec<Vec<String>>>,
         log: Log,
     }
 
     impl FakeSpawner {
         fn new(behaviour: Behaviour) -> Arc<Self> {
-            Arc::new(Self { behaviour, calls: Mutex::new(vec![]), log: Arc::default() })
+            Self::with_kill_delay(behaviour, Duration::ZERO)
+        }
+        /// `kill` blocks the calling thread for `kill_delay`, like a real kill + wait.
+        fn with_kill_delay(behaviour: Behaviour, kill_delay: Duration) -> Arc<Self> {
+            Arc::new(Self { behaviour, kill_delay, calls: Mutex::new(vec![]), log: Arc::default() })
         }
         fn calls(&self) -> Vec<Vec<String>> {
             self.calls.lock().unwrap().clone()
@@ -367,6 +469,7 @@ mod tests {
                     _ => String::new(),
                 },
                 server,
+                kill_delay: self.kill_delay,
                 log: self.log.clone(),
             }))
         }
@@ -377,11 +480,13 @@ mod tests {
         exited: bool,
         stderr: String,
         server: Option<HealthServer>,
+        kill_delay: Duration,
         log: Log,
     }
 
     impl ServerProcess for FakeProcess {
         fn kill(&mut self) {
+            std::thread::sleep(self.kill_delay);
             self.log.lock().unwrap().push(format!("kill {}", self.n));
             self.exited = true;
             if let Some(s) = self.server.take() {
@@ -494,6 +599,50 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn ensure_same_model_with_other_file_restarts() {
+        let sp = FakeSpawner::new(Behaviour::Serve);
+        let runner = ModelRunner::new(sp.clone(), LONG);
+        runner.ensure(&cfg("a"), &file("a.gguf")).await.unwrap();
+        runner.ensure(&cfg("a"), &file("other/a.gguf")).await.unwrap();
+        let calls = sp.calls();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(arg_after(&calls[1], "-m"), "other/a.gguf");
+        assert_eq!(sp.log(), vec!["spawn 1", "kill 1", "spawn 2"]);
+        runner.stop().await;
+    }
+
+    /// Counts 10 ms ticks of another task on the same single-threaded runtime
+    /// while `work` runs: a blocking kill would starve it.
+    async fn ticks_during(work: impl std::future::Future<Output = ()>) -> u32 {
+        let ticks = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let counter = ticks.clone();
+        let ticker = tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                counter.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        let before = ticks.load(Ordering::SeqCst);
+        work.await;
+        let n = ticks.load(Ordering::SeqCst) - before;
+        ticker.abort();
+        n
+    }
+
+    #[tokio::test]
+    async fn stop_and_replace_do_not_block_the_runtime() {
+        let sp = FakeSpawner::with_kill_delay(Behaviour::Serve, Duration::from_millis(400));
+        let runner = ModelRunner::new(sp.clone(), LONG);
+        runner.ensure(&cfg("a"), &file("a.gguf")).await.unwrap();
+        let n = ticks_during(async { runner.ensure(&cfg("b"), &file("b.gguf")).await.map(|_| ()).unwrap() }).await;
+        assert!(n >= 10, "runtime starved while replacing: {n} ticks");
+        let n = ticks_during(runner.stop()).await;
+        assert!(n >= 10, "runtime starved while stopping: {n} ticks");
+        assert_eq!(sp.log(), vec!["spawn 1", "kill 1", "spawn 2", "kill 2"]);
+    }
+
+    #[tokio::test]
     async fn ensure_other_model_kills_previous_first() {
         let sp = FakeSpawner::new(Behaviour::Serve);
         let runner = ModelRunner::new(sp.clone(), LONG);
@@ -575,6 +724,27 @@ mod tests {
         runner.ensure(&cfg("a"), &file("a.gguf")).await.unwrap();
         drop(runner);
         assert_eq!(sp.log(), vec!["spawn 1", "kill 1"]);
+    }
+
+    /// Closing the job kills the processes in it: what happens to llama-server
+    /// when Blue Codex dies without running its exit hook.
+    #[cfg(windows)]
+    #[test]
+    fn closing_the_job_kills_its_child() {
+        let mut child = Command::new("ping")
+            .args(["-n", "30", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let job = KillOnCloseJob::new().unwrap();
+        job.assign(&child).unwrap();
+        assert!(child.try_wait().unwrap().is_none());
+        let started = Instant::now();
+        drop(job);
+        while child.try_wait().unwrap().is_none() {
+            assert!(started.elapsed() < Duration::from_secs(5), "child survived the job");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     fn vram_used() -> String {

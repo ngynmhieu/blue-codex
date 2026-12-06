@@ -26,7 +26,8 @@
     "targets": "all",
     "externalBin": ["binaries/llama-server"],
     "resources": {
-      "binaries/*.dll": "./"
+      "binaries/*.dll": "./",
+      "../models/*.json": "models/"
     },
     "icon": [
       "icons/32x32.png",
