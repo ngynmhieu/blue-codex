@@ -3,12 +3,41 @@
 A personal Windows app that translates English game dialogue into Vietnamese
 with local LLMs. Tauri 2 (Rust core) + SvelteKit (Svelte 5) frontend.
 
-## Rule 1 — Read the module docs before doing anything else
+## Rule 1 — The docs are how the developer understands the code
 
-Before you read code, plan or edit, open the guideline of the top-level module
-you will touch, then the doc of the feature inside it. They say where code
-goes, what each module may import, and what is already decided. If your change
-makes a doc wrong, fix the doc in the same change.
+Assume the developer will **not read the code**. They read the docs, and open
+the code only when something is critical and they need to understand it
+exactly. So the docs must always describe the code as it is, well enough to
+understand the system without opening a source file.
+
+Every change that adds or changes behaviour, structure or a decision ships
+with its docs **in the same change**, never "later":
+
+- **Update** every doc the change makes wrong or incomplete: the module docs
+  (`*/docs/modules/<feature>.md`), the top-level guidelines,
+  `docs/architecture.md` (components, commands and events, flows, data), the
+  README, and the skills if a workflow changed.
+- **Add a doc** for anything new: a new module, screen, command, pipeline,
+  store or workflow gets its own section or file, and a row in the
+  documentation map below.
+- **Draw a diagram** when the change adds or changes a flow, a process, a
+  dependency between modules or a data shape: Mermaid in the Markdown, so it
+  renders on GitHub and diffs as text. Update existing diagrams the change
+  makes wrong.
+- **Record decisions:** a new dependency, process, store, module boundary or
+  the reversal of an earlier choice gets an ADR in `docs/adr/`.
+- **Write for a reader who skips the code:** what it does, why, how the
+  pieces connect, and where to look. Name files and functions so they can be
+  found, but explain in words and diagrams rather than pasting code.
+- Before saying work is done, re-read the docs you touched against the final
+  code. A change whose docs are stale is not done.
+
+## Rule 2 — Read the docs before doing anything else
+
+Before you read code, plan or edit, open `docs/architecture.md`, the guideline
+of the top-level module you will touch, then the doc of the feature inside it.
+They say where code goes, what each module may import, and what is already
+decided.
 
 ## Documentation map
 

@@ -38,13 +38,17 @@ and the spec section for the feature in `docs/superpowers/specs/`.
    `active` case in `routes/+layout.svelte` if it is a top-level section.
 5. Other modules are used only through `$lib/modules/<other>`.
 
-## 3. Docs
+## 3. Docs (part of the feature, not an afterthought — CLAUDE.md Rule 1)
 
 Write `backend/docs/modules/<feature>.md` and
 `frontend/docs/modules/<feature>.md` (Overview, Structure tree, Notes), and
 add them to the map in `.claude/CLAUDE.md`. Add the feature's components,
 commands and events to `docs/architecture.md`, and write an ADR in
 `docs/adr/` for any new dependency, process, store or module boundary.
+Draw a Mermaid diagram of the feature's flow (UI → commands → backend logic
+→ events / storage / GPU) in its backend module doc, and update the diagrams
+in `docs/architecture.md` if the containers or flows changed. A reader who
+never opens the code should understand the feature from these docs alone.
 
 ## 4. Done
 

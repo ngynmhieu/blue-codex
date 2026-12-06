@@ -36,3 +36,4 @@ boundary between modules, or reverses an earlier record.
 | [0014](0014-automatic-knowledge-no-review-step.md) | Knowledge is built automatically, with no review step | Accepted (planned) |
 | [0015](0015-corrections-mark-glosses-stale.md) | Corrections are stored as examples and mark glosses stale | Accepted (planned) |
 | [0016](0016-storage-sqlite-and-game-folders.md) | SQLite for app state, a plain folder per game | Accepted (planned) |
+| [0017](0017-docs-are-the-developer-interface.md) | The docs are the developer's view of the code | Accepted |

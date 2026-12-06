@@ -16,8 +16,16 @@ Run from the repo root and read the output; report failures as they are.
      (only `frontend/src/routes` may import `…/pages`);
    - no colour literals in components:
      `grep -rnE "#[0-9a-fA-F]{3,6}" frontend/src --include=*.svelte`.
-5. If docs describe what you changed, they are updated (module docs, CLAUDE.md map,
-   `docs/architecture.md`), and a new architectural choice has an ADR in `docs/adr/`.
+5. Docs match the code (CLAUDE.md Rule 1) — this check fails the work like a
+   failing test:
+   - every doc the change touches is updated: module docs, guidelines,
+     `docs/architecture.md` (components, commands/events, flows, data), README,
+     skills, and the CLAUDE.md map for new docs;
+   - new modules, commands, flows or stores have their own doc or section;
+   - changed flows or structure have a new or updated Mermaid diagram;
+   - a new architectural choice has an ADR in `docs/adr/`;
+   - re-read each touched doc against the final code: names, paths and
+     behaviour are right.
 6. Touched the runner, commands or the UI? Check in the app: `npm run dev`.
    Afterwards make sure no `llama-server` is left running
    (`Get-Process llama-server*` in PowerShell).
