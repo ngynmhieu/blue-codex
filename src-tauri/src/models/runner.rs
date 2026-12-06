@@ -19,6 +19,8 @@ pub enum RunnerError {
     Exited(String),
     #[error("llama-server was not ready after {}s{}", waited.as_secs(), tail_suffix(stderr))]
     HealthTimeout { waited: Duration, stderr: String },
+    #[error("loading {0} was cancelled")]
+    Cancelled(String),
 }
 
 fn tail_suffix(stderr: &str) -> String {
@@ -71,6 +73,7 @@ enum Health {
     Ready,
     Exited,
     TimedOut,
+    Cancelled,
 }
 
 /// Owns at most one `llama-server`. `ensure`/`stop` are serialised by `state`;
@@ -81,6 +84,9 @@ pub struct ModelRunner {
     http: reqwest::Client,
     state: tokio::sync::Mutex<Option<Running>>,
     current: std::sync::Mutex<Option<String>>,
+    /// Bumped by every `stop`; a load started under an older value gives up.
+    stops: std::sync::atomic::AtomicU64,
+    stopped: tokio::sync::Notify,
 }
 
 impl ModelRunner {
@@ -96,13 +102,19 @@ impl ModelRunner {
             http,
             state: tokio::sync::Mutex::new(None),
             current: std::sync::Mutex::new(None),
+            stops: std::sync::atomic::AtomicU64::new(0),
+            stopped: tokio::sync::Notify::new(),
         }
     }
 
     /// Makes `cfg` the loaded model and returns where to reach it. A local file
     /// replaces any other running model; an endpoint stops the local one.
+    ///
+    /// A `stop` while the server is still loading kills it and makes this
+    /// return `Cancelled`.
     pub async fn ensure(&self, cfg: &ModelConfig, loc: &ModelLocation) -> Result<Endpoint, RunnerError> {
         let mut state = self.state.lock().await;
+        let stops_at_start = self.stops.load(std::sync::atomic::Ordering::SeqCst);
         let path = match loc {
             ModelLocation::Missing => return Err(RunnerError::Missing(cfg.id.clone())),
             ModelLocation::Endpoint(url) => {
@@ -139,8 +151,16 @@ impl ModelRunner {
 
         let mut process = self.spawner.spawn(args)?;
         let endpoint = Endpoint { base_url: format!("http://127.0.0.1:{port}"), model_id: cfg.id.clone() };
-        match self.wait_healthy(&endpoint.base_url, process.as_mut()).await {
+        let health = tokio::select! {
+            h = self.wait_healthy(&endpoint.base_url, process.as_mut()) => h,
+            _ = self.stop_requested(stops_at_start) => Health::Cancelled,
+        };
+        match health {
             Health::Ready => {}
+            Health::Cancelled => {
+                kill_off_runtime(process).await;
+                return Err(RunnerError::Cancelled(cfg.id.clone()));
+            }
             Health::Exited => return Err(RunnerError::Exited(kill_off_runtime(process).await)),
             Health::TimedOut => {
                 let stderr = kill_off_runtime(process).await;
@@ -152,8 +172,16 @@ impl ModelRunner {
         Ok(endpoint)
     }
 
-    /// Kills the running server, if any, and waits for it to exit.
+    /// `stop`, but gives up after `limit` (the Job Object still frees the GPU
+    /// when the app exits). Returns whether the stop finished in time.
+    pub async fn stop_within(&self, limit: Duration) -> bool {
+        tokio::time::timeout(limit, self.stop()).await.is_ok()
+    }
+
+    /// Kills the running server, or the one still loading, and waits for it.
     pub async fn stop(&self) {
+        self.stops.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.stopped.notify_waiters();
         let mut state = self.state.lock().await;
         self.kill_locked(&mut state).await;
     }
@@ -167,6 +195,19 @@ impl ModelRunner {
         *self.current.lock().unwrap() = None;
         if let Some(running) = state.take() {
             kill_off_runtime(running.process).await;
+        }
+    }
+
+    /// Resolves once `stop` has been called since `stops_at_start`.
+    async fn stop_requested(&self, stops_at_start: u64) {
+        loop {
+            let notified = self.stopped.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if self.stops.load(std::sync::atomic::Ordering::SeqCst) != stops_at_start {
+                return;
+            }
+            notified.await;
         }
     }
 
@@ -276,7 +317,12 @@ impl Drop for KillOnCloseJob {
 #[cfg(windows)]
 fn sidecar_job() -> Option<&'static KillOnCloseJob> {
     static JOB: std::sync::OnceLock<Option<KillOnCloseJob>> = std::sync::OnceLock::new();
-    JOB.get_or_init(|| KillOnCloseJob::new().ok()).as_ref()
+    JOB.get_or_init(|| {
+        KillOnCloseJob::new()
+            .inspect_err(|e| eprintln!("blue-codex: no job object, llama-server may outlive a crash: {e}"))
+            .ok()
+    })
+    .as_ref()
 }
 
 const STDERR_LINES: usize = 50;
@@ -715,6 +761,52 @@ mod tests {
         let err = runner.ensure(&cfg("a"), &ModelLocation::Missing).await.unwrap_err();
         assert!(matches!(err, RunnerError::Missing(ref id) if id == "a"), "{err:?}");
         assert!(sp.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn stop_cancels_a_pending_load() {
+        let sp = FakeSpawner::new(Behaviour::Hang);
+        let runner = Arc::new(ModelRunner::new(sp.clone(), Duration::from_secs(180)));
+        let loading = {
+            let runner = runner.clone();
+            tokio::spawn(async move { runner.ensure(&cfg("a"), &file("a.gguf")).await })
+        };
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(sp.log(), vec!["spawn 1"]);
+
+        let started = Instant::now();
+        tokio::time::timeout(Duration::from_secs(5), runner.stop()).await.expect("stop hung behind ensure");
+        assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+
+        let err = tokio::time::timeout(Duration::from_secs(5), loading).await.unwrap().unwrap().unwrap_err();
+        assert!(matches!(err, RunnerError::Cancelled(ref id) if id == "a"), "{err:?}");
+        assert_eq!(sp.log(), vec!["spawn 1", "kill 1"]);
+        assert_eq!(runner.current(), None);
+    }
+
+    #[tokio::test]
+    async fn stop_after_a_cancelled_load_does_not_cancel_the_next_one() {
+        let sp = FakeSpawner::new(Behaviour::Serve);
+        let runner = ModelRunner::new(sp.clone(), LONG);
+        runner.stop().await;
+        runner.ensure(&cfg("a"), &file("a.gguf")).await.unwrap();
+        assert_eq!(runner.current().as_deref(), Some("a"));
+        runner.stop().await;
+    }
+
+    #[tokio::test]
+    async fn stop_within_gives_up_after_the_limit() {
+        let sp = FakeSpawner::with_kill_delay(Behaviour::Serve, Duration::from_secs(2));
+        let runner = ModelRunner::new(sp.clone(), LONG);
+        runner.ensure(&cfg("a"), &file("a.gguf")).await.unwrap();
+        let started = Instant::now();
+        assert!(!runner.stop_within(Duration::from_millis(100)).await);
+        assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+
+        let fast = ModelRunner::new(FakeSpawner::new(Behaviour::Serve), LONG);
+        fast.ensure(&cfg("a"), &file("a.gguf")).await.unwrap();
+        assert!(fast.stop_within(Duration::from_secs(3)).await);
+        assert_eq!(fast.current(), None);
     }
 
     #[tokio::test]

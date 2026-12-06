@@ -5,7 +5,11 @@ pub mod settings;
 pub mod state;
 
 use state::{app_paths, AppState};
+use std::time::Duration;
 use tauri::{Manager, RunEvent};
+
+/// How long closing the app waits for llama-server to stop.
+const EXIT_STOP_LIMIT: Duration = Duration::from_secs(3);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -38,12 +42,14 @@ pub fn run() {
         .expect("error while building tauri application");
 
     app.run(|handle, event| {
-        // Free the GPU before the process goes away. The Job Object in
-        // SidecarSpawner covers crashes and forced kills.
+        // Free the GPU before the process goes away; `stop` also aborts a load
+        // in progress. Bounded so a stuck kill cannot hang shutdown: past the
+        // limit the Job Object in SidecarSpawner kills llama-server with us.
         if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit)
             && let Some(state) = handle.try_state::<AppState>()
+            && !tauri::async_runtime::block_on(state.runner.stop_within(EXIT_STOP_LIMIT))
         {
-            tauri::async_runtime::block_on(state.runner.stop());
+            eprintln!("blue-codex: llama-server did not stop within {EXIT_STOP_LIMIT:?}; leaving it to the job object");
         }
     });
 }
