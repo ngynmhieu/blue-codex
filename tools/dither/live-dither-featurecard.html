@@ -1,0 +1,70 @@
+<!-- @dsCard group="Content" height=520 subtitle="Numbered card with dithered art" -->
+<div style="padding:24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;background:var(--night-100)">
+  <article class="bc-feature">
+    <span class="bc-label"><b>#1</b> Read</span>
+    <h3 class="bc-feature__title">One document</h3>
+    <p class="bc-feature__text">A wiki script, a subtitle file or plain notes.</p>
+    <div class="bc-feature__art"><canvas data-scene="read" width="120" height="120"></canvas></div>
+  </article>
+  <article class="bc-feature">
+    <span class="bc-label"><b>#2</b> Remember</span>
+    <h3 class="bc-feature__title">Story knowledge</h3>
+    <p class="bc-feature__text">Who everyone is, and how they address each other.</p>
+    <div class="bc-feature__art"><canvas data-scene="remember" width="120" height="120"></canvas></div>
+  </article>
+  <article class="bc-feature">
+    <span class="bc-label"><b>#3</b> Gloss</span>
+    <h3 class="bc-feature__title">Photo to meaning</h3>
+    <p class="bc-feature__text">Snap the dialogue box and read it in Vietnamese.</p>
+    <div class="bc-feature__art"><canvas data-scene="gloss" width="120" height="120"></canvas></div>
+  </article>
+</div>
+<script>
+{
+  const css = getComputedStyle(document.documentElement);
+  const hex = n => { const v = css.getPropertyValue(n).trim() || '#000000'; return [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)); };
+  const pal = [hex('--field-700'), hex('--lapis'), hex('--gold')];
+  const B = [[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26], [12, 44, 4, 36, 14, 46, 6, 38], [60, 28, 52, 20, 62, 30, 54, 22], [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25], [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]];
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const scenes = {
+    read: (x, y) => {
+      let l = 0.32 * Math.exp(-((x - 0.5) ** 2 + (y - 0.45) ** 2) / 0.12);
+      for (let k = 0; k < 3; k++) {
+        const ox = 0.2 + k * 0.08, oy = 0.18 + k * 0.08;
+        if (x > ox && x < ox + 0.5 && y > oy && y < oy + 0.62) {
+          l = 0.55 + k * 0.1;
+          if (k === 2 && x > ox + 0.06 && x < ox + 0.44 && y > oy + 0.08 && ((y - oy) * 18) % 1.5 < 0.5) l = 0.25;
+        }
+      }
+      return l;
+    },
+    remember: (x, y) => {
+      const pts = [[0.3, 0.3], [0.68, 0.24], [0.5, 0.55], [0.25, 0.72], [0.76, 0.7]];
+      let l = 0.15 * (1 - y);
+      for (const [a, b] of pts) l = Math.max(l, 1.05 * Math.exp(-((x - a) ** 2 + (y - b) ** 2) / 0.004), 0.45 * Math.exp(-((x - a) ** 2 + (y - b) ** 2) / 0.03));
+      const seg = (ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - t * dx, y - ay - t * dy); };
+      for (const [i, j] of [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 4]]) l = Math.max(l, 0.5 * (1 - sm(0.004, 0.012, seg(...pts[i], ...pts[j]))));
+      return l;
+    },
+    gloss: (x, y) => {
+      let l = 0.08 + 0.25 * Math.exp(-((x - 0.5) ** 2 + (y - 0.5) ** 2) / 0.1);
+      for (let r = 0; r < 7; r++) {
+        const yy = 0.28 + r * 0.095, len = r === 3 ? 0.62 : 0.4 + ((r * 37) % 5) * 0.06;
+        if (Math.abs(y - yy) < 0.018 && x > 0.18 && x < 0.18 + len) l = r === 3 ? 1.05 : 0.5;
+      }
+      const d = Math.abs(x - 0.82) / 0.06 + Math.abs(y - 0.1) / 0.09;
+      if (d < 1) l = 1.05;
+      return l;
+    }
+  };
+  document.querySelectorAll('canvas[data-scene]').forEach(cv => {
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height, img = g.createImageData(W, H), f = scenes[cv.dataset.scene];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const L = Math.min(1, Math.max(0, f(x / W, y / H))), t = (B[y % 8][x % 8] + 0.5) / 64;
+      const c = L < 0.5 ? pal[L * 2 > t ? 1 : 0] : pal[(L - 0.5) * 2 > t ? 2 : 1];
+      const i = (y * W + x) * 4; img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  });
+}
+</script>
