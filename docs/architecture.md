@@ -37,26 +37,53 @@ flowchart LR
 
 ## 2. Containers (processes and stores)
 
+**The backend is the app.** There is no separate backend server running
+beside the UI. Windows starts `blue-codex-app.exe`, which is the compiled
+Rust backend. Its Rust code runs first: it builds the shared state, then asks
+Tauri to open a window. Everything else hangs off that one process:
+
+- **The window is a webview owned by the app.** Tauri uses WebView2 (the Edge
+  engine without the browser around it). The engine runs in
+  `msedgewebview2.exe` helper processes, but they belong to the app and close
+  with it.
+- **The frontend is files, not a server.** The built SvelteKit files
+  (`frontend/build`) are packed into the `.exe` at build time, and the
+  webview loads them from there: no web server and no port. Only in
+  `npm run dev` does the webview load them from Vite on `localhost:1420`,
+  for hot reload.
+- **UI and Rust talk through Tauri's built-in message channel** (IPC), not
+  HTTP: commands go UI → Rust and get a reply; events go Rust → UI
+  (section 3, "Commands and events").
+- **`llama-server` is a child process** the backend starts and stops; it only
+  exists while a model is loaded (ADR-0005).
+- **The phone** (planned) is the one outside client: it reaches an Axum HTTP
+  server that will run inside the same app process, on the LAN only
+  (ADR-0013).
+
 ```mermaid
 flowchart TB
-  subgraph win[Tauri window]
-    ui[frontend/<br/>SvelteKit SPA · Svelte 5]
+  subgraph app["blue-codex-app.exe — the Rust backend (one process)"]
+    direction TB
+    be["backend/src<br/>app · modules · shared<br/>Tauri 2 · tokio"]
+    axum["Axum LAN server<br/>planned"]
+    subgraph win["Window: WebView2 (msedgewebview2.exe helpers, owned by the app)"]
+      ui["frontend/build<br/>SvelteKit SPA · Svelte 5<br/>embedded in the .exe"]
+    end
+    be -- "opens and owns" --> win
+    ui -- "commands (invoke): request → reply" --> be
+    be -- "events (emit): progress, done" --> ui
+    axum --> be
   end
-  subgraph proc[blue-codex-app.exe]
-    be[backend/<br/>Rust · Tauri 2 · tokio]
-  end
-  llama[llama-server sidecar<br/>llama.cpp · CUDA]
-  phonepage[Phone page<br/>light Svelte build · planned]
-  axum[LAN server · Axum · planned]
-  data[(App data dir<br/>%APPDATA%/dev.hieu.bluecodex)]
-  cfg[(models/*.json<br/>bundled configs)]
 
-  ui -- Tauri commands --> be
-  be -- Tauri events --> ui
-  be -- spawn / stop, HTTP /v1/chat --> llama
-  phonepage -- photo upload, LAN + token --> axum --> be
-  be --> data
-  cfg --> be
+  llama["llama-server.exe<br/>child process · llama.cpp · CUDA<br/>one model on the GPU"]
+  phone(["Phone browser<br/>planned"])
+  data[("App data dir<br/>%APPDATA%/dev.hieu.bluecodex")]
+  cfg[("models/*.json<br/>bundled configs")]
+
+  be -- "starts / stops; HTTP /v1/chat on 127.0.0.1" --> llama
+  phone -- "photo upload · LAN + pairing token" --> axum
+  be -- "read / write" --> data
+  cfg -- "read at start-up" --> be
 ```
 
 | Container | Tech | Status | Notes |
@@ -106,10 +133,110 @@ none.
 
 ### Commands and events (the contract between the two sides)
 
-| Module | Commands | Events |
+The UI never touches files, the GPU or a model directly. It does everything
+through two kinds of message over Tauri's IPC channel (ADR-0011):
+
+| | Command | Event |
 |---|---|---|
-| models | `list_models`, `set_model_file`, `set_model_endpoint`, `download_model`, `load_model`, `unload_model`, `set_translator` | `model-download` |
-| eval | `run_eval`, `list_eval_runs`, `get_judging`, `save_rating`, `eval_summary`, `eval_running` | `eval-progress`, `eval-done` |
+| Direction | UI → Rust, with one reply | Rust → UI, no reply |
+| UI side | `await invoke('name', args)` | `listen('name', handler)` |
+| Rust side | a `#[tauri::command]` fn | `app.emit("name", payload)` |
+| Used for | actions and queries: list, load, save, start | progress, "finished", status changes |
+
+**A command is a Rust function the UI calls like an async function.** Each
+command takes three pieces:
+
+1. **The Rust function**, in `backend/src/modules/<feature>/commands.rs`. It
+   reads the shared `AppState`, calls the module's logic, and returns
+   `Result<T, String>`.
+2. **Its registration**, one line in `generate_handler![…]` in
+   `backend/src/app/mod.rs`. An unregistered command does not exist for the
+   UI.
+3. **A typed wrapper** in `frontend/src/lib/modules/<feature>/api.ts`, such as
+   `setTranslator(id)`, which calls `invoke('set_translator', { id })`.
+   Components only call the wrapper.
+
+Arguments and results cross as JSON. `Ok(value)` resolves the promise with
+`value`; `Err("message")` rejects it, and the UI shows the message as is with
+`errorText(e)`. Tauri maps argument names: the UI sends `{ runId }`, and Rust
+receives `run_id`. Payload fields stay snake_case on both sides
+(`is_translator`, `model_id`).
+
+```mermaid
+sequenceDiagram
+  participant B as Button (ModelRow.svelte)
+  participant A as models/api.ts
+  participant C as set_translator (commands.rs)
+  participant S as AppState / settings.json
+  B->>A: setTranslator("hy-mt3-7b")
+  A->>C: invoke("set_translator", { id })
+  C->>C: config exists and has the translator role?
+  alt yes
+    C->>S: update_settings: translator_model = id (saved atomically)
+    C-->>A: Ok(())
+    A-->>B: promise resolves → refresh the list
+  else no
+    C-->>A: Err("Model X cannot translate")
+    A-->>B: promise rejects → message shown next to the row
+  end
+```
+
+**An event is Rust telling the UI that something happened.** A long job is
+still started by a command; events report on it while it runs. The UI
+subscribes with a wrapper such as `onDownloadProgress(handler)` (it wraps
+`listen`) when a page mounts, and unsubscribes when it unmounts.
+
+There are two shapes of long job:
+
+- **The command waits for the job.** `download_model` only returns when the
+  file is complete. Meanwhile it emits `model-download` with
+  `{ id, done, total }` about 5 times a second (a `Throttle`), plus one final
+  event. The Models page turns these into a progress bar.
+- **The command starts the job and returns at once.** `run_eval` starts the
+  run in the background and returns its run id immediately. The run emits
+  `eval-progress` (`{ model_id, done, total }`) after each line, and
+  `eval-done` (`{ run_id, error }`) at the end. The Model test page listens
+  for both, so it also notices a run that ends before `run_eval` has replied.
+
+```mermaid
+sequenceDiagram
+  participant P as EvalPage.svelte
+  participant R as Rust: eval/commands.rs
+  participant T as background run (run_models)
+  P->>P: on mount: listen eval-progress, eval-done
+  P->>R: invoke("run_eval", { models })
+  R->>T: spawn the run (sets eval_running)
+  R-->>P: Ok(run_id)
+  loop each model, each line
+    T-->>P: emit eval-progress { model_id, done, total }
+  end
+  T-->>P: emit eval-done { run_id, error }
+  P->>R: invoke("get_judging", { runId })
+```
+
+**All commands and events today:**
+
+| Module | Command | Returns | What it does |
+|---|---|---|---|
+| models | `list_models` | `ModelStatus[]` | Every config with its location (file / endpoint / missing), loaded flag and translator flag |
+| models | `set_model_file` | — | Save a GGUF path for a model |
+| models | `set_model_endpoint` | — | Save or clear a server URL for a model |
+| models | `download_model` | — | Download the GGUF into the app models folder; emits `model-download` |
+| models | `load_model` | — | Start `llama-server` with the model (refused during a model test) |
+| models | `unload_model` | — | Stop the running server (refused during a model test) |
+| models | `set_translator` | — | Choose the translator (must have the translator role) |
+| eval | `run_eval` | run id | Start a model test in the background; emits `eval-progress`, `eval-done` |
+| eval | `eval_running` | `bool` | Whether a test is running |
+| eval | `list_eval_runs` | `EvalRunInfo[]` | Past runs with line and judged counts |
+| eval | `get_judging` | `JudgeItem[]` | Lines with outputs under blind labels A, B, C |
+| eval | `save_rating` | — | Save the scores and best pick for one line |
+| eval | `eval_summary` | `ModelSummary[]` | Per-model averages, wins, failures and timings |
+
+| Event | Payload | Sent by | When |
+|---|---|---|---|
+| `model-download` | `{ id, done, total }` | `download_model` | ~5 per second while downloading, plus a final one |
+| `eval-progress` | `{ model_id, done, total }` | a running model test | After each translated line |
+| `eval-done` | `{ run_id, error }` | a running model test | When the run ends; `error` is set if it could not be saved |
 
 ## 4. Key flows
 
