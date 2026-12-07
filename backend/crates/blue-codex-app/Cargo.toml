@@ -1,0 +1,24 @@
+[package]
+name = "blue-codex-app"
+description = "Blue Codex: the Tauri desktop app (window, state, commands) over blue-codex-core"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+# The `_lib` suffix keeps the lib name from clashing with the bin name on
+# Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "blue_codex_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+blue-codex-core.workspace = true
+tauri.workspace = true
+tauri-plugin-dialog.workspace = true
+serde.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

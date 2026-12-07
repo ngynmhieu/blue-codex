@@ -12,7 +12,7 @@ translator; Play needs a translator within seconds.
 
 ## Decision
 
-- One component, `ModelRunner` (`backend/src/modules/models/runner.rs`),
+- One component, `ModelRunner` (`backend/crates/blue-codex-core/src/models/runner.rs`),
   owns the GPU: it runs at most one `llama-server`. Everything that needs a
   model calls `runner.ensure(config, location)`.
 - A `stop` cancels a load in progress. Kills run off the async runtime.

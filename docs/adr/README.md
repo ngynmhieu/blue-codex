@@ -29,7 +29,7 @@ boundary between modules, or reverses an earlier record.
 | [0007](0007-translator-chosen-by-blind-test.md) | The translator is chosen by a blind side-by-side test | Accepted |
 | [0008](0008-structured-llm-output.md) | Structured LLM output with a JSON schema, retried once | Accepted |
 | [0009](0009-personal-data-stays-out-of-the-repo.md) | Personal data and binaries stay out of the repo | Accepted |
-| [0010](0010-feature-modules-frontend-backend.md) | Feature modules on both sides, with docs per module | Accepted |
+| [0010](0010-feature-modules-frontend-backend.md) | Feature modules on both sides, with docs per module | Accepted; backend layout superseded by 0018 |
 | [0011](0011-tauri-commands-and-events.md) | The UI talks to Rust through Tauri commands and events | Accepted |
 | [0012](0012-visual-style.md) | Night-blue and gold design system with dithered imagery | Accepted |
 | [0013](0013-phone-photo-over-lan.md) | Phase 1 input is a phone photo over the home LAN | Accepted (planned) |
@@ -37,3 +37,4 @@ boundary between modules, or reverses an earlier record.
 | [0015](0015-corrections-mark-glosses-stale.md) | Corrections are stored as examples and mark glosses stale | Accepted (planned) |
 | [0016](0016-storage-sqlite-and-game-folders.md) | SQLite for app state, a plain folder per game | Accepted (planned) |
 | [0017](0017-docs-are-the-developer-interface.md) | The docs are the developer's view of the code | Accepted |
+| [0018](0018-backend-cargo-workspace.md) | The backend is a Cargo workspace: a Tauri-free core and a thin app | Accepted |

@@ -9,7 +9,7 @@ model runs or where — callers pass a base URL (from `ModelRunner::ensure`).
 ## Structure
 
 ```
-modules/llm/
+blue-codex-core/src/llm/
 ├─ mod.rs         Role, Message, ChatRequest, LlmError, trait LlmProvider { chat }
 ├─ openai.rs      OpenAiCompatible — POST {base}/v1/chat/completions; merges the
 │                 config's request_extra; json_schema response_format (strict)

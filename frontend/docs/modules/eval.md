@@ -5,7 +5,7 @@
 The Model test screen (`/eval`): runs the 30-line fixture through each chosen
 translator, then lets the user judge the outputs **blind** (labels A, B, C,
 never model names), and finally shows a results table per model. The Rust
-side is `backend/src/modules/eval` (see `backend/docs/modules/eval.md`).
+side is `backend/crates/blue-codex-core/src/eval` (see `backend/docs/modules/eval.md`).
 
 ## Structure
 

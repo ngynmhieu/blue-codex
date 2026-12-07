@@ -1,0 +1,23 @@
+[package]
+name = "blue-codex-core"
+description = "Blue Codex logic: models and the GPU runner, LLM client, translator test, settings. No Tauri."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+reqwest.workspace = true
+futures-util.workspace = true
+schemars.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+rand_chacha.workspace = true
+
+[target."cfg(windows)".dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+wiremock.workspace = true

@@ -62,7 +62,8 @@ decided.
 blue-codex/
 ├─ .claude/            this guide + project skills (skills/<name>/SKILL.md)
 ├─ frontend/           SvelteKit SPA: app shell, shared, one folder per feature
-├─ backend/            Rust/Tauri: app wiring, shared, one folder per feature
+├─ backend/            Rust Cargo workspace: crates/blue-codex-core (all logic, no Tauri)
+│                      + crates/blue-codex-app (Tauri window, state, commands)
 ├─ models/             model configs (JSON data, bundled with the app)
 ├─ scripts/            setup scripts (fetch llama-server)
 ├─ tools/dither/       dithered-image generators + reference images
@@ -71,15 +72,16 @@ blue-codex/
 └─ data/               personal data, gitignored, never committed
 ```
 
-A feature has the same name on both sides: `frontend/src/lib/modules/models`
-talks to `backend/src/modules/models` through Tauri commands.
+A feature has the same name everywhere: the UI in `frontend/src/lib/modules/models`
+calls the commands in `backend/crates/blue-codex-app/src/commands/models.rs`,
+which call the logic in `backend/crates/blue-codex-core/src/models`.
 
 ## Skills
 
 | Skill | Use it to |
 |---|---|
 | `add-model` | Add a model config (a new GGUF or an external server) |
-| `add-feature` | Add a feature module across backend and frontend |
+| `add-feature` | Add a feature across the core crate, the app crate and the frontend |
 | `design-system` | Build or restyle UI with the Blue Codex tokens and `bc-*` classes |
 | `verify` | Run every check before saying work is done |
 

@@ -7,7 +7,7 @@ It runs local LLMs through a bundled `llama-server` (Tauri 2 + SvelteKit, Rust c
 
 ```
 frontend/   SvelteKit SPA: routes, lib/app (shell), lib/shared, lib/modules/<feature>
-backend/    Rust/Tauri: src/app (wiring), src/shared, src/modules/<feature>
+backend/    Rust workspace: crates/blue-codex-core (logic), crates/blue-codex-app (Tauri)
 models/     model configs (JSON), bundled with the app
 scripts/    setup scripts
 docs/       architecture.md (system overview) and adr/ (decision records)
@@ -27,7 +27,7 @@ the doc of the feature you are changing.
 
 ```powershell
 npm install
-powershell -File scripts/fetch-llama-server.ps1   # llama-server + DLLs into backend/binaries (not in git)
+powershell -File scripts/fetch-llama-server.ps1   # llama-server + DLLs into backend/crates/blue-codex-app/binaries (not in git)
 ```
 
 ## Run

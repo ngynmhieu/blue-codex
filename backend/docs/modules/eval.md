@@ -9,7 +9,7 @@ the results per model. The UI is `frontend/src/lib/modules/eval`.
 ## Structure
 
 ```
-modules/eval/
+blue-codex-core/src/eval/            (logic, no Tauri)
 ├─ mod.rs        EvalStore (fixture path, runs, ratings under app_data_dir/eval),
 │                FIXTURE_FILE = "fft-30.jsonl", AppModelHost (runner + llm for a run)
 ├─ fixture.rs    EvalLine, LineKind, load_fixture — one JSON object per line
@@ -17,7 +17,10 @@ modules/eval/
 │                EvalRun, EvalOutput, run_stamp / is_run_id
 ├─ score.rs      blind_order (ChaCha8 seeded by FNV-1a of run+line), judging,
 │                rating_from_labels, summarize → ModelSummary
-└─ commands.rs   run_eval, list_eval_runs, get_judging, save_rating, eval_summary,
+
+blue-codex-app/src/commands/eval.rs   (Tauri layer)
+                 run_eval (spawns the run in the background, EvalRunning guard),
+                 list_eval_runs, get_judging, save_rating, eval_summary,
                  eval_running; events `eval-progress`, `eval-done`
 ```
 

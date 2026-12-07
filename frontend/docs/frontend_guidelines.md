@@ -22,7 +22,7 @@ frontend/
 │     │  ├─ api/             invoke/listen re-exports, errorText
 │     │  └─ styles/          tokens.css, components.css (bc-*), app.css
 │     └─ modules/<feature>/  one vertical slice per feature
-│        ├─ api.ts           typed wrappers over backend/src/modules/<feature>/commands.rs
+│        ├─ api.ts           typed wrappers over backend/crates/blue-codex-app/src/commands/<feature>.rs
 │        ├─ index.ts         public API: what other modules may import
 │        ├─ widgets/         components of this feature (+ their tests)
 │        └─ pages/           full screens; pages/index.ts exports them for routes

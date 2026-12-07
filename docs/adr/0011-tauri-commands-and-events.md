@@ -28,7 +28,7 @@ The PC screens and the Rust backend run in the same app. Long jobs
 
 ## Consequences
 
-- Each new command is registered in `backend/src/app/mod.rs` and wrapped in
+- Each new command is registered in `backend/crates/blue-codex-app/src/lib.rs` and wrapped in
   the frontend `api.ts`; the architecture doc lists the contract.
 - Type drift between Rust and TypeScript is caught by tests, not by codegen;
   revisit (e.g. `specta`) if the command list grows large.

@@ -9,16 +9,40 @@ each model's file or server, downloading GGUFs from Hugging Face, and running
 ## Structure
 
 ```
-modules/models/
-├─ mod.rs        re-exports
+blue-codex-core/src/models/          (logic, no Tauri)
+├─ mod.rs        re-exports: the module's public API
 ├─ config.rs     ModelConfig, Role, load_configs(dir) — reads models/*.json
 ├─ resolve.rs    resolve(cfg, settings, paths) → ModelLocation {File, Endpoint, Missing};
 │                SearchPaths (app models dir + HF caches); normalize_endpoint
-├─ download.rs   download(cfg, dir, base_url, progress) — resumable .part, then rename
+├─ download.rs   download(cfg, dir, base_url, progress) — resumable .part, then rename;
+│                Downloads / DownloadGuard — at most one download per model
 ├─ runner.rs     ModelRunner (ensure / stop / stop_within / current), Spawner trait,
 │                SidecarSpawner (llama-server + Windows Job Object), health wait
-└─ commands.rs   list_models, set_model_file, set_model_endpoint, download_model,
+└─ status.rs     ModelStatus, LocationKind, model_statuses — what the Models screen shows
+
+blue-codex-app/src/commands/models.rs (Tauri layer)
+                 list_models, set_model_file, set_model_endpoint, download_model,
                  load_model, unload_model, set_translator; event `model-download`
+                 (DownloadProgress, throttled with util::throttle)
+```
+
+## Loading a model
+
+```mermaid
+flowchart TD
+  cmd["load_model(id)<br/>app: commands/models.rs"] --> busy{"eval_running?"}
+  busy -- yes --> refuse["Err: A model test is running."]
+  busy -- no --> res["resolve(cfg, settings, paths)<br/>core: models/resolve.rs"]
+  res --> loc{"ModelLocation"}
+  loc -- Endpoint --> ep["stop any local server, use that URL<br/>(no process started)"]
+  loc -- Missing --> miss["Err: model has no local file or endpoint"]
+  loc -- File --> same{"same model already running?"}
+  same -- yes --> reuse["reuse the running server"]
+  same -- no --> stop["stop the current llama-server"]
+  stop --> spawn["spawn llama-server on 127.0.0.1:free port<br/>(in the Job Object)"]
+  spawn --> health{"GET /health ok<br/>within 180 s?"}
+  health -- yes --> ready["Endpoint ready for llm"]
+  health -- no / stop requested --> fail["kill it, return the error"]
 ```
 
 ## Notes

@@ -6,7 +6,7 @@ The Models settings screen (`/settings/models`): for every model config it
 shows where the model is (file, external server, or missing), and lets the
 user pick a GGUF file, set a server URL, download from Hugging Face, load or
 unload it on the GPU, and choose the translator. The Rust side is
-`backend/src/modules/models` (see `backend/docs/modules/models.md`).
+`backend/crates/blue-codex-core/src/models` (see `backend/docs/modules/models.md`).
 
 ## Structure
 

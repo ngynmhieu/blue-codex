@@ -179,6 +179,19 @@ dependencies = [
 name = "blue-codex-app"
 version = "0.1.0"
 dependencies = [
+ "blue-codex-core",
+ "serde",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "blue-codex-core"
+version = "0.1.0"
+dependencies = [
  "async-trait",
  "futures-util",
  "rand_chacha",
@@ -186,9 +199,6 @@ dependencies = [
  "schemars 0.8.22",
  "serde",
  "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",

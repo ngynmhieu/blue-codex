@@ -6,7 +6,7 @@ description: Use when adding a new Blue Codex feature or screen (e.g. Prepare, P
 # Add a feature module
 
 A feature is one vertical slice with the same name on both sides:
-`backend/src/modules/<feature>/` and `frontend/src/lib/modules/<feature>/`.
+`backend/crates/blue-codex-core/src/<feature>/` and `frontend/src/lib/modules/<feature>/`.
 
 ## 0. Read first
 
@@ -14,19 +14,26 @@ A feature is one vertical slice with the same name on both sides:
 `frontend/docs/frontend_guidelines.md`, `frontend/docs/styling_guidelines.md`,
 and the spec section for the feature in `docs/superpowers/specs/`.
 
-## 1. Core
+## 1. Backend core (`backend/crates/blue-codex-core`, no Tauri)
 
-1. Create `backend/src/modules/<feature>/mod.rs` with a `//!` doc line; add
-   `pub mod <feature>;` to `backend/src/modules/mod.rs`.
-2. Write the logic in plain files (no Tauri types), test-first, with
-   `#[cfg(test)]` tests beside it. Use fakes for `Spawner` / `LlmProvider`.
-3. Add `commands.rs`: thin `#[tauri::command]` fns returning
-   `Result<T, String>`, `Serialize` payloads, `pub const <NAME>_EVENT` for
-   events. Need the GPU? Go through `state.runner.ensure`.
-4. Register each command in `backend/src/app/mod.rs` (`generate_handler!`). New
-   shared state goes in `backend/src/app/state.rs` (`AppState`).
+1. Create `src/<feature>/mod.rs` with a `//!` doc line and its `pub use`
+   list; add `pub mod <feature>;` to `src/lib.rs`.
+2. Write the logic in plain files, test-first, with `#[cfg(test)]` tests
+   beside it. Use fakes for `Spawner` / `LlmProvider`. Report progress
+   through a callback, never a Tauri type. New dependencies go in the
+   workspace `backend/Cargo.toml` (`[workspace.dependencies]`), then
+   `name.workspace = true` in the crate.
 
-## 2. Frontend
+## 2. Backend app (`backend/crates/blue-codex-app`, the Tauri layer)
+
+1. Add `src/commands/<feature>.rs` and `pub mod <feature>;` in
+   `src/commands/mod.rs`: thin `#[tauri::command]` fns returning
+   `Result<T, String>`, `Serialize` event payloads, `pub const <NAME>_EVENT`
+   for events. Need the GPU? Go through `state.runner.ensure`.
+2. Register each command in `src/lib.rs` (`generate_handler!`). New shared
+   state goes in `src/state.rs` (`AppState`).
+
+## 3. Frontend
 
 1. `frontend/src/lib/modules/<feature>/api.ts`: typed wrappers
    (`invoke<T>('command', args)`) and the payload types, snake_case fields.
@@ -38,7 +45,7 @@ and the spec section for the feature in `docs/superpowers/specs/`.
    `active` case in `routes/+layout.svelte` if it is a top-level section.
 5. Other modules are used only through `$lib/modules/<other>`.
 
-## 3. Docs (part of the feature, not an afterthought — CLAUDE.md Rule 1)
+## 4. Docs (part of the feature, not an afterthought — CLAUDE.md Rule 1)
 
 Write `backend/docs/modules/<feature>.md` and
 `frontend/docs/modules/<feature>.md` (Overview, Structure tree, Notes), and
@@ -50,6 +57,6 @@ Draw a Mermaid diagram of the feature's flow (UI → commands → backend logic
 in `docs/architecture.md` if the containers or flows changed. A reader who
 never opens the code should understand the feature from these docs alone.
 
-## 4. Done
+## 5. Done
 
 Run the `verify` skill.

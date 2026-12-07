@@ -1,6 +1,6 @@
 # ADR-0010: Feature modules on both sides, with docs per module
 
-- **Status:** Accepted (built)
+- **Status:** Accepted (built); backend layout superseded by ADR-0018
 - **Date:** 2026-12-06
 - **Deciders:** Hieu
 

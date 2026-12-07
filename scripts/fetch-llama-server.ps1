@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Downloads the pinned llama.cpp Windows CUDA build and installs llama-server
-  as the Tauri sidecar in backend/binaries (exe + all DLLs).
+  as the Tauri sidecar in backend/crates/blue-codex-app/binaries (exe + all DLLs).
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts/fetch-llama-server.ps1
@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 $root = Split-Path -Parent $PSScriptRoot
-$binDir = Join-Path $root "backend\binaries"
+$binDir = Join-Path $root "backend\crates\blue-codex-app\binaries"
 $exeOut = Join-Path $binDir "llama-server-x86_64-pc-windows-msvc.exe"
 $stamp = Join-Path $binDir "llama-server.version"
 $want = "$Tag cuda-$Cuda"

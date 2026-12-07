@@ -7,7 +7,8 @@ The user's saved choices, in `settings.json` under the app data dir.
 ## Structure
 
 ```
-modules/settings/mod.rs   Settings { model_files, model_endpoints, translator_model };
+blue-codex-core/src/settings/mod.rs
+                          Settings { model_files, model_endpoints, translator_model };
                           load (missing → defaults; corrupt → kept as settings.json.bad),
                           save (atomic)
 ```

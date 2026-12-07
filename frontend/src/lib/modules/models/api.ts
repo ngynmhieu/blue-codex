@@ -1,4 +1,4 @@
-// Typed wrappers over backend/src/modules/models/commands.rs.
+// Typed wrappers over backend/crates/blue-codex-app/src/commands/models.rs.
 import { open } from '@tauri-apps/plugin-dialog';
 import { invoke, listen, type UnlistenFn } from '$lib/shared/api';
 

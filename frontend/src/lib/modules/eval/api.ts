@@ -1,4 +1,4 @@
-// Typed wrappers over backend/src/modules/eval/commands.rs. Model ids stay in Rust
+// Typed wrappers over backend/crates/blue-codex-app/src/commands/eval.rs. Model ids stay in Rust
 // until the results: judging only sees labels A, B, C.
 import { invoke, listen, type UnlistenFn } from '$lib/shared/api';
 
