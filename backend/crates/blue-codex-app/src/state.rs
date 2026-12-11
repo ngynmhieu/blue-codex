@@ -1,6 +1,7 @@
 //! App state shared by the commands, and where its files live on disk.
 
 use blue_codex_core::eval::{eval_dir, EvalStore};
+use blue_codex_core::library::{games_dir, GameLibrary};
 use blue_codex_core::models::{
     load_configs, ConfigError, Downloads, ModelConfig, ModelRunner, SearchPaths, SidecarSpawner, DEFAULT_HEALTH_TIMEOUT,
 };
@@ -18,6 +19,7 @@ pub struct AppState {
     pub runner: Arc<ModelRunner>,
     pub downloads: Downloads,
     pub eval: Arc<EvalStore>,
+    pub library: GameLibrary,
     /// Set while a translator test runs; one at a time.
     pub eval_running: Arc<AtomicBool>,
 }
@@ -37,6 +39,7 @@ impl AppState {
             downloads: Downloads::default(),
             eval: Arc::new(EvalStore::new(paths.eval_dir.clone())),
             eval_running: Arc::new(AtomicBool::new(false)),
+            library: GameLibrary::new(paths.games_dir.clone()),
             paths,
         })
     }
@@ -71,6 +74,8 @@ pub struct AppPaths {
     pub dll_dir: PathBuf,
     /// The translator test's fixture and runs.
     pub eval_dir: PathBuf,
+    /// One folder per game, each with its Brief.
+    pub games_dir: PathBuf,
 }
 
 /// `dev_manifest_dir` is `CARGO_MANIFEST_DIR` (backend/crates/blue-codex-app) in
@@ -99,6 +104,7 @@ pub fn app_paths(
         sidecar_exe: exe_dir.join("llama-server.exe"),
         dll_dir,
         eval_dir: eval_dir(app_data_dir),
+        games_dir: games_dir(app_data_dir),
     }
 }
 
@@ -125,6 +131,7 @@ mod tests {
                 sidecar_exe: res.join("llama-server.exe"),
                 dll_dir: res.clone(),
                 eval_dir: data.join("eval"),
+                games_dir: data.join("games"),
             }
         );
     }
@@ -147,6 +154,7 @@ mod tests {
         assert_eq!(release.configs_dir, res.join("models"));
         assert_eq!(release.dll_dir, res);
         assert_eq!(release.eval_dir, data.join("eval"));
+        assert_eq!(p.games_dir, data.join("games"), "games never live in the source tree");
     }
 }
 

@@ -1,6 +1,6 @@
 # ADR-0014: Knowledge is built automatically, with no review step
 
-- **Status:** Accepted (planned, Plan 2)
+- **Status:** Accepted (planned, Plan 2); amended by ADR-0019 (for FFT the Brief is written by Claude, and an optional correction by Hieu is allowed)
 - **Date:** 2026-12-06
 - **Deciders:** Hieu (no review step), Claude (annotation approach)
 

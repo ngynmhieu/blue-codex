@@ -1,0 +1,77 @@
+import { render, screen, fireEvent } from '@testing-library/svelte';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { Brief } from '../api';
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
+
+import { invoke } from '@tauri-apps/api/core';
+import BriefPage from './BriefPage.svelte';
+
+const invokeMock = vi.mocked(invoke);
+
+const brief: Brief = {
+  game: { id: 'fft', title: 'Final Fantasy Tactics', card: 'A war story.', register: 'Light cổ trang.', created: '2026-12-09', source_document: null, brief_by: 'Claude' },
+  characters: [
+    {
+      name: 'Delita',
+      aliases: ['Delita Heiral'],
+      description: 'A commoner.',
+      arc: [{ since: 'c1-partings', note: 'Believed dead.' }],
+      addresses: [
+        { to: 'Ramza', since: null, vi_self: 'tớ', vi_other: 'cậu', note: null },
+        { to: 'Ramza', since: 'c1-partings', vi_self: 'ta', vi_other: 'cậu', note: 'cooler' },
+      ],
+    },
+    { name: 'Tietra', aliases: [], description: 'His sister.', arc: [], addresses: [] },
+  ],
+  terms: [
+    { en: 'Zodiac Braves', vi: 'Dũng sĩ Hoàng Đạo', kind: 'legend', note: null },
+    { en: 'my seams have held', vi: 'em vẫn ổn mà', kind: 'idiom', note: 'She is fine.' },
+  ],
+  chapters: [
+    { id: 'c1', title: 'Chapter 1', story_so_far: 'After the war.', scenes: [{ id: 'c1-partings', title: 'Partings', summary: 'Tietra dies.' }] },
+  ],
+};
+
+beforeEach(() => {
+  invokeMock.mockReset();
+  invokeMock.mockResolvedValue(brief);
+});
+
+describe('BriefPage', () => {
+  it('shows the game card and the cast with addresses by scene', async () => {
+    render(BriefPage, { id: 'fft' });
+    expect(await screen.findByRole('heading', { name: 'Final Fantasy Tactics' })).toBeInTheDocument();
+    expect(invokeMock).toHaveBeenCalledWith('get_brief', { id: 'fft' });
+    expect(screen.getByText('Light cổ trang.')).toBeInTheDocument();
+    expect(screen.getByText('From Partings')).toBeInTheDocument();
+    expect(screen.getByText('the start')).toBeInTheDocument();
+    expect(screen.getAllByText('Partings').length).toBeGreaterThan(0);
+    expect(screen.getByRole('tab', { name: 'Cast 2' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('switches to the glossary, grouped by kind', async () => {
+    render(BriefPage, { id: 'fft' });
+    await fireEvent.click(await screen.findByRole('tab', { name: 'Glossary 2' }));
+    expect(screen.getByText('em vẫn ổn mà')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /idiom/ })).toBeInTheDocument();
+  });
+
+  it('filters every part with the search field', async () => {
+    render(BriefPage, { id: 'fft' });
+    const find = await screen.findByRole('searchbox');
+    await fireEvent.input(find, { target: { value: 'tietra' } });
+    expect(screen.getByRole('tab', { name: 'Cast 1' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Glossary 0' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Story 1' })).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('tab', { name: 'Glossary 0' }));
+    expect(screen.getByText('Nothing matches “tietra”.')).toBeInTheDocument();
+  });
+
+  it('shows the error when the game cannot be read', async () => {
+    invokeMock.mockRejectedValue('There is no game "x".');
+    render(BriefPage, { id: 'x' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('There is no game "x".');
+  });
+});

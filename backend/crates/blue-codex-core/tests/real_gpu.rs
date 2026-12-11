@@ -49,7 +49,7 @@ async fn real_builtin_gemma_template() {
 
     let llm = OpenAiCompatible::new(ep.base_url.clone(), cfg.id.clone(), None);
     let ctx = TranslationContext { scene_summary: "Two friends part at a gate.".into(), ..Default::default() };
-    let lines = vec![LineIn { id: "t1".into(), speaker: Some("Ramza".into()), text: "Farewell, my friend.".into() }];
+    let lines = vec![LineIn { id: "t1".into(), speaker: Some("Ramza".into()), listener: None, text: "Farewell, my friend.".into() }];
     let started = Instant::now();
     let result = translate_lines(&llm, &ctx, &lines).await;
     println!("translate_lines in {:.1}s: {result:?}", started.elapsed().as_secs_f64());
@@ -91,8 +91,8 @@ async fn real_translate_smoke() {
         ..Default::default()
     };
     let lines = vec![
-        LineIn { id: "l1".into(), speaker: Some("Delita".into()), text: "Thou art a fool, Ramza.".into() },
-        LineIn { id: "l2".into(), speaker: Some("Ramza".into()), text: "Delita, wait!".into() },
+        LineIn { id: "l1".into(), speaker: Some("Delita".into()), listener: None, text: "Thou art a fool, Ramza.".into() },
+        LineIn { id: "l2".into(), speaker: Some("Ramza".into()), listener: None, text: "Delita, wait!".into() },
     ];
     let llm = OpenAiCompatible::new(ep.base_url.clone(), qwen.id.clone(), qwen.request_extra.clone());
     let translating = Instant::now();

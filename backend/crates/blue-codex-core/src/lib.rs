@@ -5,10 +5,12 @@
 //! - `models`: model configs, file lookup, downloads, the `llama-server` runner
 //! - `llm`: OpenAI-compatible chat client and context-aware translation
 //! - `eval`: the blind translator test
+//! - `library`: the user's games and their Briefs (cast, glossary, story)
 //! - `settings`: the user's saved choices
 //! - `util`: helpers that know no feature (atomic writes, throttling)
 
 pub mod eval;
+pub mod library;
 pub mod llm;
 pub mod models;
 pub mod settings;

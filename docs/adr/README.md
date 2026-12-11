@@ -33,8 +33,9 @@ boundary between modules, or reverses an earlier record.
 | [0011](0011-tauri-commands-and-events.md) | The UI talks to Rust through Tauri commands and events | Accepted |
 | [0012](0012-visual-style.md) | Night-blue and gold design system with dithered imagery | Accepted |
 | [0013](0013-phone-photo-over-lan.md) | Phase 1 input is a phone photo over the home LAN | Accepted (planned) |
-| [0014](0014-automatic-knowledge-no-review-step.md) | Knowledge is built automatically, with no review step | Accepted (planned) |
+| [0014](0014-automatic-knowledge-no-review-step.md) | Knowledge is built automatically, with no review step | Accepted (planned); amended by 0019 |
 | [0015](0015-corrections-mark-glosses-stale.md) | Corrections are stored as examples and mark glosses stale | Accepted (planned) |
 | [0016](0016-storage-sqlite-and-game-folders.md) | SQLite for app state, a plain folder per game | Accepted (planned) |
 | [0017](0017-docs-are-the-developer-interface.md) | The docs are the developer's view of the code | Accepted |
 | [0018](0018-backend-cargo-workspace.md) | The backend is a Cargo workspace: a Tauri-free core and a thin app | Accepted |
+| [0019](0019-game-brief-written-outside-the-app.md) | A game's Brief is written outside the app for now, and Hieu may correct it | Accepted |

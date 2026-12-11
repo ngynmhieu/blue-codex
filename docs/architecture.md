@@ -116,18 +116,21 @@ flowchart LR
     state["state.rs: AppState"]
     cm["commands/models.rs"]
     ce["commands/eval.rs"]
+    cl["commands/library.rs"]
   end
   subgraph core["blue-codex-core — all logic, no Tauri"]
     models
     llm
     eval
     settings
+    library
     util
   end
-  lib --> state & cm & ce
+  lib --> state & cm & ce & cl
   cm --> models
   ce --> eval
-  state --> models & eval & settings
+  cl --> library
+  state --> models & eval & settings & library
   eval --> llm & models
   models --> settings
 ```
@@ -135,7 +138,7 @@ flowchart LR
 | Component | Crate | Status | Responsibility | Doc |
 |---|---|---|---|---|
 | `lib.rs`, `state.rs` | app | built | Tauri builder, window, `AppState`, `AppPaths`, command registration, stop the GPU on exit | [backend_guidelines](../backend/docs/backend_guidelines.md) |
-| `commands/models.rs`, `commands/eval.rs` | app | built | The Tauri commands and events for each feature (thin) | [models](../backend/docs/modules/models.md), [eval](../backend/docs/modules/eval.md) |
+| `commands/models.rs`, `commands/eval.rs`, `commands/library.rs` | app | built | The Tauri commands and events for each feature (thin) | [models](../backend/docs/modules/models.md), [eval](../backend/docs/modules/eval.md), [library](../backend/docs/modules/library.md) |
 | `models` | core | built | Model configs, file lookup, HF download, `ModelRunner` (+ Job Object), model status | [models](../backend/docs/modules/models.md) |
 | `llm` | core | built | `LlmProvider` trait, OpenAI-compatible client, translation prompt with context layers | [llm](../backend/docs/modules/llm.md) |
 | `eval` | core | built | Blind translator test: fixture, runs, blind order, ratings, summary | [eval](../backend/docs/modules/eval.md) |
@@ -143,10 +146,10 @@ flowchart LR
 | `util` | core | built | `write_atomic`, `Throttle` | — |
 | `prepare` | core + app | planned | Ingest → structure → knowledge → pre-translate (ADR-0014) | — |
 | `play` | core + app | planned | Photo → preprocess → OCR → fuzzy match → gloss or live translate; LAN server | — |
-| `library` | core + app | planned | Games, documents, per-game data folders (ADR-0016) | — |
+| `library` | core + app | built (read-only) | The games folder and each game's Brief: list games, read one Brief (ADR-0016, ADR-0019). Documents and writing come later | [library](../backend/docs/modules/library.md) |
 
 Module dependencies go one way: `eval → llm, models`; `models → settings`;
-`llm` depends on no other module; `util` on none. The app crate depends on
+`llm` and `library` depend on no other module; `util` on none. The app crate depends on
 the core; the core never depends on the app.
 
 ### Frontend (`frontend/src/`)
@@ -158,7 +161,8 @@ the core; the core never depends on the app.
 | `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
 | `lib/modules/models` | built | Models settings screen (`/settings/models`) | [models](../frontend/docs/modules/models.md) |
 | `lib/modules/eval` | built | Model test: run, judge blind, results (`/eval`) | [eval](../frontend/docs/modules/eval.md) |
-| `lib/modules/library`, `prepare`, `play` | placeholder | Screens S1–S5 from the design canvas | [library](../frontend/docs/modules/library.md) |
+| `lib/modules/library` | built (read-only) | Library (`/`): game cards; Brief (`/games/<id>`): Cast, Glossary, Story with search | [library](../frontend/docs/modules/library.md) |
+| `lib/modules/prepare`, `play` | placeholder | Screens S2–S5 from the design canvas | [library](../frontend/docs/modules/library.md) |
 
 ### Commands and events (the contract between the two sides)
 
@@ -260,6 +264,8 @@ sequenceDiagram
 | eval | `get_judging` | `JudgeItem[]` | Lines with outputs under blind labels A, B, C |
 | eval | `save_rating` | — | Save the scores and best pick for one line |
 | eval | `eval_summary` | `ModelSummary[]` | Per-model averages, wins, failures and timings |
+| library | `list_games` | `GameList` | The games folder path and each game with its Brief's counts (or the error reading it) |
+| library | `get_brief` | `Brief` | One game's card, cast, glossary and story |
 
 | Event | Payload | Sent by | When |
 |---|---|---|---|
@@ -283,7 +289,15 @@ labels A/B/C in a per-line stable order → `save_rating` per line →
 **Prepare (planned).** Document → clean numbered text → model annotates line
 numbers (groups, dialogue, speakers) → code builds the ordered script →
 map/reduce knowledge (characters + forms of address, terms, summaries) →
-pre-translate in story order. No review step (ADR-0014).
+pre-translate in story order. No required review step (ADR-0014).
+
+**Brief (built, outside the app).** For FFT the knowledge is written by
+Claude from the whole script as a *Brief* (Cast, Glossary, Story) in
+`data/games/fft/` (ADR-0019); Hieu may correct it. `tools/brief/apply-brief.mjs`
+fills the translator-test fixture's context from it, scene by scene, so a
+line only sees what the story has shown so far. See `tools/brief/README.md`.
+Copied into the app data folder (`games/<id>/`), the Brief is shown read-only
+in the app: Library → Open Brief (`list_games`, `get_brief`).
 
 **Play (planned).** Phone photo → preprocess → OCR (CPU) → fuzzy match near
 the last line → stored gloss in under 8 s, or a live translation with the
@@ -294,7 +308,8 @@ context layers. Play pre-empts Prepare on the GPU (ADR-0005).
 | Data | Location | In git? |
 |---|---|---|
 | Code, docs, model configs | repo | yes |
-| Settings, downloaded models, eval fixture and runs | `%APPDATA%\dev.hieu.bluecodex\` | no |
+| Settings, downloaded models, eval fixture and runs, games and their Briefs (`games/<id>/`) | `%APPDATA%\dev.hieu.bluecodex\` | no |
 | Personal working files | `data/` | no (gitignored) |
+| A game's Brief, working copy (cast, glossary, story) | `data/games/<game>/` | no (gitignored) |
 | Specs, plans, handoff | `docs/superpowers/` | no (local only) |
 | `llama-server` binaries | `backend/crates/blue-codex-app/binaries/` (fetched by script) | no |

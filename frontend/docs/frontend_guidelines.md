@@ -12,7 +12,8 @@ frontend/
 ├─ src/
 │  ├─ routes/                URLs only: each +page.svelte mounts one module page
 │  │  ├─ +layout.svelte      global CSS + app shell (Nav)
-│  │  ├─ +page.svelte        → library
+│  │  ├─ +page.svelte        → library (the Library page)
+│  │  ├─ games/[id]/         → library (the Brief page)
 │  │  ├─ eval/               → eval
 │  │  ├─ settings/models/    → models
 │  │  ├─ prepare/  play/     → prepare, play

@@ -13,7 +13,8 @@ blue-codex-core/src/eval/            (logic, no Tauri)
 ├─ mod.rs        EvalStore (fixture path, runs, ratings under app_data_dir/eval),
 │                FIXTURE_FILE = "fft-30.jsonl", AppModelHost (runner + llm for a run)
 ├─ fixture.rs    EvalLine, LineKind, load_fixture — one JSON object per line
-├─ run.rs        run_models: each model in turn, one line per call, timed;
+├─ run.rs        run_models: each model in turn, one line per call (with its
+│                speaker and listener), timed;
 │                EvalRun, EvalOutput, run_stamp / is_run_id
 ├─ score.rs      blind_order (ChaCha8 seeded by FNV-1a of run+line), judging,
 │                rating_from_labels, summarize → ModelSummary

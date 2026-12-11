@@ -53,8 +53,9 @@ decided.
 | `frontend/docs/dithering_guidelines.md` | Making or changing any image or illustration (generators in `tools/dither/`) |
 | `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`models`, `eval`, `library`) |
 | `backend/docs/backend_guidelines.md` | Any change under `backend/` |
-| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`models`, `llm`, `eval`, `settings`) |
+| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`models`, `llm`, `eval`, `settings`, `library`) |
 | `models/docs/models_guideline.md` | Adding or changing a model config |
+| `tools/brief/README.md` | Writing or changing a game's Brief, or rebuilding the test fixture from it |
 
 ## Repository layout
 
@@ -67,6 +68,7 @@ blue-codex/
 ├─ models/             model configs (JSON data, bundled with the app)
 ├─ scripts/            setup scripts (fetch llama-server)
 ├─ tools/dither/       dithered-image generators + reference images
+├─ tools/brief/        fills the translator-test fixture from a game's Brief (ADR-0019)
 ├─ docs/               architecture.md + adr/ (decision records)
 │  └─ superpowers/     spec, plans, handoff (local only, gitignored)
 └─ data/               personal data, gitignored, never committed

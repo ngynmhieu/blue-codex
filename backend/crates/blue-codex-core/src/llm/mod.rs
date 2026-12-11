@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 pub use openai::OpenAiCompatible;
 pub use translate::{
     build_messages, translate_lines, AddressForm, CharacterNote, Example, Gloss, LineError, LineIn,
+    PreviousLine,
     TermNote, TranslationContext,
 };
 

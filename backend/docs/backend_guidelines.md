@@ -12,7 +12,7 @@ two crates (Rust packages), built together, sharing one `Cargo.lock` and one
 
 | Crate | Kind | What it is | Depends on |
 |---|---|---|---|
-| `blue-codex-core` | library | **All the logic**: models and the GPU runner, the LLM client and translation, the translator test, settings. Plain Rust. | serde, tokio, reqwest… **never Tauri** |
+| `blue-codex-core` | library | **All the logic**: models and the GPU runner, the LLM client and translation, the translator test, settings, the games library. Plain Rust. | serde, tokio, reqwest… **never Tauri** |
 | `blue-codex-app` | binary (+ lib) | **The desktop app**: opens the window, holds `AppState`, defines the Tauri commands and events, bundles `llama-server`. A thin layer. | `blue-codex-core`, `tauri` |
 
 ```mermaid
@@ -23,13 +23,14 @@ flowchart LR
     subgraph app["crate: blue-codex-app (bin)"]
       lib["lib.rs<br/>run(): window, setup, register commands, exit hook"]
       state["state.rs<br/>AppState, AppPaths"]
-      cmds["commands/<br/>models.rs · eval.rs"]
+      cmds["commands/<br/>models.rs · eval.rs · library.rs"]
     end
     subgraph core["crate: blue-codex-core (lib) — no Tauri"]
       models["models"]
       llm["llm"]
       eval["eval"]
       settings["settings"]
+      library["library"]
       util["util"]
     end
   end
@@ -39,6 +40,7 @@ flowchart LR
   cmds --> state
   cmds --> models
   cmds --> eval
+  cmds --> library
   state --> models
   state --> eval
   state --> settings
@@ -70,11 +72,12 @@ backend/
    ├─ blue-codex-core/           library — the logic
    │  ├─ Cargo.toml
    │  ├─ src/
-   │  │  ├─ lib.rs               declares the modules: models, llm, eval, settings, util
+   │  │  ├─ lib.rs               declares the modules: models, llm, eval, settings, library, util
    │  │  ├─ models/              config, resolve, download (+ Downloads guard), runner, status
    │  │  ├─ llm/                 LlmProvider, openai client, translate
    │  │  ├─ eval/                fixture, run, score, EvalStore (mod.rs)
    │  │  ├─ settings/            Settings load/save
+   │  │  ├─ library/             GameLibrary: the games folder, each game's Brief (read-only)
    │  │  └─ util/                fs::write_atomic, throttle::Throttle
    │  └─ tests/real_gpu.rs       #[ignore] checks with the real GPU and models
    └─ blue-codex-app/            binary — the Tauri app
@@ -88,7 +91,8 @@ backend/
          ├─ state.rs             AppState (shared by all commands), AppPaths, app_paths()
          └─ commands/            one file per feature: #[tauri::command] fns + event payloads
             ├─ models.rs
-            └─ eval.rs
+            ├─ eval.rs
+            └─ library.rs
 ```
 
 A feature has one folder in the core (`src/<feature>/`) and, if the UI needs

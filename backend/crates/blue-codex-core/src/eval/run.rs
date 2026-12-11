@@ -59,7 +59,12 @@ pub async fn run_models(
             }
         };
         for (i, line) in lines.iter().enumerate() {
-            let input = LineIn { id: line.id.clone(), speaker: Some(line.speaker.clone()), text: line.en.clone() };
+            let input = LineIn {
+                id: line.id.clone(),
+                speaker: Some(line.speaker.clone()),
+                listener: line.listener.clone(),
+                text: line.en.clone(),
+            };
             let started = Instant::now();
             let result = translate_lines(provider.as_ref(), &line.context, std::slice::from_ref(&input)).await;
             let ms = elapsed_ms(started);
