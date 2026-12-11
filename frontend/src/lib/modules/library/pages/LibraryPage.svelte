@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { errorText } from '$lib/shared/api';
   import { listGames, type GameList } from '../api';
+  import { DitherCanvas, book } from '$lib/shared/dither';
   import GameCard from '../widgets/GameCard.svelte';
 
   let list = $state<GameList | null>(null);
@@ -31,7 +32,7 @@
       <h1>The codex that<br />knows the story</h1>
       {#if summary}<p class="muted">{summary}</p>{/if}
     </div>
-    <div class="hero-art"><img src="/art/hero-codex.png" alt="" width="720" height="480" /></div>
+    <div class="hero-art"><DitherCanvas scene={book} ground="night" lantern /></div>
   </section>
 
   {#if error}
@@ -57,8 +58,7 @@
   .intro { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-3); padding: var(--space-12) 40px; }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 56px; line-height: 1; letter-spacing: -0.015em; }
   .muted { margin: 0; color: var(--ink-muted); }
-  .hero-art { position: relative; overflow: hidden; border-left: 1px solid var(--line); background: var(--field-700); }
-  .hero-art img { position: absolute; left: -100px; top: -70px; width: 720px; height: 480px; image-rendering: pixelated; }
+  .hero-art { position: relative; overflow: hidden; border-left: 1px solid var(--line); background: var(--night-100); }
   .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: var(--space-8); padding: var(--space-8) 40px; }
   .empty { margin: var(--space-8) 40px; }
   .empty-title { font-family: var(--font-display); font-size: 28px; color: var(--ink); line-height: 1.1; }

@@ -43,7 +43,7 @@ lib/modules/library/
    ├─ BriefPage.svelte    route /games/[id] (+ BriefPage.test.ts)
    └─ index.ts
 routes/games/[id]/+page.svelte   passes page.params.id to BriefPage
-static/art/                      art-gem.png, hero-codex.png (from tools/dither/examples)
+(art is live: the hero and the game card draw the `book` and `gem` scenes with DitherCanvas, see dithering_guidelines.md)
 ```
 
 ## Notes

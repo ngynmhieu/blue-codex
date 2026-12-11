@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DitherCanvas, gem } from '$lib/shared/dither';
   import type { GameSummary } from '../api';
 
   let { game }: { game: GameSummary } = $props();
@@ -7,7 +8,7 @@
 </script>
 
 <article class="card">
-  <div class="art"><img src="/art/art-gem.png" alt="" width="200" height="200" /></div>
+  <div class="art"><DitherCanvas scene={gem} ground="field" /></div>
   <div class="body">
     {#if game.error}
       <span class="bc-status" data-state="warn">Cannot read</span>
@@ -41,8 +42,7 @@
     border-radius: var(--radius-sm);
     overflow: hidden;
   }
-  .art { min-height: 260px; border-right: 1px solid var(--line); background: var(--field-700); }
-  .art img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+  .art { position: relative; overflow: hidden; min-height: 260px; border-right: 1px solid var(--line); background: var(--field-700); }
   .body { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6) var(--space-6) var(--space-6) 0; }
   .title { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 28px; line-height: 1.05; }
   .counts { margin: 0; font-size: 13px; color: var(--ink-faint); }

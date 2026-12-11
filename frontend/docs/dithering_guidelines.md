@@ -68,8 +68,9 @@ To make a new picture: copy `small_art.py`, add a function that returns a bright
 
 ## 5. In the app (Svelte)
 
-- **Static art** (hero, empty states): ship the PNG in `frontend/static/` and render with `<img style="image-rendering: pixelated">` at an integer multiple of its size.
-- **Live art** (feature cards, anything themed): a shared `DitherCanvas.svelte` component under `frontend/src/lib/shared/` that takes a `scene` function `(x, y) => L` and a `tone: 'field' | 'night'` for the dark colour, reads the palette from `getComputedStyle`, and draws once on mount. Respect `prefers-reduced-motion` if a scene ever animates.
+- **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (3 or 4 device pixels per cell), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
+- **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`); the palette is read from the tokens by `palette.ts`. A canvas with neither `lantern` nor `animated` is drawn once, and again on resize; a lantern canvas animates only while its light is still easing.
+- The PNGs `hero-codex.png` and `art-gem.png` are no longer shipped in `static/art/`; the live scenes `book` and `gem` replaced them. The generators in `tools/dither/` remain the reference for new scenes.
 - Art panels use `--radius-sm` and the dark tone as their background, so edges never flash white while loading.
 
 ## 6. Don'ts

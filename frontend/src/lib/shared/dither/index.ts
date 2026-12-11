@@ -1,3 +1,8 @@
-// Public API of the live dither engine: the Bayer matrix, the tone rule and the palette.
+// Public API of the live dither engine: the Bayer matrix, the tone rule, the palette,
+// the cell layout, the shared loop, the scenes and the DitherCanvas component.
 export * from './bayer';
 export * from './palette';
+export * from './cells';
+export * from './engine';
+export * from './scenes';
+export { default as DitherCanvas } from './DitherCanvas.svelte';
