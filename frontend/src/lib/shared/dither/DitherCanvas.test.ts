@@ -2,6 +2,12 @@ import { render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import DitherCanvas from './DitherCanvas.svelte';
 import type { Scene } from './scenes';
+import { register, type Drawable } from './engine';
+
+vi.mock('./engine', async (orig) => {
+  const real = await orig<typeof import('./engine')>();
+  return { ...real, register: vi.fn(real.register) };
+});
 
 interface Painted {
   w: number;
@@ -86,5 +92,57 @@ describe('DitherCanvas', () => {
     expect(c.getAttribute('role')).toBe('img');
     expect(c.getAttribute('aria-label')).toBe('An open book');
     expect(c.hasAttribute('aria-hidden')).toBe(false);
+  });
+
+  describe('animated reporting', () => {
+    let frame: (() => void) | null;
+    let clock: number;
+
+    beforeEach(() => {
+      frame = null;
+      clock = 0;
+      vi.mocked(register).mockClear();
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      vi.stubGlobal('requestAnimationFrame', (cb: () => void) => ((frame = cb), 1));
+      vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        left: 0, top: 0, width: 100, height: 50, right: 100, bottom: 50, x: 0, y: 0, toJSON: () => ({}),
+      });
+    });
+
+    const drawable = (): Drawable => vi.mocked(register).mock.calls[0][0];
+
+    test('a lantern canvas is animated after a pointer move and settles after pointerleave', () => {
+      const { container } = render(DitherCanvas, { scene: () => 0.5, lantern: true });
+      const parent = container.querySelector('canvas')!.parentElement!;
+      const d = drawable();
+      expect(d.animated).toBe(false);
+      parent.dispatchEvent(new MouseEvent('pointermove', { clientX: 90, clientY: 10 }));
+      expect(d.animated).toBe(true);
+      parent.dispatchEvent(new MouseEvent('pointerleave'));
+      expect(d.animated).toBe(true); // still easing out
+      for (let i = 0; i < 200; i++) d.draw(i / 30);
+      expect(d.animated).toBe(false);
+    });
+
+    test('a canvas with neither lantern nor animated is drawn once by the loop', () => {
+      render(DitherCanvas, { scene: () => 0.5 });
+      expect(drawable().animated).toBe(false);
+      const run = (ms: number) => {
+        clock = ms;
+        const f = frame;
+        frame = null;
+        f?.();
+      };
+      run(40);
+      const after = painted.length;
+      for (let ms = 80; ms <= 800; ms += 40) run(ms);
+      expect(painted.length).toBe(after);
+      expect(after).toBeGreaterThan(0);
+    });
+
+    test('an animated canvas keeps drawing', () => {
+      render(DitherCanvas, { scene: () => 0.5, animated: true });
+      expect(drawable().animated).toBe(true);
+    });
   });
 });
