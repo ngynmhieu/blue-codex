@@ -2,8 +2,8 @@
   import { onMount } from 'svelte';
   import { errorText } from '$lib/shared/api';
   import { listGames, type GameList } from '../api';
-  import { DitherCanvas, book } from '$lib/shared/dither';
-  import GameCard from '../widgets/GameCard.svelte';
+  import { DitherCanvas, stars, bookCutout } from '$lib/shared/dither';
+  import CoverCard from '../widgets/CoverCard.svelte';
 
   let list = $state<GameList | null>(null);
   let error = $state<string | null>(null);
@@ -32,23 +32,25 @@
       <h1>The codex that<br />knows the story</h1>
       {#if summary}<p class="muted">{summary}</p>{/if}
     </div>
-    <div class="hero-art"><DitherCanvas scene={book} ground="night" lantern /></div>
+    <div class="hero-art">
+      <div class="layer far"><DitherCanvas scene={stars} cellPx={4} ground="night" animated /></div>
+      <div class="layer near"><DitherCanvas scene={bookCutout} cellPx={3} ground="night" lantern /></div>
+    </div>
   </section>
 
   {#if error}
     <p class="error" role="alert">{error}</p>
-  {:else if list && list.games.length === 0}
-    <section class="empty bc-drop">
-      <span class="bc-label">Add a game</span>
-      <span class="empty-title">Put a game folder here</span>
-      <span>Copy a game's folder (its <b>game.json</b> and <b>knowledge/</b>) into</span>
-      <code>{list.dir}</code>
-    </section>
   {:else if list}
-    <section class="games">
+    <section class="shelf">
       {#each list.games as game (game.id)}
-        <GameCard {game} />
+        <CoverCard {game} />
       {/each}
+      <div class="add bc-drop">
+        <span class="bc-label">Add a game</span>
+        {#if list.games.length === 0}<span class="add-title">Put a game folder here</span>{/if}
+        <span>Copy a game's folder (its <b>game.json</b> and <b>knowledge/</b>) into</span>
+        <code>{list.dir}</code>
+      </div>
     </section>
   {/if}
 </main>
@@ -59,10 +61,12 @@
   h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 56px; line-height: 1; letter-spacing: -0.015em; }
   .muted { margin: 0; color: var(--ink-muted); }
   .hero-art { position: relative; overflow: hidden; border-left: 1px solid var(--line); background: var(--night-100); }
-  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: var(--space-8); padding: var(--space-8) 0; }
-  .empty { margin: var(--space-8) 0; }
-  .empty-title { font-family: var(--font-display); font-size: 28px; color: var(--ink); line-height: 1.1; }
-  .empty b { color: var(--ink); font-weight: 500; }
+  .layer { position: absolute; inset: 0; }
+  .far { pointer-events: none; }
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-8); padding: var(--space-8) 0; align-items: start; }
+  .add { aspect-ratio: 3 / 4; }
+  .add-title { font-family: var(--font-display); font-size: 24px; color: var(--ink); line-height: 1.1; }
+  .add b { color: var(--ink); font-weight: 500; }
   code { font-family: var(--font-code); font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
   .error { margin: var(--space-8) 0; color: var(--warn); }
   @media (max-width: 900px) {

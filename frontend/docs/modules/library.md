@@ -2,10 +2,19 @@
 
 ## Overview
 
-- **Library** (`/`): the hero, then one card per game in the games folder,
-  with the size of its Brief (characters, terms, scenes) and an **Open Brief**
-  button. A game whose files cannot be read shows "Cannot read" and the
-  reason. With no games, the page says which folder to copy a game into.
+- **Library** (`/`): the hero, then the **shelf**: one `CoverCard` per game in
+  the games folder (3:4 dithered cover, status, title, a progress meter at 0%
+  and the size of its Brief as "N characters · N terms · N scenes"). The whole
+  card is one link to the Brief and lifts 6px on hover or focus. A game whose
+  files cannot be read shows "Cannot read" and the reason. The last tile is a
+  dashed "Add a game" card naming the folder to copy a game into (with a
+  headline when the shelf is empty).
+  - The hero art is two stacked `DitherCanvas` boxes (depth motion): a far
+    `stars` layer (cell 4, slow twinkle, ignores the pointer) and a near
+    `bookCutout` layer (cell 3, lantern). Each canvas listens on its own parent
+    box, so only the near box receives the pointer.
+  - Until covers exist (a later task) every card draws the `crest` scene; the
+    card takes an optional `scene` prop for that.
 - **Brief** (`/games/<id>`): read-only view of one game's Brief (ADR-0019).
   - Header: title, the game card, the register ("How to translate", in a gold
     box) and who wrote it.
@@ -34,7 +43,7 @@ lib/modules/library/
 ├─ api.ts                 listGames, getBrief + the Brief types (snake_case, as in Rust)
 ├─ index.ts               export * from './api'
 ├─ widgets/
-│  ├─ GameCard.svelte     a game in the Library (+ GameCard.test.ts)
+│  ├─ CoverCard.svelte    a game on the Library shelf (+ CoverCard.test.ts)
 │  ├─ CastList.svelte     characters, arc notes, forms of address
 │  ├─ GlossaryList.svelte terms grouped by kind
 │  └─ StoryOutline.svelte chapters and scenes
@@ -43,7 +52,7 @@ lib/modules/library/
    ├─ BriefPage.svelte    route /games/[id] (+ BriefPage.test.ts)
    └─ index.ts
 routes/games/[id]/+page.svelte   passes page.params.id to BriefPage
-(art is live: the hero and the game card draw the `book` and `gem` scenes with DitherCanvas, see dithering_guidelines.md)
+(art is live: the hero draws `stars` and `bookCutout`, the cards draw `crest` with DitherCanvas, see dithering_guidelines.md)
 ```
 
 ## Notes
