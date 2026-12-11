@@ -22,8 +22,8 @@ games/<id>/
    └─ examples.json          optional style examples { examples: [ { en, vi, note? } ] }
 ```
 
-`examples.json` is used by `tools/brief/apply-brief.mjs` only; the library
-does not read it yet, so the Brief page does not show it.
+`examples.json` is optional style examples written with the Brief. The
+library does not read it, so the Brief page does not show it.
 
 The file format in full, and how scene ids make forms of address change over
 the story, is in `tools/brief/README.md`.

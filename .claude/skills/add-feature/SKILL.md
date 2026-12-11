@@ -1,6 +1,6 @@
 ---
 name: add-feature
-description: Use when adding a new Blue Codex feature or screen (e.g. Prepare, Play, a new settings page) or a new Tauri command — anything that spans backend/src/modules and frontend/src/lib/modules.
+description: Use when adding a new Blue Codex feature or screen (e.g. Play, the agent server, a settings page) or a new Tauri command — anything that spans backend/crates and frontend/src/lib/modules.
 ---
 
 # Add a feature module
@@ -19,7 +19,7 @@ and the spec section for the feature in `docs/superpowers/specs/`.
 1. Create `src/<feature>/mod.rs` with a `//!` doc line and its `pub use`
    list; add `pub mod <feature>;` to `src/lib.rs`.
 2. Write the logic in plain files, test-first, with `#[cfg(test)]` tests
-   beside it. Use fakes for `Spawner` / `LlmProvider`. Report progress
+   beside it; tests build their own files in a temp dir. Report progress
    through a callback, never a Tauri type. New dependencies go in the
    workspace `backend/Cargo.toml` (`[workspace.dependencies]`), then
    `name.workspace = true` in the crate.
@@ -29,7 +29,7 @@ and the spec section for the feature in `docs/superpowers/specs/`.
 1. Add `src/commands/<feature>.rs` and `pub mod <feature>;` in
    `src/commands/mod.rs`: thin `#[tauri::command]` fns returning
    `Result<T, String>`, `Serialize` event payloads, `pub const <NAME>_EVENT`
-   for events. Need the GPU? Go through `state.runner.ensure`.
+   for events.
 2. Register each command in `src/lib.rs` (`generate_handler!`). New shared
    state goes in `src/state.rs` (`AppState`).
 
@@ -53,7 +53,7 @@ add them to the map in `.claude/CLAUDE.md`. Add the feature's components,
 commands and events to `docs/architecture.md`, and write an ADR in
 `docs/adr/` for any new dependency, process, store or module boundary.
 Draw a Mermaid diagram of the feature's flow (UI → commands → backend logic
-→ events / storage / GPU) in its backend module doc, and update the diagrams
+→ events / storage) in its backend module doc, and update the diagrams
 in `docs/architecture.md` if the containers or flows changed. A reader who
 never opens the code should understand the feature from these docs alone.
 

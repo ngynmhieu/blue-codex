@@ -1,6 +1,6 @@
 # ADR-0003: Generic core with input adapters, game data and model providers
 
-- **Status:** Accepted (core shape built for models; adapters and games planned)
+- **Status:** Accepted (core shape built); its model providers were removed by ADR-0020, and the input adapter is now the capture card (ADR-0022)
 - **Date:** 2026-12-06
 - **Deciders:** Hieu
 

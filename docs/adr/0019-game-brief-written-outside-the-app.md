@@ -1,6 +1,6 @@
 # ADR-0019: A game's Brief is written outside the app for now, and Hieu may correct it
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by ADR-0020 (the agent also translates; there is no local translator, and the test fixture script is gone)
 - **Date:** 2026-12-09
 - **Deciders:** Hieu (the flagship model writes the Brief, the local translator only translates, he corrects it himself); Claude (file format, scene-keyed changes, fixture script)
 

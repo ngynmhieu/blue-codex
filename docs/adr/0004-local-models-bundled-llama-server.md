@@ -1,6 +1,6 @@
 # ADR-0004: Local models by default, through a bundled llama-server
 
-- **Status:** Accepted (built)
+- **Status:** Superseded by ADR-0020 (no translation model in the app; removed 2026-12-11)
 - **Date:** 2026-12-06
 - **Deciders:** Hieu; sidecar details are a builder's call
 

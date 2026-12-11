@@ -1,6 +1,6 @@
 # ADR-0005: One model on the GPU, owned by the ModelRunner
 
-- **Status:** Accepted (runner built; Play priority planned)
+- **Status:** Superseded by ADR-0020 (no translation model in the app; removed 2026-12-11)
 - **Date:** 2026-12-06
 - **Deciders:** Claude (builder's call), approved by Hieu
 

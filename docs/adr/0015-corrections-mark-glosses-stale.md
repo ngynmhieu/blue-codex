@@ -1,6 +1,6 @@
 # ADR-0015: Corrections are stored as examples and mark glosses stale
 
-- **Status:** Accepted (planned, Plan 3)
+- **Status:** Superseded by ADR-0020 (no local translator to learn from examples; how corrections are kept is set in the Phase 2 spec)
 - **Date:** 2026-12-06
 - **Deciders:** Hieu (corrections stick), Claude (stale marking)
 

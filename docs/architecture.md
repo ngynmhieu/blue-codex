@@ -4,35 +4,43 @@ How the app is put together, at three zoom levels (C4 style): the system in
 its world, the processes it runs, and the components inside each. Why it is
 built this way is recorded in the [decision records](adr/README.md).
 
-Status markers: **built** = in the code today; **planned** = decided, not
-built yet (Prepare and Play, Plans 2 and 3).
+Status markers: **built** = in the code today; **planned** = decided for
+Phase 2, not built yet. Phase 2 has three parts:
+
+- the capture card shown in the app with subtitles (ADR-0022);
+- OCR and lookup during play (ADR-0023);
+- a top-tier agent translating the script ahead of time through the app's
+  agent server (ADR-0020, ADR-0021).
 
 ## 1. Context
 
-Blue Codex is a personal Windows desktop app. It translates English game
-dialogue into Vietnamese using knowledge of the story it builds from one
-document per game. Everything runs on the user's PC and home network.
+Blue Codex is a personal Windows desktop app. It shows the Nintendo Switch
+picture from a capture card and puts the Vietnamese translation of each
+English dialogue line under it, like subtitles. The translations are written
+**ahead of time** by a top-tier agent (Claude Code), from the game's script
+and the game's **Brief** (the agent's notes on the cast, terms and story).
+There is no translation model in the app (ADR-0020).
 
 ```mermaid
 flowchart LR
   user([Player at the PC])
-  phone([Player's phone<br/>same Wi-Fi])
+  switch[[Nintendo Switch<br/>dock HDMI out]]
+  card[[Capture card<br/>UGREEN 25854, USB]]
   app[Blue Codex<br/>desktop app]
-  hf[(Hugging Face<br/>model downloads)]
-  ext[OpenAI-compatible server<br/>optional, by URL]
-  gpu[[GPU · 16 GB VRAM]]
+  agent([Claude Code<br/>top-tier agent])
 
-  user -- screens --> app
-  phone -- photo of the TV, LAN only --> app
-  app -- one-time GGUF download --> hf
-  app -. optional .-> ext
-  app -- runs one model --> gpu
+  switch -- HDMI --> card
+  card -- "1080p60 picture + sound (planned)" --> app
+  user -- "plays, reads subtitles" --> app
+  agent -- "writes the Brief (built, outside the app)" --> app
+  agent -. "translates scene by scene through the agent server (planned)" .-> app
 ```
 
-- **Inputs:** a game document (Prepare) and phone photos of the TV (Play).
-- **Outside services:** Hugging Face only to download model files. A cloud or
-  remote model is possible by URL but off by default (ADR-0004).
-- **Never leaves the PC:** scripts, knowledge, translations, photos
+- **Inputs:** the game's script and its Brief (written by Claude, ADR-0019);
+  the live capture feed (planned).
+- **Outside services:** none while playing. Writing the Brief and the
+  translations happens in Claude Code sessions.
+- **Never committed or published:** scripts, Briefs, translations
   (ADR-0009).
 
 ## 2. Containers (processes and stores)
@@ -45,7 +53,8 @@ Tauri to open a window. Everything else hangs off that one process:
 - **The window is a webview owned by the app.** Tauri uses WebView2 (the Edge
   engine without the browser around it). The engine runs in
   `msedgewebview2.exe` helper processes, but they belong to the app and close
-  with it.
+  with it. In Phase 2 the window also opens the capture card, as a browser
+  opens a webcam (ADR-0022).
 - **The frontend is files, not a server.** The built SvelteKit files
   (`frontend/build`) are packed into the `.exe` at build time, and the
   webview loads them from there: no web server and no port. Only in
@@ -54,47 +63,44 @@ Tauri to open a window. Everything else hangs off that one process:
 - **UI and Rust talk through Tauri's built-in message channel** (IPC), not
   HTTP: commands go UI → Rust and get a reply; events go Rust → UI
   (section 3, "Commands and events").
-- **`llama-server` is a child process** the backend starts and stops; it only
-  exists while a model is loaded (ADR-0005).
-- **The phone** (planned) is the one outside client: it reaches an Axum HTTP
-  server that will run inside the same app process, on the LAN only
-  (ADR-0013).
+- **The agent server** (planned, ADR-0021) runs inside the app only while
+  Hieu switches it on. It listens on localhost and needs a token. Claude Code
+  reaches it through a relay, `blue-codex-app.exe --mcp`: the same program,
+  started by Claude Code with no window, which only passes messages along.
 
 ```mermaid
 flowchart TB
   subgraph app["blue-codex-app.exe — the Rust backend (one process)"]
     direction TB
-    be["backend: crate blue-codex-app (Tauri layer)<br/>over crate blue-codex-core (all logic)<br/>Tauri 2 · tokio"]
-    axum["Axum LAN server<br/>planned"]
+    be["backend: crate blue-codex-app (Tauri layer)<br/>over crate blue-codex-core (all logic)"]
+    srv["agent server · localhost + token<br/>planned, off by default"]
     subgraph win["Window: WebView2 (msedgewebview2.exe helpers, owned by the app)"]
       ui["frontend/build<br/>SvelteKit SPA · Svelte 5<br/>embedded in the .exe"]
     end
     be -- "opens and owns" --> win
     ui -- "commands (invoke): request → reply" --> be
-    be -- "events (emit): progress, done" --> ui
-    axum --> be
+    be -- "events (emit)" --> ui
+    srv --> be
   end
 
-  llama["llama-server.exe<br/>child process · llama.cpp · CUDA<br/>one model on the GPU"]
-  phone(["Phone browser<br/>planned"])
-  data[("App data dir<br/>%APPDATA%/dev.hieu.bluecodex")]
-  cfg[("models/*.json<br/>bundled configs")]
+  card[["Capture card<br/>planned"]]
+  relay["blue-codex-app.exe --mcp<br/>relay, no window · planned"]
+  cc(["Claude Code"])
+  data[("App data dir<br/>%APPDATA%/dev.hieu.bluecodex<br/>games/&lt;id&gt;/")]
 
-  be -- "starts / stops; HTTP /v1/chat on 127.0.0.1" --> llama
-  phone -- "photo upload · LAN + pairing token" --> axum
-  be -- "read / write" --> data
-  cfg -- "read at start-up" --> be
+  card -- "getUserMedia (picture + sound)" --> win
+  cc -- "MCP over stdio" --> relay
+  relay -- "localhost" --> srv
+  be -- "read (today) / write (planned)" --> data
 ```
 
 | Container | Tech | Status | Notes |
 |---|---|---|---|
 | Frontend | SvelteKit (adapter-static SPA), Svelte 5, TypeScript, Vite | built | Runs in the Tauri webview; no server of its own (ADR-0002, ADR-0011) |
-| Backend | Rust, Tauri 2, tokio, reqwest, serde | built | Owns the GPU, files, settings and every LLM call |
-| `llama-server` | llama.cpp b13026, CUDA 13.5 | built | Bundled sidecar; one process, one model at a time (ADR-0005) |
-| External model server | any OpenAI-compatible API | built | Used instead of a local file when a URL is set (ADR-0006) |
-| Phone page + LAN server | Svelte build served by Axum, pairing token | planned | Phase 1 input adapter (ADR-0013) |
-| App data | JSON / JSONL files; SQLite planned | built (partly) | Settings, downloaded models, eval fixture and runs; games later (ADR-0016) |
-| Model configs | `models/*.json` | built | Data, bundled with the installer |
+| Backend | Rust, Tauri 2, serde | built | Owns the files; reads each game's Brief |
+| Capture in the window | WebView2 `getUserMedia`, WebGL scaling | planned | The capture card's picture and sound, subtitles drawn over it (ADR-0022) |
+| Agent server + relay | MCP, localhost + token; `--mcp` relay mode | planned | How Claude Code asks for batches and submits translations (ADR-0021) |
+| App data | JSON files per game; SQLite translation store planned | built (partly) | `games/<id>/` with the Brief; `translations.db` planned (ADR-0016) |
 
 ## 3. Components
 
@@ -114,202 +120,175 @@ flowchart LR
   subgraph app["blue-codex-app — Tauri layer (the .exe)"]
     lib["lib.rs: run()"]
     state["state.rs: AppState"]
-    cm["commands/models.rs"]
-    ce["commands/eval.rs"]
     cl["commands/library.rs"]
   end
   subgraph core["blue-codex-core — all logic, no Tauri"]
-    models
-    llm
-    eval
-    settings
     library
-    util
   end
-  lib --> state & cm & ce & cl
-  cm --> models
-  ce --> eval
+  lib --> state & cl
   cl --> library
-  state --> models & eval & settings & library
-  eval --> llm & models
-  models --> settings
+  state --> library
 ```
 
 | Component | Crate | Status | Responsibility | Doc |
 |---|---|---|---|---|
-| `lib.rs`, `state.rs` | app | built | Tauri builder, window, `AppState`, `AppPaths`, command registration, stop the GPU on exit | [backend_guidelines](../backend/docs/backend_guidelines.md) |
-| `commands/models.rs`, `commands/eval.rs`, `commands/library.rs` | app | built | The Tauri commands and events for each feature (thin) | [models](../backend/docs/modules/models.md), [eval](../backend/docs/modules/eval.md), [library](../backend/docs/modules/library.md) |
-| `models` | core | built | Model configs, file lookup, HF download, `ModelRunner` (+ Job Object), model status | [models](../backend/docs/modules/models.md) |
-| `llm` | core | built | `LlmProvider` trait, OpenAI-compatible client, translation prompt with context layers | [llm](../backend/docs/modules/llm.md) |
-| `eval` | core | built | Blind translator test: fixture, runs, blind order, ratings, summary | [eval](../backend/docs/modules/eval.md) |
-| `settings` | core | built | `settings.json`: model files, endpoints, chosen translator | [settings](../backend/docs/modules/settings.md) |
-| `util` | core | built | `write_atomic`, `Throttle` | — |
-| `prepare` | core + app | planned | Ingest → structure → knowledge → pre-translate (ADR-0014) | — |
-| `play` | core + app | planned | Photo → preprocess → OCR → fuzzy match → gloss or live translate; LAN server | — |
-| `library` | core + app | built (read-only) | The games folder and each game's Brief: list games, read one Brief (ADR-0016, ADR-0019). Documents and writing come later | [library](../backend/docs/modules/library.md) |
-
-Module dependencies go one way: `eval → llm, models`; `models → settings`;
-`llm` and `library` depend on no other module; `util` on none. The app crate depends on
-the core; the core never depends on the app.
+| `lib.rs`, `state.rs` | app | built | Tauri builder, window, `AppState`, `AppPaths`, command registration | [backend_guidelines](../backend/docs/backend_guidelines.md) |
+| `commands/library.rs` | app | built | The Library's commands (thin) | [library](../backend/docs/modules/library.md) |
+| `library` | core | built (read-only) | The games folder and each game's Brief: list games, read one Brief (ADR-0016, ADR-0019) | [library](../backend/docs/modules/library.md) |
+| translation store | core | planned | Each script line with its Vietnamese and status, missed lines; SQLite per game (ADR-0016, ADR-0020) | — |
+| `agent` | core + app | planned | The agent server: batches with context, checks on submit, progress; the `--mcp` relay (ADR-0021) | — |
+| `ocr` | core | planned | Read the dialogue-box cut-out; Windows OCR behind a swappable engine (ADR-0023) | — |
+| `play` | core + app | planned | Match the OCR text to the script near the last line, look up the translation, queue missed lines, timings (ADR-0022) | — |
 
 ### Frontend (`frontend/src/`)
 
 | Component | Status | Responsibility | Doc |
 |---|---|---|---|
 | `routes/` | built | URLs only; each page mounts one module page | [frontend_guidelines](../frontend/docs/frontend_guidelines.md) |
-| `lib/app/` | built | Shell: Nav and layout | — |
+| `lib/app/` | built | Shell: Nav (Library, Play) and layout | — |
 | `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
-| `lib/modules/models` | built | Models settings screen (`/settings/models`) | [models](../frontend/docs/modules/models.md) |
-| `lib/modules/eval` | built | Model test: run, judge blind, results (`/eval`) | [eval](../frontend/docs/modules/eval.md) |
 | `lib/modules/library` | built (read-only) | Library (`/`): game cards; Brief (`/games/<id>`): Cast, Glossary, Story with search | [library](../frontend/docs/modules/library.md) |
-| `lib/modules/prepare`, `play` | placeholder | Screens S2–S5 from the design canvas | [library](../frontend/docs/modules/library.md) |
+| `lib/modules/play` | placeholder | Play (`/play`); planned: capture video, scaling, subtitle overlay, box watcher | — |
 
 ### Commands and events (the contract between the two sides)
 
-The UI never touches files, the GPU or a model directly. It does everything
-through two kinds of message over Tauri's IPC channel (ADR-0011):
+The UI never touches files directly. It does everything through two kinds of
+message over Tauri's IPC channel (ADR-0011):
 
 | | Command | Event |
 |---|---|---|
 | Direction | UI → Rust, with one reply | Rust → UI, no reply |
 | UI side | `await invoke('name', args)` | `listen('name', handler)` |
 | Rust side | a `#[tauri::command]` fn | `app.emit("name", payload)` |
-| Used for | actions and queries: list, load, save, start | progress, "finished", status changes |
+| Used for | actions and queries: list, read, save, start | progress, "finished", status changes |
 
 **A command is a Rust function the UI calls like an async function.** Each
-command takes three pieces:
+command has three pieces:
 
-1. **The Rust function**, in `backend/crates/blue-codex-app/src/commands/<feature>.rs`. It
-   reads the shared `AppState`, calls the logic in `blue-codex-core`, and returns
-   `Result<T, String>`.
+1. **The Rust function**, in `backend/crates/blue-codex-app/src/commands/<feature>.rs`.
+   It reads the shared `AppState`, calls the logic in `blue-codex-core`, and
+   returns its result (or `Result<T, String>` when it can fail).
 2. **Its registration**, one line in `generate_handler![…]` in
-   `backend/crates/blue-codex-app/src/lib.rs`. An unregistered command does not exist for the
-   UI.
-3. **A typed wrapper** in `frontend/src/lib/modules/<feature>/api.ts`, such as
-   `setTranslator(id)`, which calls `invoke('set_translator', { id })`.
-   Components only call the wrapper.
+   `backend/crates/blue-codex-app/src/lib.rs`. An unregistered command does
+   not exist for the UI.
+3. **A typed wrapper** in `frontend/src/lib/modules/<feature>/api.ts`, such
+   as `getBrief(id)`, which calls `invoke('get_brief', { id })`. Components
+   only call the wrapper.
 
 Arguments and results cross as JSON. `Ok(value)` resolves the promise with
 `value`; `Err("message")` rejects it, and the UI shows the message as is with
-`errorText(e)`. Tauri maps argument names: the UI sends `{ runId }`, and Rust
-receives `run_id`. Payload fields stay snake_case on both sides
-(`is_translator`, `model_id`).
+`errorText(e)`. Tauri maps argument names from camelCase in the UI to
+snake_case in Rust. Payload fields stay snake_case on both sides.
 
 ```mermaid
 sequenceDiagram
-  participant B as Button (ModelRow.svelte)
-  participant A as models/api.ts
-  participant C as set_translator (app: commands/models.rs)
-  participant S as AppState / settings.json
-  B->>A: setTranslator("hy-mt3-7b")
-  A->>C: invoke("set_translator", { id })
-  C->>C: config exists and has the translator role?
-  alt yes
-    C->>S: update_settings: translator_model = id (saved atomically)
-    C-->>A: Ok(())
-    A-->>B: promise resolves → refresh the list
-  else no
-    C-->>A: Err("Model X cannot translate")
-    A-->>B: promise rejects → message shown next to the row
+  participant P as BriefPage.svelte
+  participant A as library/api.ts
+  participant C as get_brief (app: commands/library.rs)
+  participant G as core: library::GameLibrary
+  P->>A: getBrief("fft")
+  A->>C: invoke("get_brief", { id })
+  C->>G: brief(id)
+  alt the game's files read
+    G-->>C: Ok(Brief)
+    C-->>P: promise resolves → render Cast, Glossary, Story
+  else missing or broken
+    G-->>C: Err("… is not valid: …")
+    C-->>P: promise rejects → the sentence is shown on the page
   end
 ```
 
-**An event is Rust telling the UI that something happened.** A long job is
-still started by a command; events report on it while it runs. The UI
-subscribes with a wrapper such as `onDownloadProgress(handler)` (it wraps
-`listen`) when a page mounts, and unsubscribes when it unmounts.
+**An event is Rust telling the UI that something happened.** No built
+command uses events yet. Phase 2 will: the agent server reports each batch to
+the game page, and Play sends each subtitle with its timings to the window.
 
-There are two shapes of long job:
-
-- **The command waits for the job.** `download_model` only returns when the
-  file is complete. Meanwhile it emits `model-download` with
-  `{ id, done, total }` about 5 times a second (a `Throttle`), plus one final
-  event. The Models page turns these into a progress bar.
-- **The command starts the job and returns at once.** `run_eval` starts the
-  run in the background and returns its run id immediately. The run emits
-  `eval-progress` (`{ model_id, done, total }`) after each line, and
-  `eval-done` (`{ run_id, error }`) at the end. The Model test page listens
-  for both, so it also notices a run that ends before `run_eval` has replied.
-
-```mermaid
-sequenceDiagram
-  participant P as EvalPage.svelte
-  participant R as Rust: app commands/eval.rs
-  participant T as background run (run_models)
-  P->>P: on mount: listen eval-progress, eval-done
-  P->>R: invoke("run_eval", { models })
-  R->>T: spawn the run (sets eval_running)
-  R-->>P: Ok(run_id)
-  loop each model, each line
-    T-->>P: emit eval-progress { model_id, done, total }
-  end
-  T-->>P: emit eval-done { run_id, error }
-  P->>R: invoke("get_judging", { runId })
-```
-
-**All commands and events today:**
+**All commands today:**
 
 | Module | Command | Returns | What it does |
 |---|---|---|---|
-| models | `list_models` | `ModelStatus[]` | Every config with its location (file / endpoint / missing), loaded flag and translator flag |
-| models | `set_model_file` | — | Save a GGUF path for a model |
-| models | `set_model_endpoint` | — | Save or clear a server URL for a model |
-| models | `download_model` | — | Download the GGUF into the app models folder; emits `model-download` |
-| models | `load_model` | — | Start `llama-server` with the model (refused during a model test) |
-| models | `unload_model` | — | Stop the running server (refused during a model test) |
-| models | `set_translator` | — | Choose the translator (must have the translator role) |
-| eval | `run_eval` | run id | Start a model test in the background; emits `eval-progress`, `eval-done` |
-| eval | `eval_running` | `bool` | Whether a test is running |
-| eval | `list_eval_runs` | `EvalRunInfo[]` | Past runs with line and judged counts |
-| eval | `get_judging` | `JudgeItem[]` | Lines with outputs under blind labels A, B, C |
-| eval | `save_rating` | — | Save the scores and best pick for one line |
-| eval | `eval_summary` | `ModelSummary[]` | Per-model averages, wins, failures and timings |
 | library | `list_games` | `GameList` | The games folder path and each game with its Brief's counts (or the error reading it) |
 | library | `get_brief` | `Brief` | One game's card, cast, glossary and story |
 
-| Event | Payload | Sent by | When |
-|---|---|---|---|
-| `model-download` | `{ id, done, total }` | `download_model` | ~5 per second while downloading, plus a final one |
-| `eval-progress` | `{ model_id, done, total }` | a running model test | After each translated line |
-| `eval-done` | `{ run_id, error }` | a running model test | When the run ends; `error` is set if it could not be saved |
-
 ## 4. Key flows
 
-**Load a model (built).** UI `load_model(id)` → `resolve` finds the location
-(settings endpoint → settings file → config endpoint → app models folder → HF
-cache) → `ModelRunner::ensure` stops any other server, starts `llama-server`
-on a free port, waits for `/health` → the endpoint is ready for `llm`.
+**Brief (built, outside the app).** Claude reads a game's whole script and
+writes its Brief (Cast with forms of address, Glossary, Story) as JSON files
+under `data/games/<id>/` (ADR-0019); Hieu may correct them. Copied into the
+app data folder (`games/<id>/`), the Brief is shown read-only: Library → Open
+Brief (`list_games`, `get_brief`). The format is in `tools/brief/README.md`.
 
-**Translator test (built).** `run_eval(models)` sets `eval_running` (blocks
-load/unload) → for each model: `ensure`, then translate each fixture line with
-`translate_lines`, timed → run saved → `get_judging` serves outputs under
-labels A/B/C in a per-line stable order → `save_rating` per line →
-`eval_summary` maps labels back to models.
+**Translate ahead (planned, ADR-0020, ADR-0021).** Hieu opens the game page
+and switches the agent server on, then runs a Claude Code session:
 
-**Prepare (planned).** Document → clean numbered text → model annotates line
-numbers (groups, dialogue, speakers) → code builds the ordered script →
-map/reduce knowledge (characters + forms of address, terms, summaries) →
-pre-translate in story order. No required review step (ADR-0014).
+1. Claude Code asks for the next batch: one scene, or the queued missed lines.
+2. The app sends the lines with exactly the context they need: the rules, the
+   speakers' forms of address, the terms in those lines, the story so far,
+   and the last translated lines.
+3. Claude Code submits the translations.
+4. The app checks them: every line exactly once, no English left, terms
+   exact, forms of address right.
+5. The app saves the batch, or returns the errors to fix.
+6. When a chapter is complete, a fresh agent reviews it against the Brief.
 
-**Brief (built, outside the app).** For FFT the knowledge is written by
-Claude from the whole script as a *Brief* (Cast, Glossary, Story) in
-`data/games/fft/` (ADR-0019); Hieu may correct it. `tools/brief/apply-brief.mjs`
-fills the translator-test fixture's context from it, scene by scene, so a
-line only sees what the story has shown so far. See `tools/brief/README.md`.
-Copied into the app data folder (`games/<id>/`), the Brief is shown read-only
-in the app: Library → Open Brief (`list_games`, `get_brief`).
+The game page shows each batch as it lands.
 
-**Play (planned).** Phone photo → preprocess → OCR (CPU) → fuzzy match near
-the last line → stored gloss in under 8 s, or a live translation with the
-context layers. Play pre-empts Prepare on the GPU (ADR-0005).
+```mermaid
+sequenceDiagram
+  participant CC as Claude Code
+  participant R as relay (--mcp)
+  participant S as app: agent server
+  participant T as translation store
+  CC->>R: next_batch(game)
+  R->>S: forward
+  S->>T: next untranslated scene (or missed lines)
+  S-->>CC: lines + their context
+  CC->>R: submit_batch(game, lines)
+  R->>S: forward
+  S->>S: check every line, terms, forms of address
+  alt passes
+    S->>T: save
+    S-->>CC: saved, progress
+  else fails
+    S-->>CC: errors to fix
+  end
+```
+
+**Play (planned, ADR-0022, ADR-0023).**
+
+1. The window shows the capture card's picture and sound, scaled for the
+   monitor.
+2. It watches the dialogue-box area several times a second.
+3. When the box stops changing, it sends that cut-out to Rust.
+4. Windows OCR reads it.
+5. The text is matched against the script near the last matched line, and
+   the stored Vietnamese comes back as a subtitle.
+
+A line with no match shows the English with a mark and is queued for the
+agent. Expected: about 0.3 s from the line finishing to the subtitle, mostly
+waiting for the text to stop typing. Play shows its own timings so this is
+checked in real play.
+
+```mermaid
+flowchart LR
+  card[[capture card]] --> win["window: video + box watcher"]
+  win -- "cut-out, once per settled line" --> ocr["ocr: Windows OCR"]
+  ocr --> match["play: fuzzy match near the last line"]
+  match -- found --> sub["subtitle: stored Vietnamese"]
+  match -- "not found" --> miss["English, marked + queued for the agent"]
+  sub --> win
+  miss --> win
+```
 
 ## 5. Where data lives
 
 | Data | Location | In git? |
 |---|---|---|
-| Code, docs, model configs | repo | yes |
-| Settings, downloaded models, eval fixture and runs, games and their Briefs (`games/<id>/`) | `%APPDATA%\dev.hieu.bluecodex\` | no |
-| Personal working files | `data/` | no (gitignored) |
-| A game's Brief, working copy (cast, glossary, story) | `data/games/<game>/` | no (gitignored) |
-| Specs, plans, handoff | `docs/superpowers/` | no (local only) |
-| `llama-server` binaries | `backend/crates/blue-codex-app/binaries/` (fetched by script) | no |
+| Code, docs | repo | yes |
+| Games and their Briefs (`games/<id>/`); the translation store (planned) | `%APPDATA%\dev.hieu.bluecodex\` | no |
+| A game's Brief, working copy (cast, glossary, story) and its script | `data/games/<game>/`, `data/source/` | no (gitignored) |
+| Specs, plans, handoff, proposal slides | `docs/superpowers/` | no (local only) |
+
+Programs started from inside the Claude app write to a private copy of
+`%APPDATA%`, which Blue Codex cannot see. That is why only the app itself
+will write the translation store (ADR-0021). A Brief is copied into the app
+data folder from a PowerShell opened from the Start menu.

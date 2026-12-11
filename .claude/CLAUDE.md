@@ -1,7 +1,11 @@
 # Blue Codex — agent guide
 
-A personal Windows app that translates English game dialogue into Vietnamese
-with local LLMs. Tauri 2 (Rust core) + SvelteKit (Svelte 5) frontend.
+A personal Windows app that shows a Nintendo Switch game from a capture card
+and puts the Vietnamese translation of each English dialogue line under it,
+like subtitles. The translations are written ahead of time by a top-tier
+agent (Claude Code) from the game's script and Brief; the app has no
+translation model (ADR-0020). Tauri 2 (Rust core) + SvelteKit (Svelte 5)
+frontend.
 
 ## Rule 1 — The docs are how the developer understands the code
 
@@ -51,11 +55,11 @@ decided.
 | `frontend/docs/frontend_guidelines.md` | Any change under `frontend/` |
 | `frontend/docs/styling_guidelines.md` | Any markup or CSS change |
 | `frontend/docs/dithering_guidelines.md` | Making or changing any image or illustration (generators in `tools/dither/`) |
-| `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`models`, `eval`, `library`) |
+| `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`library`) |
 | `backend/docs/backend_guidelines.md` | Any change under `backend/` |
-| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`models`, `llm`, `eval`, `settings`, `library`) |
-| `models/docs/models_guideline.md` | Adding or changing a model config |
-| `tools/brief/README.md` | Writing or changing a game's Brief, or rebuilding the test fixture from it |
+| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`) |
+| `tools/brief/README.md` | Writing or changing a game's Brief, and putting it in the app |
+| `docs/superpowers/slides/` | The Phase 2 proposal deck (local only) |
 
 ## Repository layout
 
@@ -65,24 +69,21 @@ blue-codex/
 ├─ frontend/           SvelteKit SPA: app shell, shared, one folder per feature
 ├─ backend/            Rust Cargo workspace: crates/blue-codex-core (all logic, no Tauri)
 │                      + crates/blue-codex-app (Tauri window, state, commands)
-├─ models/             model configs (JSON data, bundled with the app)
-├─ scripts/            setup scripts (fetch llama-server)
 ├─ tools/dither/       dithered-image generators + reference images
-├─ tools/brief/        fills the translator-test fixture from a game's Brief (ADR-0019)
+├─ tools/brief/        the Brief's file format and how to put it in the app (ADR-0019)
 ├─ docs/               architecture.md + adr/ (decision records)
-│  └─ superpowers/     spec, plans, handoff (local only, gitignored)
+│  └─ superpowers/     spec, plans, handoff, proposal slides (local only, gitignored)
 └─ data/               personal data, gitignored, never committed
 ```
 
-A feature has the same name everywhere: the UI in `frontend/src/lib/modules/models`
-calls the commands in `backend/crates/blue-codex-app/src/commands/models.rs`,
-which call the logic in `backend/crates/blue-codex-core/src/models`.
+A feature has the same name everywhere: the UI in `frontend/src/lib/modules/library`
+calls the commands in `backend/crates/blue-codex-app/src/commands/library.rs`,
+which call the logic in `backend/crates/blue-codex-core/src/library`.
 
 ## Skills
 
 | Skill | Use it to |
 |---|---|
-| `add-model` | Add a model config (a new GGUF or an external server) |
 | `add-feature` | Add a feature across the core crate, the app crate and the frontend |
 | `design-system` | Build or restyle UI with the Blue Codex tokens and `bc-*` classes |
 | `verify` | Run every check before saying work is done |
@@ -90,11 +91,10 @@ which call the logic in `backend/crates/blue-codex-core/src/models`.
 ## Working rules
 
 - **English only:** reply and write files in English.
-- **Personal data:** game scripts, the eval fixture and translations live under
+- **Personal data:** game scripts, Briefs and translations live under
   `data/` or the app data dir (`%APPDATA%\dev.hieu.bluecodex\`). They are never
   committed, published or pasted into public places.
-- **No binaries in git:** model weights are never committed or bundled;
-  `llama-server` comes from `scripts/fetch-llama-server.ps1`.
+- **No binaries in git:** no model weights, executables or DLLs.
 - **No Docker** on this machine.
 - **Commits:** only when a plan step or Hieu says so. End the message with the
   Co-Authored-By line for the model you run on.

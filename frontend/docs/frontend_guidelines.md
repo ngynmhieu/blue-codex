@@ -2,7 +2,9 @@
 
 SvelteKit in SPA mode (`adapter-static`, `ssr = false`), Svelte 5 runes,
 TypeScript. It runs inside the Tauri window and talks to the Rust core only
-through Tauri commands and events.
+through Tauri commands and events. Two sections today: **Library** (games and
+their Briefs) and **Play** (a placeholder until Phase 2 brings the capture
+card and subtitles, ADR-0022).
 
 ## Layout
 
@@ -14,9 +16,7 @@ frontend/
 │  │  ├─ +layout.svelte      global CSS + app shell (Nav)
 │  │  ├─ +page.svelte        → library (the Library page)
 │  │  ├─ games/[id]/         → library (the Brief page)
-│  │  ├─ eval/               → eval
-│  │  ├─ settings/models/    → models
-│  │  ├─ prepare/  play/     → prepare, play
+│  │  └─ play/               → play (placeholder)
 │  └─ lib/
 │     ├─ app/                app shell: Nav (and later global stores, status)
 │     ├─ shared/             business-agnostic: api helpers, styles, generic ui
@@ -39,7 +39,8 @@ frontend/
 3. **Cross-module imports go through `index.ts`.** Inside a module, use
    relative imports (`../api`, `../widgets/X.svelte`). From another module,
    import only `$lib/modules/<other>` — never its `widgets/` or `pages/`.
-   Example: the eval page uses `listModels` from `$lib/modules/models`.
+   Example: a Play page that needs a game's Brief would use `getBrief` from
+   `$lib/modules/library`.
 4. **`index.ts` exports API and types, not pages.** Pages are mounted only by
    routes via `pages/index.ts`. This keeps modules from importing each other's
    screens and avoids import cycles.
@@ -51,8 +52,8 @@ frontend/
    to what they concern.
 7. **Styling:** see `styling_guidelines.md`. Colours only as CSS variables.
 8. **Tests sit beside the code** (`X.svelte` + `X.test.ts`). Mock
-   `@tauri-apps/api/core`, `@tauri-apps/api/event` and
-   `@tauri-apps/plugin-dialog`, then assert what the user sees.
+   `@tauri-apps/api/core` and `@tauri-apps/api/event`, then assert what the
+   user sees.
 
 ## Commands (from `frontend/`, or prefix `-w frontend` from the root)
 

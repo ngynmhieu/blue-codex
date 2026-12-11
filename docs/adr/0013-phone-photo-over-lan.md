@@ -1,6 +1,6 @@
 # ADR-0013: Phase 1 input is a phone photo over the home LAN
 
-- **Status:** Accepted (planned, Plan 3)
+- **Status:** Superseded by ADR-0022 (capture card in the app window); never built
 - **Date:** 2026-12-06
 - **Deciders:** Hieu (input method), Claude (server and pairing)
 

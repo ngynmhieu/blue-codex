@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  type Section = 'library' | 'prepare' | 'play' | 'settings' | 'eval';
+  type Section = 'library' | 'play';
   let {
     active,
     status,
@@ -16,7 +16,6 @@
 
   const links: { id: Section; label: string; href: string }[] = [
     { id: 'library', label: 'Library', href: '/' },
-    { id: 'prepare', label: 'Prepare', href: '/prepare' },
     { id: 'play', label: 'Play', href: '/play' },
   ];
 </script>
@@ -41,14 +40,6 @@
   </nav>
 
   <div class="right">
-    <a
-      class="link link--small"
-      href="/eval"
-      aria-current={active === 'eval' ? 'page' : undefined}>Model test</a>
-    <a
-      class="link"
-      href="/settings/models"
-      aria-current={active === 'settings' ? 'page' : undefined}>Settings</a>
     {#if status}<div class="status">{@render status()}</div>{/if}
   </div>
 </header>
@@ -79,7 +70,6 @@
     border-bottom: 2px solid transparent;
     transition: color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out);
   }
-  .link--small { font-size: 12px; color: var(--ink-faint); }
   .link:hover { color: var(--ink); }
   .link[aria-current='page'] { color: var(--ink); border-bottom-color: var(--gold); }
   .link:focus-visible, .brand:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }

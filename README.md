@@ -1,21 +1,30 @@
 # Blue Codex
 
-A personal Windows app that translates English game dialogue into Vietnamese, using what it knows of the story.
-It runs local LLMs through a bundled `llama-server` (Tauri 2 + SvelteKit, Rust core).
+A personal Windows app that shows a Nintendo Switch game from a capture card and puts the Vietnamese
+translation of each English dialogue line under it, like subtitles. The translations are written ahead of
+time by a top-tier agent (Claude Code) from the game's script and its **Brief** (cast, glossary, story).
+The app has no translation model (ADR-0020). Tauri 2 + SvelteKit, Rust core.
+
+**Today** the app lists your games and shows each game's Brief. **Phase 2** (planned) adds:
+
+- the capture card in the window, with subtitles (ADR-0022);
+- OCR and lookup during play (ADR-0023);
+- the agent server the translating agent talks to (ADR-0021).
+
+See `docs/architecture.md`.
 
 ## Layout
 
 ```
 frontend/   SvelteKit SPA: routes, lib/app (shell), lib/shared, lib/modules/<feature>
 backend/    Rust workspace: crates/blue-codex-core (logic), crates/blue-codex-app (Tauri)
-models/     model configs (JSON), bundled with the app
-scripts/    setup scripts
+tools/      dither/ (image generators), brief/ (the Brief's format)
 docs/       architecture.md (system overview) and adr/ (decision records)
 .claude/    agent guide (CLAUDE.md) and project skills
 ```
 
-Each of `frontend/`, `backend/` and `models/` has a `docs/` folder: start with its guideline, then
-the doc of the feature you are changing.
+`frontend/` and `backend/` each have a `docs/` folder: start with its guideline, then the doc of the feature
+you are changing.
 
 ## Prerequisites
 
@@ -23,16 +32,10 @@ the doc of the feature you are changing.
 - Visual Studio 2022 Build Tools with the "Desktop development with C++" workload
 - Node.js 24
 
-## Setup
+## Setup and run
 
 ```powershell
 npm install
-powershell -File scripts/fetch-llama-server.ps1   # llama-server + DLLs into backend/crates/blue-codex-app/binaries (not in git)
-```
-
-## Run
-
-```powershell
 npm run dev        # tauri dev: Vite + the Rust app
 ```
 
@@ -42,22 +45,6 @@ npm run dev        # tauri dev: Vite + the Rust app
 npm test           # vitest (frontend) + cargo test (backend)
 npm run check      # svelte-check
 ```
-
-Real-GPU and real-data tests are `#[ignore]`d. They need the fetched binaries, the Qwen GGUF in the
-Hugging Face cache, and (for the eval ones) `fft-30.jsonl` in the app data folder:
-
-```powershell
-cargo test --manifest-path backend/Cargo.toml print_resolution -- --ignored --nocapture
-cargo test --manifest-path backend/Cargo.toml real_qwen_starts -- --ignored --nocapture
-cargo test --manifest-path backend/Cargo.toml real_unicode_path_starts -- --ignored --nocapture
-cargo test --manifest-path backend/Cargo.toml --test real_gpu real_translate_smoke -- --ignored --nocapture
-cargo test --manifest-path backend/Cargo.toml --test real_gpu real_builtin_gemma_template -- --ignored --nocapture
-cargo test --manifest-path backend/Cargo.toml real_fixture_is_well_formed -- --ignored
-cargo test --manifest-path backend/Cargo.toml real_eval_one_line -- --ignored --nocapture
-```
-
-`real_unicode_path_starts` loads the model from `%TEMP%\bc-path-test\Mô hình\Qwen 27B.gguf`; create it first as
-a hard link to the Qwen GGUF (`mklink /H`, same drive, no extra disk) and delete the link afterwards.
 
 ## Build
 
@@ -69,14 +56,12 @@ The installer lands in `backend/target/release/bundle/`.
 
 ## Where data lives
 
-Everything the app writes lives in the app data folder, `%APPDATA%\dev.hieu.bluecodex\`, never in the repo:
+Everything the app reads and writes lives in the app data folder, `%APPDATA%\dev.hieu.bluecodex\`, never in
+the repo:
 
-- `settings.json`: model files, endpoints and the chosen translator (a corrupt file is kept as `settings.json.bad`)
-- `models\`: downloaded GGUF models
-- `eval\fft-30.jsonl`: the model test lines (hand-made, not in git)
-- `eval\runs\`: model test runs and their ratings
+- `games\<id>\`: one folder per game with its Brief (`game.json`, `knowledge\*.json`). How to write one and
+  copy it in: `tools/brief/README.md`.
 
 ## Note
 
-Personal use only. Game scripts, the test lines and translations are never committed or published, and model
-weights are never bundled.
+Personal use only. Game scripts, Briefs and translations are never committed or published.

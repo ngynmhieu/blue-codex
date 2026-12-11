@@ -11,10 +11,7 @@ vite.config.ts.timestamp-*
 
 # Blue Codex
 data/
-backend/crates/blue-codex-app/binaries/*.exe
-backend/crates/blue-codex-app/binaries/*.dll
 backend/target
-backend/crates/blue-codex-app/binaries/*.version
 
 # Local only: superpowers specs, plans, handoff and workspace
 docs/superpowers/

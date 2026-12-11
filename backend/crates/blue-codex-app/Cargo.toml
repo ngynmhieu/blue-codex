@@ -16,9 +16,5 @@ tauri-build.workspace = true
 [dependencies]
 blue-codex-core.workspace = true
 tauri.workspace = true
-tauri-plugin-dialog.workspace = true
 serde.workspace = true
-tokio.workspace = true
 
-[dev-dependencies]
-tempfile.workspace = true

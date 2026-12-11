@@ -23,8 +23,9 @@
 Backend: `backend/docs/modules/library.md`. Screens follow board S1 of the
 design canvas (https://claude.ai/artifact/HWL9wkXJk7bvYvjjM2u6UT).
 
-**Prepare** (`/prepare`) and **Play** (`/play`) are still placeholders
-(Plans 2 and 3).
+**Play** (`/play`) is still a placeholder; Phase 2 builds it (ADR-0022). In
+Phase 2 the Brief page also gains the game's translation progress and the
+agent server switch (ADR-0021).
 
 ## Structure
 

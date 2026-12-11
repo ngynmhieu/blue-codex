@@ -28,9 +28,8 @@ Run from the repo root and read the output; report failures as they are.
    - a new architectural choice has an ADR in `docs/adr/`;
    - re-read each touched doc against the final code: names, paths and
      behaviour are right.
-6. Touched the runner, commands or the UI? Check in the app: `npm run dev`.
-   Afterwards make sure no `llama-server` is left running
-   (`Get-Process llama-server*` in PowerShell).
-7. Touched bundling (`tauri.conf.json`, binaries, models)? `npm run build`
+6. Touched commands or the UI? Check in the app: `npm run dev`, and look at
+   the screen you changed.
+7. Touched bundling (`tauri.conf.json`, icons, capabilities)? `npm run build`
    and check the installer in `backend/target/release/bundle/nsis/`.
-8. `git status`: nothing from `data/`, no `*.gguf`, no binaries staged.
+8. `git status`: nothing from `data/`, no game text, no binaries staged.

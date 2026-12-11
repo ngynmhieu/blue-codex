@@ -22,20 +22,24 @@ boundary between modules, or reverses an earlier record.
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-tauri-svelte-desktop-app.md) | A standalone Tauri 2 + Svelte 5 desktop app | Accepted |
-| [0003](0003-generic-core-adapters-plugins-providers.md) | Generic core with input adapters, game data and model providers | Accepted |
-| [0004](0004-local-models-bundled-llama-server.md) | Local models by default, through a bundled llama-server | Accepted |
-| [0005](0005-one-model-on-the-gpu.md) | One model on the GPU, owned by the ModelRunner | Accepted |
-| [0006](0006-model-configs-as-data-and-lookup-order.md) | Model configs are data; files are found, never bundled | Accepted |
-| [0007](0007-translator-chosen-by-blind-test.md) | The translator is chosen by a blind side-by-side test | Accepted |
-| [0008](0008-structured-llm-output.md) | Structured LLM output with a JSON schema, retried once | Accepted |
+| [0003](0003-generic-core-adapters-plugins-providers.md) | Generic core with input adapters, game data and model providers | Accepted; providers removed by 0020, input is 0022 |
+| [0004](0004-local-models-bundled-llama-server.md) | Local models by default, through a bundled llama-server | Superseded by 0020 |
+| [0005](0005-one-model-on-the-gpu.md) | One model on the GPU, owned by the ModelRunner | Superseded by 0020 |
+| [0006](0006-model-configs-as-data-and-lookup-order.md) | Model configs are data; files are found, never bundled | Superseded by 0020 |
+| [0007](0007-translator-chosen-by-blind-test.md) | The translator is chosen by a blind side-by-side test | Superseded by 0020 |
+| [0008](0008-structured-llm-output.md) | Structured LLM output with a JSON schema, retried once | Superseded by 0020 |
 | [0009](0009-personal-data-stays-out-of-the-repo.md) | Personal data and binaries stay out of the repo | Accepted |
 | [0010](0010-feature-modules-frontend-backend.md) | Feature modules on both sides, with docs per module | Accepted; backend layout superseded by 0018 |
 | [0011](0011-tauri-commands-and-events.md) | The UI talks to Rust through Tauri commands and events | Accepted |
 | [0012](0012-visual-style.md) | Night-blue and gold design system with dithered imagery | Accepted |
-| [0013](0013-phone-photo-over-lan.md) | Phase 1 input is a phone photo over the home LAN | Accepted (planned) |
-| [0014](0014-automatic-knowledge-no-review-step.md) | Knowledge is built automatically, with no review step | Accepted (planned); amended by 0019 |
-| [0015](0015-corrections-mark-glosses-stale.md) | Corrections are stored as examples and mark glosses stale | Accepted (planned) |
+| [0013](0013-phone-photo-over-lan.md) | Phase 1 input is a phone photo over the home LAN | Superseded by 0022 |
+| [0014](0014-automatic-knowledge-no-review-step.md) | Knowledge is built automatically, with no review step | Superseded by 0019 and 0020 |
+| [0015](0015-corrections-mark-glosses-stale.md) | Corrections are stored as examples and mark glosses stale | Superseded by 0020 |
 | [0016](0016-storage-sqlite-and-game-folders.md) | SQLite for app state, a plain folder per game | Accepted (planned) |
 | [0017](0017-docs-are-the-developer-interface.md) | The docs are the developer's view of the code | Accepted |
 | [0018](0018-backend-cargo-workspace.md) | The backend is a Cargo workspace: a Tauri-free core and a thin app | Accepted |
-| [0019](0019-game-brief-written-outside-the-app.md) | A game's Brief is written outside the app for now, and Hieu may correct it | Accepted |
+| [0019](0019-game-brief-written-outside-the-app.md) | A game's Brief is written outside the app for now, and Hieu may correct it | Accepted; amended by 0020 |
+| [0020](0020-agent-translates-no-translation-model.md) | A top-tier agent translates the whole script ahead of time; no translation model in the app | Accepted (planned) |
+| [0021](0021-agent-server-in-the-app.md) | The agent reaches Blue Codex through an MCP server inside the app, with a relay | Accepted (planned) |
+| [0022](0022-capture-card-in-the-app-window.md) | Play shows the capture card in the app window, with subtitles over the picture | Accepted (planned) |
+| [0023](0023-windows-ocr-first.md) | OCR with the Windows built-in engine first, behind a swappable engine | Accepted (planned) |

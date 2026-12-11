@@ -1,7 +1,7 @@
 <main class="shell">
   <p class="bc-label">Play</p>
   <h1>Play with Blue Codex</h1>
-  <p class="lede">Coming in Plan 3: photograph the TV with your phone and read the line in Vietnamese.</p>
+  <p class="lede">Coming in Phase 2: the Switch picture from the capture card, with the Vietnamese as subtitles (ADR-0022).</p>
 </main>
 
 <style>

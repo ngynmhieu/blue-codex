@@ -2,6 +2,4 @@
 //! read `AppState`, call `blue_codex_core`, map errors to a `String` the UI
 //! shows, emit events. Register every command in `lib.rs`.
 
-pub mod eval;
 pub mod library;
-pub mod models;

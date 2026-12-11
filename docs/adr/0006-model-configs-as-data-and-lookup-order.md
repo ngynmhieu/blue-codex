@@ -1,6 +1,6 @@
 # ADR-0006: Model configs are data; files are found, never bundled
 
-- **Status:** Accepted (built)
+- **Status:** Superseded by ADR-0020 (no translation model in the app; removed 2026-12-11)
 - **Date:** 2026-12-06
 - **Deciders:** Hieu (lookup order), Claude (config format)
 
