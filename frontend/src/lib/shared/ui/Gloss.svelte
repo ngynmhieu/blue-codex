@@ -70,8 +70,9 @@
     } else {
       const t0 = performance.now();
       const step = () => {
-        progress = Math.min(1, (performance.now() - t0) / GROW_MS);
-        if (progress < 1) raf = requestAnimationFrame(step);
+        const p = Math.min(1, (performance.now() - t0) / GROW_MS);
+        progress = p; // written only: the effect must depend on `active` alone
+        if (p < 1) raf = requestAnimationFrame(step);
       };
       step();
     }
@@ -79,7 +80,7 @@
   });
 
   $effect(() => {
-    progress;
+    void progress;
     redraw();
   });
 </script>

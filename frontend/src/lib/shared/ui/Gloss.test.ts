@@ -13,4 +13,22 @@ describe('Gloss', () => {
     await rerender({ active: true });
     expect(el).toHaveAttribute('data-progress', '1');
   });
+
+  it('grows to 1 over about 900 ms without reduced motion', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    try {
+      const { container, rerender } = render(Gloss, { active: false });
+      const el = container.querySelector('[data-progress]')!;
+      await rerender({ active: true });
+      await vi.advanceTimersByTimeAsync(450);
+      const mid = Number(el.getAttribute('data-progress'));
+      expect(mid).toBeGreaterThan(0.2);
+      expect(mid).toBeLessThan(0.8);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(el).toHaveAttribute('data-progress', '1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -41,7 +41,7 @@ and the spec section for the feature in `docs/superpowers/specs/`.
 3. `widgets/` for components (+ `X.test.ts` beside each), `pages/<Name>Page.svelte`
    and `pages/index.ts`.
 4. Route: `frontend/src/routes/<path>/+page.svelte` that only imports and
-   renders the page. Add a Nav entry in `lib/app/Nav.svelte` and the
+   renders the page. Add a TopBar entry in `lib/app/TopBar.svelte` and the
    `active` case in `routes/+layout.svelte` if it is a top-level section.
 5. Other modules are used only through `$lib/modules/<other>`.
 

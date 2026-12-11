@@ -73,25 +73,29 @@
     });
   }
 
-  onMount(() => {
-    onNavigate((navigation) => {
-      if (reducedMotion()) return;
-      const mine = ++token;
-      const running = state !== 'idle';
-      state = 'covering';
-      const covered = running
-        ? (progress = 1, paint(), Promise.resolve(true))
-        : animate(1, mine);
-      return covered.then(async (ok) => {
-        if (!ok) return; // a newer navigation took over; it resolves itself
-        state = 'covered';
-        navigation.complete.then(async () => {
-          if (mine !== token) return;
-          state = 'uncovering';
-          if (await animate(0, mine)) state = 'idle';
-        });
-      });
+  // onNavigate must be registered during component init.
+  onNavigate((navigation) => {
+    if (reducedMotion()) return;
+    const mine = ++token;
+    const running = state !== 'idle';
+    state = 'covering';
+    const covered = running
+      ? (progress = 1, paint(), Promise.resolve(true))
+      : animate(1, mine);
+    return covered.then(async (ok) => {
+      if (!ok) return; // a newer navigation took over; it resolves itself
+      state = 'covered';
+      // Uncover whether the navigation completes or fails/aborts.
+      const uncover = async () => {
+        if (mine !== token) return;
+        state = 'uncovering';
+        if (await animate(0, mine)) state = 'idle';
+      };
+      navigation.complete.then(uncover, uncover);
     });
+  });
+
+  onMount(() => {
     const onResize = () => {
       image = null;
       if (state !== 'idle') paint();
