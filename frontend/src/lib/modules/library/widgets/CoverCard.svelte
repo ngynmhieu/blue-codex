@@ -16,7 +16,7 @@
     {:else if noBrief}
       <span class="status">No Brief yet</span>
     {:else}
-      <span class="status ready">◆ Brief ready</span>
+      <span class="status"><span class="glyph" aria-hidden="true">◆</span> Brief ready</span>
     {/if}
     <h2 class="title">{game.title}</h2>
     <div class="meter" role="progressbar" aria-label="Translation progress: not started" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -45,7 +45,7 @@
   .cover { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--radius-sm); background: var(--night-100); border: 1px solid var(--line); }
   .body { display: flex; flex-direction: column; gap: var(--space-2); }
   .status { font-family: var(--font-ui); font-stretch: 75%; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); }
-  .status.ready { color: var(--gold); }
+  .glyph { color: var(--lapis); }
   .status.warn { color: var(--warn); }
   .title { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 24px; line-height: 1.1; }
   .meter { height: 3px; background: var(--night-300); border-radius: var(--radius-full); overflow: hidden; }

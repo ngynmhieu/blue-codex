@@ -23,7 +23,7 @@ describe('CoverCard', () => {
   it('shows the Brief size and the status', () => {
     render(CoverCard, { game: game() });
     expect(screen.getByText('25 characters · 84 terms · 136 scenes')).toBeInTheDocument();
-    expect(screen.getByText('◆ Brief ready')).toBeInTheDocument();
+    expect(screen.getByText('Brief ready')).toBeInTheDocument();
   });
 
   it('shows why a game cannot be read', () => {
@@ -35,5 +35,20 @@ describe('CoverCard', () => {
   it('has a progress meter at zero', () => {
     render(CoverCard, { game: game() });
     expect(screen.getByLabelText('Translation progress: not started')).toBeInTheDocument();
+  });
+
+  it('says when a game has no Brief yet', () => {
+    render(CoverCard, { game: game({ characters: 0, terms: 0, scenes: 0 }) });
+    expect(screen.getByText('No Brief yet')).toBeInTheDocument();
+  });
+
+  it('uses singular nouns for a count of one', () => {
+    render(CoverCard, { game: game({ characters: 1, terms: 1, scenes: 1 }) });
+    expect(screen.getByText('1 character · 1 term · 1 scene')).toBeInTheDocument();
+  });
+
+  it('hides the counts line when the game cannot be read', () => {
+    render(CoverCard, { game: game({ error: 'bad' }) });
+    expect(screen.queryByText(/characters ·/)).not.toBeInTheDocument();
   });
 });
