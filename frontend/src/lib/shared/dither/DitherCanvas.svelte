@@ -8,6 +8,8 @@
    * inside the parent) moves a soft light the scene can use; the canvas animates only
    * while that light is still easing. Otherwise it is drawn once, and again on resize,
    * unless `animated` asks for the shared loop (engine.ts) to redraw it every frame.
+   * A new `scene` is painted at once, so a still canvas (or reduced motion) still
+   * shows a changed selection.
    */
   import { onMount } from 'svelte';
   import { BAYER8, tone } from './bayer';
@@ -37,6 +39,8 @@
   const EASE_ON = 0.08;
 
   let canvas: HTMLCanvasElement;
+  /** Paints one frame now; set once mounted. */
+  let repaint: () => void = () => {};
 
   onMount(() => {
     const parent = canvas.parentElement;
@@ -147,6 +151,7 @@
     }
 
     const unregister = register(drawable);
+    repaint = () => draw(performance.now() / 1000);
 
     return () => {
       unregister();
@@ -157,6 +162,11 @@
       parent.removeEventListener('focusin', focusIn);
       parent.removeEventListener('focusout', off);
     };
+  });
+
+  $effect(() => {
+    void scene;
+    repaint();
   });
 </script>
 

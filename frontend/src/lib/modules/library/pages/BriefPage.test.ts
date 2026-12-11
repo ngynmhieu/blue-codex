@@ -58,10 +58,45 @@ describe('BriefPage', () => {
     expect(screen.getByRole('heading', { name: /idiom/ })).toBeInTheDocument();
   });
 
+  it('shows the Cast as a sky by default, with the first character in the panel', async () => {
+    render(BriefPage, { id: 'fft' });
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sky' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('option', { name: 'Delita' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'Delita' })).toBeInTheDocument();
+  });
+
+  it('selecting a star fills the panel', async () => {
+    render(BriefPage, { id: 'fft' });
+    await fireEvent.click(await screen.findByRole('option', { name: 'Tietra' }));
+    expect(screen.getByRole('option', { name: 'Tietra' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'Tietra' })).toBeInTheDocument();
+    expect(screen.getByText('His sister.')).toBeInTheDocument();
+  });
+
+  it('the List toggle shows every character as a card', async () => {
+    render(BriefPage, { id: 'fft' });
+    await fireEvent.click(await screen.findByRole('button', { name: 'List' }));
+    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Delita' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tietra' })).toBeInTheDocument();
+  });
+
+  it('Find dims the stars that do not match in the sky', async () => {
+    render(BriefPage, { id: 'fft' });
+    await fireEvent.input(await screen.findByRole('searchbox'), { target: { value: 'tietra' } });
+    expect(screen.getByRole('option', { name: 'Delita' })).toHaveAttribute('data-dim', 'true');
+    expect(screen.getByRole('option', { name: 'Tietra' })).not.toHaveAttribute('data-dim');
+  });
+
   it('filters every part with the search field', async () => {
     render(BriefPage, { id: 'fft' });
+    await fireEvent.click(await screen.findByRole('button', { name: 'List' }));
     const find = await screen.findByRole('searchbox');
     await fireEvent.input(find, { target: { value: 'tietra' } });
+    expect(screen.getByRole('heading', { name: 'Tietra' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Delita' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Cast 1' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Glossary 0' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Story 1' })).toBeInTheDocument();

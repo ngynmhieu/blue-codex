@@ -52,14 +52,14 @@
   h3 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 28px; line-height: 1.05; }
   .aliases { margin: var(--space-1) 0 0; font-size: 13px; color: var(--ink-faint); }
   .desc { margin: 0; color: var(--ink-muted); }
-  .arc { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); border-left: 2px solid var(--gold-deep); padding-left: var(--space-3); font-size: 14px; color: var(--ink-muted); }
-  .from { display: block; font-stretch: 75%; font-weight: 500; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+  .arc { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); border-left: 2px solid var(--line-strong); padding-left: var(--space-3); font-size: 14px; color: var(--ink-muted); }
+  .from { display: block; font-stretch: 75%; font-weight: 500; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lapis); }
   .addr { width: 100%; border-collapse: collapse; font-size: 14px; }
   caption { text-align: left; padding-bottom: var(--space-2); }
   th, td { text-align: left; padding: 6px var(--space-2) 6px 0; border-top: 1px solid var(--line); vertical-align: baseline; }
   thead th { border-top: 0; font-stretch: 75%; font-weight: 500; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
-  tbody th { font-weight: 500; color: var(--ink); }
-  .vi { font-family: var(--font-read); font-size: 16px; color: var(--gold-bright); }
+  tbody th { font-weight: 500; color: var(--ink-muted); }
+  .vi { font-family: var(--font-read); font-size: 16px; color: var(--ink); }
   .when { font-size: 13px; color: var(--ink-faint); }
   .note td { border-top: 0; padding-top: 0; font-size: 13px; color: var(--ink-faint); font-style: italic; }
 </style>

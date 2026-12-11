@@ -94,6 +94,13 @@ describe('DitherCanvas', () => {
     expect(c.hasAttribute('aria-hidden')).toBe(false);
   });
 
+  test('paints again at once when the scene changes, even if not animated', async () => {
+    const r = render(DitherCanvas, { scene: () => 0, ground: 'field' });
+    await r.rerender({ scene: () => 1.2 });
+    const p = painted[painted.length - 1];
+    expect([...p.data.slice(0, 4)]).toEqual(GOLD);
+  });
+
   describe('animated reporting', () => {
     let frame: (() => void) | null;
     let clock: number;

@@ -37,8 +37,8 @@
   .n { color: var(--ink-faint); margin-left: var(--space-1); }
   dl { margin: 0; }
   .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--space-4); padding: var(--space-2) 0; border-top: 1px solid var(--line); }
-  dt { color: var(--ink); }
+  dt { color: var(--ink-muted); }
   dd { margin: 0; }
-  .vi { font-family: var(--font-read); font-size: 16px; color: var(--gold-bright); }
+  .vi { font-family: var(--font-read); font-size: 16px; color: var(--ink); }
   .note { grid-column: 1 / -1; font-size: 13px; color: var(--ink-faint); font-style: italic; }
 </style>

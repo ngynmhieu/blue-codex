@@ -29,7 +29,7 @@
 <style>
   .story { display: flex; flex-direction: column; gap: var(--space-12); max-width: 880px; }
   h3 { margin: 0 0 var(--space-4); font-family: var(--font-display); font-weight: 500; font-size: 32px; line-height: 1.05; }
-  .so-far { padding: var(--space-4) var(--space-6); background: var(--gold-wash); border: 1px solid var(--gold-deep); border-radius: var(--radius-sm); margin-bottom: var(--space-4); }
+  .so-far { padding: var(--space-4) var(--space-6); background: var(--night-200); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); margin-bottom: var(--space-4); }
   .so-far p { margin: var(--space-1) 0 0; color: var(--ink); }
   ol { margin: 0; padding-left: var(--space-8); color: var(--ink-faint); }
   li { padding: var(--space-3) 0; border-top: 1px solid var(--line); }

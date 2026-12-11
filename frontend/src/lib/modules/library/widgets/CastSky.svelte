@@ -1,0 +1,119 @@
+<script lang="ts">
+  /**
+   * The Cast as a night sky: one star per character, a line for each form of address
+   * (sky.ts), drawn live by DitherCanvas (skyScene). Names are HTML options over the
+   * canvas. The whole sky is one focusable listbox: the arrow keys select the nearest
+   * star that way, Enter selects the active star, a click on a name selects it.
+   */
+  import { DitherCanvas, skyScene } from '$lib/shared/dither';
+  import type { Character } from '../api';
+  import { layoutSky, nearestInDirection, skyLinks, type Direction } from './sky';
+
+  let {
+    characters,
+    selected,
+    matches,
+    onselect,
+  }: {
+    characters: Character[];
+    selected: number | null;
+    matches: Set<number> | null;
+    onselect: (i: number) => void;
+  } = $props();
+
+  const uid = $props.id();
+  const points = $derived(layoutSky(characters));
+  const links = $derived(skyLinks(characters));
+  const scene = $derived(skyScene(points, links, selected, matches));
+  /** The star the keyboard is on: the selected one, else the first. */
+  const active = $derived(selected ?? (characters.length ? 0 : null));
+
+  const KEYS: Record<string, Direction> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+
+  function onkeydown(e: KeyboardEvent) {
+    if (active === null) return;
+    const dir = KEYS[e.key];
+    if (dir) {
+      e.preventDefault();
+      const next = nearestInDirection(points, active, dir);
+      if (next !== null) onselect(next);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onselect(active);
+    }
+  }
+</script>
+
+<div
+  class="sky"
+  role="listbox"
+  tabindex="0"
+  aria-label="The cast as a sky. Arrow keys move between stars."
+  aria-activedescendant={active === null ? undefined : `${uid}-star-${active}`}
+  {onkeydown}
+>
+  <DitherCanvas {scene} ground="night" animated />
+  {#each characters as c, i (i)}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus (options are reached through aria-activedescendant; the listbox has the focus and the keys) -->
+    <div
+      class="star"
+      role="option"
+      id="{uid}-star-{i}"
+      aria-selected={i === selected}
+      data-dim={matches !== null && !matches.has(i) ? 'true' : undefined}
+      style:left="{points[i].x * 100}%"
+      style:top="{points[i].y * 100}%"
+      onclick={() => onselect(i)}
+    >
+      <span class="name">{c.name}</span>
+    </div>
+  {/each}
+</div>
+
+<style>
+  .sky {
+    position: relative;
+    min-height: 560px;
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--night-100);
+    cursor: pointer;
+  }
+  .sky:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .star {
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    transform: translate(-50%, -50%);
+  }
+  .name {
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-family: var(--font-ui);
+    font-stretch: 75%;
+    font-weight: 500;
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    transition: color var(--dur-hover) var(--ease-out);
+  }
+  .star:hover .name { color: var(--ink); }
+  .star[aria-selected='true'] .name { color: var(--ink); }
+  .star[data-dim='true'] .name { color: var(--ink-faint); }
+  .sky:focus-visible .star[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-full);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .name { transition: none; }
+  }
+</style>
