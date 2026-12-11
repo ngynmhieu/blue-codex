@@ -110,7 +110,7 @@
 </main>
 
 <style>
-  .shell { padding: var(--space-8) 40px var(--space-24); max-width: 1440px; margin: 0 auto; }
+  .shell { padding: var(--space-8) 0 var(--space-24); }
   .back { margin-left: calc(-1 * var(--space-2)); text-decoration: none; }
   .head { display: flex; flex-direction: column; gap: var(--space-3); max-width: 880px; margin: var(--space-6) 0 var(--space-8); }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 56px; line-height: 1; letter-spacing: -0.015em; }

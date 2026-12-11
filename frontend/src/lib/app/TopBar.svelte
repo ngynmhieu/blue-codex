@@ -20,12 +20,10 @@
   ];
 </script>
 
-<header class="nav">
+<header class="bar">
   <a class="brand" href="/">
-    <svg class="mark" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-      <rect x="3" y="2" width="16" height="18" rx="2" fill="none" stroke="var(--lapis)" stroke-width="1.5" />
-      <path d="M7 2v18" stroke="var(--lapis)" stroke-width="1.5" />
-      <circle cx="13" cy="9" r="2" fill="var(--gold)" />
+    <svg class="mark" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <path d="M9 1 17 9 9 17 1 9Z" fill="var(--gold)" />
     </svg>
     <span class="wordmark">Blue Codex</span>
   </a>
@@ -45,7 +43,7 @@
 </header>
 
 <style>
-  .nav {
+  .bar {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;

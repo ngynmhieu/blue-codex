@@ -55,16 +55,16 @@
 
 <style>
   .hero { display: grid; grid-template-columns: minmax(0, 1fr) 520px; min-height: 280px; border-bottom: 1px solid var(--line); }
-  .intro { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-3); padding: var(--space-12) 40px; }
+  .intro { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-3); padding: var(--space-12) 0; }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 56px; line-height: 1; letter-spacing: -0.015em; }
   .muted { margin: 0; color: var(--ink-muted); }
   .hero-art { position: relative; overflow: hidden; border-left: 1px solid var(--line); background: var(--night-100); }
-  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: var(--space-8); padding: var(--space-8) 40px; }
-  .empty { margin: var(--space-8) 40px; }
+  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: var(--space-8); padding: var(--space-8) 0; }
+  .empty { margin: var(--space-8) 0; }
   .empty-title { font-family: var(--font-display); font-size: 28px; color: var(--ink); line-height: 1.1; }
   .empty b { color: var(--ink); font-weight: 500; }
   code { font-family: var(--font-code); font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
-  .error { margin: var(--space-8) 40px; color: var(--warn); }
+  .error { margin: var(--space-8) 0; color: var(--warn); }
   @media (max-width: 900px) {
     .hero { grid-template-columns: 1fr; }
     .hero-art { display: none; }

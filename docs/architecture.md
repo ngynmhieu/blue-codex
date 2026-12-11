@@ -145,7 +145,7 @@ flowchart LR
 | Component | Status | Responsibility | Doc |
 |---|---|---|---|
 | `routes/` | built | URLs only; each page mounts one module page | [frontend_guidelines](../frontend/docs/frontend_guidelines.md) |
-| `lib/app/` | built | Shell: Nav (Library, Play) and layout | — |
+| `lib/app/` | built | Shell: TopBar (Library, Play), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion) and layout | — |
 | `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
 | `lib/modules/library` | built (read-only) | Library (`/`): game cards; Brief (`/games/<id>`): Cast, Glossary, Story with search | [library](../frontend/docs/modules/library.md) |
 | `lib/modules/play` | placeholder | Play (`/play`); planned: capture video, scaling, subtitle overlay, box watcher | — |

@@ -4,5 +4,6 @@ export * from './bayer';
 export * from './palette';
 export * from './cells';
 export * from './engine';
+export * from './threshold';
 export * from './scenes';
 export { default as DitherCanvas } from './DitherCanvas.svelte';

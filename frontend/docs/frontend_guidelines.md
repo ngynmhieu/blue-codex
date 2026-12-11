@@ -13,14 +13,15 @@ frontend/
 ├─ docs/                     this file, styling_guidelines.md, modules/<feature>.md
 ├─ src/
 │  ├─ routes/                URLs only: each +page.svelte mounts one module page
-│  │  ├─ +layout.svelte      global CSS + app shell (Nav)
+│  │  ├─ +layout.svelte      global CSS + TopBar + ThresholdOverlay
 │  │  ├─ +page.svelte        → library (the Library page)
 │  │  ├─ games/[id]/         → library (the Brief page)
 │  │  └─ play/               → play (placeholder)
 │  └─ lib/
-│     ├─ app/                app shell: Nav (and later global stores, status)
-│     ├─ shared/             business-agnostic: api helpers, styles, generic ui
+│     ├─ app/                app shell: TopBar, ThresholdOverlay (and later global stores, status)
+│     ├─ shared/             business-agnostic: api helpers, styles, dither engine, generic ui
 │     │  ├─ api/             invoke/listen re-exports, errorText
+│     │  ├─ ui/              PageShell (page width + padding), Gloss (gold rule)
 │     │  └─ styles/          tokens.css, components.css (bc-*), app.css
 │     └─ modules/<feature>/  one vertical slice per feature
 │        ├─ api.ts           typed wrappers over backend/crates/blue-codex-app/src/commands/<feature>.rs
@@ -62,3 +63,14 @@ npm test          # vitest run (jsdom)
 npm run check     # svelte-check
 npm run dev       # Vite alone on :1420 (no Rust; use the root `npm run dev` for the app)
 ```
+
+## App frame
+
+Every route wraps its page in `shared/ui/PageShell` (max 1280 px, 1440 with `wide`,
+side padding `--space-12`); pages themselves add no horizontal page padding.
+`+layout.svelte` mounts `app/TopBar` (brand, Library, Play, optional status) and
+`app/ThresholdOverlay`, a full-window canvas that wipes between pages through the Bayer
+pattern (`shared/dither/threshold.ts`, `coverAmount`) using SvelteKit's `onNavigate`.
+It lives in the layout so it outlives the page being left; it does nothing with
+reduced motion. `shared/ui/Gloss` is the gold dithered rule that grows from the centre
+when `active` turns true.

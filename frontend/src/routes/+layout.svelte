@@ -1,6 +1,7 @@
 <script lang="ts">
   import '$lib/shared/styles/app.css';
-  import Nav from '$lib/app/Nav.svelte';
+  import TopBar from '$lib/app/TopBar.svelte';
+  import ThresholdOverlay from '$lib/app/ThresholdOverlay.svelte';
   import { page } from '$app/state';
 
   let { children } = $props();
@@ -12,5 +13,6 @@
   });
 </script>
 
-<Nav {active} />
+<TopBar {active} />
 {@render children()}
+<ThresholdOverlay />
