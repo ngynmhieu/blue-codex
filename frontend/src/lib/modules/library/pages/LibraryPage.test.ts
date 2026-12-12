@@ -163,8 +163,8 @@ describe('LibraryPage hero writing', () => {
     expect(raster).toHaveBeenCalledTimes(1);
     // The mask is the book's width (the column) by the hero's height.
     expect(raster.mock.calls[0][1]).toEqual({ width: 1184, height: 440 });
-    // One mask pixel per dither cell: the hero's cells are 3 device px, 3 CSS px at 100 %.
-    expect(raster.mock.calls[0][2]).toBe(3);
+    // One mask pixel per dither cell: the hero's cells are 2 device px, 2 CSS px at 100 %.
+    expect(raster.mock.calls[0][2]).toBe(2);
     expect(scene.mock.calls[scene.mock.calls.length - 1][0]).toBe(raster.mock.results[0].value);
     expect(lastHalf()).toBe(592 / 1280);
 
@@ -207,7 +207,7 @@ describe('LibraryPage hero writing', () => {
     watching[0].listeners[0]();
     expect(raster).toHaveBeenCalledTimes(2);
     expect(raster.mock.calls[1][1]).toEqual({ width: 1184, height: 440 });
-    expect(raster.mock.calls[1][2]).toBeCloseTo(3 / 1.75);
+    expect(raster.mock.calls[1][2]).toBeCloseTo(2 / 1.75);
     // It now listens for the next change from 1.75.
     expect(queries.filter((q) => q.listeners.length > 0).map((q) => q.query)).toEqual(['(resolution: 1.75dppx)']);
   });

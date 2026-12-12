@@ -20,7 +20,7 @@
 
   const RESIZE_DEBOUNCE_MS = 200;
   /** The hero canvas's dither cell, in device pixels. */
-  const HERO_CELL_PX = 3;
+  const HERO_CELL_PX = 2;
 
   let list = $state<GameList | null>(null);
   let error = $state<string | null>(null);

@@ -29,8 +29,10 @@ describe('rasterizePageText', () => {
     expect(maskSize({ width: 0, height: 440 }, 1)).toEqual({ width: 0, height: 185, fontPx: 28 });
     // At cell 2 everything is halved: one mask pixel is one cell.
     expect(maskSize({ width: 1184, height: 440 }, 2)).toEqual({ width: 592, height: 92, fontPx: 14 });
-    // 175 % scaling with 3-device-px cells: a cell is 3 / 1.75 CSS px.
-    expect(maskSize({ width: 864, height: 440 }, 3 / 1.75)).toEqual({ width: 504, height: 108, fontPx: 28 / (3 / 1.75) });
+    // 175 % scaling with the hero's 2-device-px cells: a cell is 2 / 1.75 CSS px.
+    const size = maskSize({ width: 864, height: 440 }, 2 / 1.75);
+    expect([size.width, size.height]).toEqual([756, 162]);
+    expect(size.fontPx).toBeCloseTo(24.5);
   });
 
   it('turns coverage into ink smoothly: faint edges drop, half-covered cells stay solid', () => {

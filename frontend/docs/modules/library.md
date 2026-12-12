@@ -26,7 +26,7 @@
 of the content box under the title bar, while the hero's text and the shelf
 each sit in a `PageShell` and line up with the page column.
 
-- **The art:** one `DitherCanvas` in a full-width box 440 px high (cell 3,
+- **The art:** one `DitherCanvas` in a full-width box 440 px high (cell 2,
   `ground="night"`, `lantern`, `animated`) drawing `heroScene`, a
   `codexPage(text, half)` scene: a huge open book seen up close, spanning
   exactly the content column (its outer page edges line up with the first
@@ -55,8 +55,9 @@ each sit in a `PageShell` and line up with the page column.
   it the gold line's ừ, ị, ẵ would be drawn in a fallback face), it becomes
   `codexPage(rasterizePageText(PAGE_LINES, { width: column, height }, cell), half)`:
   the mask covers the book's width (the column) by the hero's height at one
-  mask pixel per dither cell, `cell = 3 / devicePixelRatio` CSS px (the hero
-  canvas's `cellPx` is `HERO_CELL_PX` = 3), so the strokes stay solid at 175 %
+  mask pixel per dither cell, `cell = 2 / devicePixelRatio` CSS px (the hero
+  canvas's `cellPx` is `HERO_CELL_PX` = 2, finer than the other art's 3 or 4
+  so the letters get about 1.5× more cells across), so the strokes stay solid at 175 %
   Windows scaling. A `matchMedia('(resolution: <dpr>dppx)')` listener
   measures again when the scaling changes (it matches only the current ratio,
   so it is set up again for each new one). The scene is rebuilt only when the
@@ -86,7 +87,7 @@ flowchart LR
   F["document.fonts.load(700 Cormorant, PAGE_LINES text)"] -->|resolved| R
   R -->|"yes, font not loaded"| N["heroScene = codexPage(NO_TEXT, half)<br/>half = column / 2·art width"]
   DPR["matchMedia resolution change"] --> MS
-  R -->|"yes, font loaded"| T["rasterizePageText(PAGE_LINES,<br/>column × hero height,<br/>cell = 3 / dpr)"]
+  R -->|"yes, font loaded"| T["rasterizePageText(PAGE_LINES,<br/>column × hero height,<br/>cell = 2 / dpr)"]
   T --> S["heroScene = codexPage(text, half)"]
   N --> D[DitherCanvas repaints]
   S --> D

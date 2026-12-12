@@ -201,7 +201,10 @@ smears into blobs on this wide canvas.
   the lowest Bayer threshold, so the dithered picture is the same), each
   star's twinkle is worked out once per frame, and the page point comes back
   in module variables rather than a new object per cell. On a 1493×256 cell
-  grid one frame went from about 1 s to about 37 ms in Node.
+  grid one frame went from about 1 s to about 37 ms in Node. The hero draws
+  it at `cellPx` 2: for a 1493×440 CSS px hero the scene alone costs about
+  21 ms a frame in Node at 100 % scaling (746×220 cells; 10 ms at cellPx 3)
+  and about 60 ms at 175 % (1306×385 cells).
 - **Writing:** `text` is a `PageText` (next section). Ink darkens the paper
   by `1 − 0.82·ink`.
 - **Gold:** wherever the gold mask is above 0.45 and
@@ -251,7 +254,7 @@ rest of the picture.
   `28·height/440 / cell` px, where `width` is the book's width (the whole
   spread, u −1..1) and `height` the hero's, both in CSS pixels, and `cell` is
   the hero canvas's cell in CSS pixels (its `cellPx` / `devicePixelRatio`:
-  3 CSS px at 100 % scaling, about 1.71 at 175 %). So each mask pixel is
+  the hero uses `cellPx` 2, so 2 CSS px at 100 % scaling, about 1.14 at 175 %). So each mask pixel is
   sampled by exactly one cell. A mask at 1 px per CSS px did not match the
   cell grid at 175 % scaling, and the strokes broke into dots there.
   LibraryPage passes the content column's width (the book's width) and the
