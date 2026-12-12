@@ -123,4 +123,47 @@ describe('BriefPage', () => {
     render(BriefPage, { id: 'x' });
     expect(await screen.findByRole('alert')).toHaveTextContent('There is no game "x".');
   });
+
+  it('offers Set cover when the game has none, and opens the editor', async () => {
+    render(BriefPage, { id: 'fft' });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Set cover' }));
+    expect(screen.getByRole('dialog', { name: 'Set the cover' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove cover' })).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(invokeMock).not.toHaveBeenCalledWith('set_cover', expect.anything());
+  });
+
+  it('loads the cover once, and Remove cover removes it and reloads the Brief', async () => {
+    const cover = { version: 1 as const, pixel: 'fine' as const, gold: 0.05, brightness: 0, contrast: 1.2, detail: 0.6 };
+    let current: Brief = { ...brief, cover };
+    invokeMock.mockImplementation(async (cmd: string) => {
+      if (cmd === 'get_brief') return current;
+      if (cmd === 'get_cover') return Array.from({ length: 76_800 }, () => 90);
+      if (cmd === 'remove_cover') {
+        current = { ...brief, cover: null };
+        return undefined;
+      }
+      throw new Error(cmd);
+    });
+    render(BriefPage, { id: 'fft' });
+    expect(await screen.findByRole('button', { name: 'Change cover' })).toBeInTheDocument();
+    expect(invokeMock.mock.calls.filter((c) => c[0] === 'get_cover')).toEqual([['get_cover', { id: 'fft' }]]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove cover' }));
+    expect(await screen.findByRole('button', { name: 'Set cover' })).toBeInTheDocument();
+    expect(invokeMock).toHaveBeenCalledWith('remove_cover', { id: 'fft' });
+    expect(invokeMock.mock.calls.filter((c) => c[0] === 'get_brief').length).toBe(2);
+  });
+
+  it('shows why the cover could not be removed', async () => {
+    const cover = { version: 1 as const, pixel: 'fine' as const, gold: 0.05, brightness: 0, contrast: 1.2, detail: 0.6 };
+    invokeMock.mockImplementation(async (cmd: string) => {
+      if (cmd === 'get_brief') return { ...brief, cover };
+      if (cmd === 'get_cover') return Array.from({ length: 76_800 }, () => 90);
+      throw 'The cover file is locked';
+    });
+    render(BriefPage, { id: 'fft' });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Remove cover' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The cover file is locked');
+  });
 });

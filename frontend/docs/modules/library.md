@@ -13,13 +13,15 @@
     `stars` layer (cell 4, slow twinkle, ignores the pointer) and a near
     `bookCutout` layer (cell 3, lantern). Each canvas listens on its own parent
     box, so only the near box receives the pointer.
-  - Until covers exist (a later task) every card draws the `crest` scene; the
-    card takes an optional `scene` prop for that.
+  - A card draws the game's own cover when it has one (see **Covers** below),
+    otherwise the `crest` scene (the optional `scene` prop sets that
+    fallback).
 - **Brief** (`/games/<id>`): read-only view of one game's Brief (ADR-0019).
-  - Header: a 3:4 cover on the left (the `crest` scene drawn through
-    `withoutGold`, so it stays dark and lapis; the header cover slot in
-    `BriefPage.svelte` is where the game's own cover goes),
-    then the title, the game card, the register ("How to translate") and who
+  - Header: a 3:4 cover on the left: the game's own cover (with its gold and
+    the lantern), or else the `crest` scene drawn through `withoutGold`, so it
+    stays dark and lapis. Under it, **Set cover** (no cover yet) or **Change
+    cover** and **Remove cover**; a failed removal shows its reason there.
+    Then the title, the game card, the register ("How to translate") and who
     wrote it.
   - Tabs **Cast**, **Glossary**, **Story**, each with its count.
   - **Find** filters all three at once (names, English, Vietnamese, notes,
@@ -86,6 +88,73 @@ flowchart LR
   lines (brighter from the selected star, dimmer to unmatched stars) and the
   cast stars (lapis at most, the selected one gold).
 
+## Covers
+
+A game's cover is a 240×320 **light map** (76,800 brightness bytes) plus the
+settings it was made with (`CoverSettings`: `pixel` fine/bold, `gold`,
+`brightness`, `contrast`, `detail`). The frontend makes it from a poster; the
+backend only validates and stores it (`set_cover`, `get_cover`,
+`remove_cover`, see the backend doc). The poster itself is never stored, and
+nothing is written before Save.
+
+- **Cover editor** (`widgets/CoverEditor.svelte`, props `id`, `initial`,
+  `onsaved`, `oncancel`): a modal `<dialog>` opened from the Brief header.
+  - Drop a poster on the box or click to choose one. It is decoded with
+    `createImageBitmap` and kept in memory only while the editor is open; a
+    file that is not a picture shows a message.
+  - Crop: the preview is the crop. Drag it (or focus it and use the arrow
+    keys) to move the picture; the Zoom slider (×1–×4) tightens it. The
+    crop box always stays inside the poster; ×1 is the largest 3:4 box that
+    fits.
+  - Settings: Pixel size Fine/Bold (3 or 4 screen px per cell), Gold amount
+    0–15%, Brightness −25..25 (−0.25..0.25), Contrast 0.8–2.0, Edge detail
+    0–1.5 (narrower than what the backend accepts). The preview redraws live.
+  - It starts from the cover's earlier settings (Change cover) or
+    `DEFAULT_COVER` (fine, gold 5%, brightness 0, contrast 1.2, detail 0.6).
+    Changing a cover means choosing a poster again, since the old poster was
+    not kept.
+  - Save calls `setCover(id, map, settings)` and then `onsaved`; the Brief
+    page closes the editor and reloads the Brief, which reloads the header
+    cover. An error stays in the dialog (`errorText`, `role="alert"`).
+    Escape or Cancel closes without writing anything. Tab and Shift+Tab wrap
+    inside the dialog.
+- **Loading a cover** (`widgets/cover.svelte.ts`, `useCover(id, cover,
+  fallback)`): used by `CoverCard` and the Brief header with getters for the
+  game id and its `cover` settings. When the settings are set it calls
+  `getCover` once, and again only when the id or the settings object
+  changes (a reloaded Brief brings a new object, so a saved cover shows at
+  once). It gives the `scene` (`lightMapScene(map, gold)`), the `cellPx` from
+  the pixel setting, and `own` (true once the cover loaded, which turns the
+  lantern on). With no cover, while loading, or when `getCover` fails it
+  gives the fallback: `crest` on the shelf, `withoutGold(crest)` in the
+  header. The canvas is keyed on the scene, since `DitherCanvas` reads
+  `cellPx` and `lantern` when it mounts.
+- An uploaded cover keeps its gold wherever it is drawn, on the shelf and in
+  the Brief header: it is the game's picture, and the gold amount is capped
+  by the tone map. Only the crest fallback in the header is drawn without
+  gold.
+
+The conversion and the cover tone map are in
+[dithering_guidelines.md](../dithering_guidelines.md#6-poster-covers).
+
+```mermaid
+sequenceDiagram
+  participant E as CoverEditor
+  participant D as shared/dither
+  participant A as api.ts
+  participant R as Rust (set_cover / get_cover)
+  participant V as CoverCard / Brief header
+  E->>E: createImageBitmap(poster), crop + settings
+  E->>D: cropTo → 240×320 RGBA → toLightMap
+  D-->>E: 76,800 bytes; lightMapScene → live preview
+  E->>A: Save: setCover(id, map, settings)
+  A->>R: invoke set_cover
+  E-->>V: onsaved → Brief reloads (new cover settings)
+  V->>A: useCover: getCover(id)
+  A->>R: invoke get_cover
+  R-->>V: map → lightMapScene(map, gold) → DitherCanvas + lantern
+```
+
 Backend: `backend/docs/modules/library.md`. Screens follow board S1 of the
 design canvas (https://claude.ai/artifact/HWL9wkXJk7bvYvjjM2u6UT).
 
@@ -97,10 +166,12 @@ agent server switch (ADR-0021).
 
 ```
 lib/modules/library/
-├─ api.ts                 listGames, getBrief + the Brief types (snake_case, as in Rust)
+├─ api.ts                 listGames, getBrief, getCover/setCover/removeCover + the types (snake_case, as in Rust)
 ├─ index.ts               export * from './api'
 ├─ widgets/
-│  ├─ CoverCard.svelte    a game on the Library shelf (+ CoverCard.test.ts)
+│  ├─ CoverCard.svelte    a game on the Library shelf, with its cover (+ CoverCard.test.ts)
+│  ├─ CoverEditor.svelte  poster → cover dialog: crop, settings, live preview, Save (+ CoverEditor.test.ts)
+│  ├─ cover.svelte.ts     useCover: fetch a game's cover once, fall back to the crest
 │  ├─ CastSky.svelte      the Cast as a sky: canvas, names, keyboard (+ CastSky.test.ts)
 │  ├─ CastPanel.svelte    the selected character's details (live region)
 │  ├─ sky.ts              sky links, force layout, arrow-key neighbour (+ sky.test.ts)
@@ -112,7 +183,7 @@ lib/modules/library/
    ├─ BriefPage.svelte    route /games/[id] (+ BriefPage.test.ts)
    └─ index.ts
 routes/games/[id]/+page.svelte   passes page.params.id to BriefPage
-(art is live: the hero draws `stars` and `bookCutout`, the cards and the Brief header draw `crest`, the Cast sky draws `skyScene`, all with DitherCanvas, see dithering_guidelines.md)
+(art is live: the hero draws `stars` and `bookCutout`, the cards and the Brief header draw the game's cover (`lightMapScene`) or `crest`, the Cast sky draws `skyScene`, all with DitherCanvas, see dithering_guidelines.md)
 ```
 
 ## Notes

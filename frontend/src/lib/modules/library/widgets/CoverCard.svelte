@@ -1,15 +1,27 @@
 <script lang="ts">
   import { DitherCanvas, crest, type Scene } from '$lib/shared/dither';
   import type { GameSummary } from '../api';
+  import { useCover } from './cover.svelte';
 
+  /** `scene` is drawn until (or unless) the game's own cover loads. */
   let { game, scene = crest }: { game: GameSummary; scene?: Scene } = $props();
+
+  const cover = useCover(
+    () => game.id,
+    () => game.cover,
+    () => scene,
+  );
 
   const n = (v: number, one: string, many: string) => `${v.toLocaleString('en')} ${v === 1 ? one : many}`;
   const noBrief = $derived(!game.error && game.characters + game.terms + game.scenes === 0);
 </script>
 
 <a class="card" href="/games/{game.id}">
-  <div class="cover"><DitherCanvas {scene} ground="night" label="" /></div>
+  <div class="cover">
+    {#key cover.scene}
+      <DitherCanvas scene={cover.scene} cellPx={cover.cellPx} ground="night" lantern={cover.own} label="" />
+    {/key}
+  </div>
   <div class="body">
     {#if game.error}
       <span class="status warn">Cannot read</span>

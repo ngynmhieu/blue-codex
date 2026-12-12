@@ -147,7 +147,7 @@ flowchart LR
 | `routes/` | built | URLs only; each page mounts one module page | [frontend_guidelines](../frontend/docs/frontend_guidelines.md) |
 | `lib/app/` | built | Shell: TopBar (Library, Play), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion) and layout | — |
 | `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
-| `lib/modules/library` | built (read-only) | Library (`/`): game cards; Brief (`/games/<id>`): Cast, Glossary, Story with search | [library](../frontend/docs/modules/library.md) |
+| `lib/modules/library` | built | Library (`/`): game cards with their covers; Brief (`/games/<id>`): Cast, Glossary, Story with search, and the cover editor (poster → dithered light map, the only thing the UI writes) | [library](../frontend/docs/modules/library.md) |
 | `lib/modules/play` | placeholder | Play (`/play`); planned: capture video, scaling, subtitle overlay, box watcher | — |
 
 ### Commands and events (the contract between the two sides)
@@ -219,6 +219,15 @@ writes its Brief (Cast with forms of address, Glossary, Story) as JSON files
 under `data/games/<id>/` (ADR-0019); Hieu may correct them. Copied into the
 app data folder (`games/<id>/`), the Brief is shown read-only: Library → Open
 Brief (`list_games`, `get_brief`). The format is in `tools/brief/README.md`.
+
+**Cover (built).** On the Brief page, Set cover opens the cover editor: Hieu
+drops a poster, crops it to 3:4 and tunes the look with a live dithered
+preview. The conversion runs in the frontend (`shared/dither/convert.ts`);
+only the 240×320 light map and its settings go to Rust, on Save
+(`set_cover`). The poster itself is never stored. The shelf and the Brief
+header fetch the map (`get_cover`) and dither it live with a lantern
+(`shared/dither/lightmap.ts`); details in the
+[library module doc](../frontend/docs/modules/library.md#covers).
 
 **Translate ahead (planned, ADR-0020, ADR-0021).** Hieu opens the game page
 and switches the agent server on, then runs a Claude Code session:

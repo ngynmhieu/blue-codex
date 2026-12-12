@@ -1,5 +1,10 @@
-import { render, screen } from '@testing-library/svelte';
-import { describe, it, expect } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/svelte';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
+
+import { invoke } from '@tauri-apps/api/core';
 import CoverCard from './CoverCard.svelte';
 import type { GameSummary } from '../api';
 
@@ -12,6 +17,13 @@ const game = (over: Partial<GameSummary> = {}): GameSummary => ({
   error: null,
   cover: null,
   ...over,
+});
+
+const invokeMock = vi.mocked(invoke);
+const cover = { version: 1 as const, pixel: 'bold' as const, gold: 0.05, brightness: 0, contrast: 1.2, detail: 0.6 };
+
+beforeEach(() => {
+  invokeMock.mockReset();
 });
 
 describe('CoverCard', () => {
@@ -51,5 +63,27 @@ describe('CoverCard', () => {
   it('hides the counts line when the game cannot be read', () => {
     render(CoverCard, { game: game({ error: 'bad' }) });
     expect(screen.queryByText(/characters ·/)).not.toBeInTheDocument();
+  });
+
+  it('does not fetch a cover when the game has none', () => {
+    render(CoverCard, { game: game() });
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it('loads the cover once when the game has one', async () => {
+    invokeMock.mockResolvedValue(Array.from({ length: 76_800 }, () => 100));
+    const g = game({ cover });
+    const { rerender } = render(CoverCard, { game: g });
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('get_cover', { id: 'fft' }));
+    await rerender({ game: g });
+    expect(invokeMock.mock.calls.filter((c) => c[0] === 'get_cover').length).toBe(1);
+    expect(screen.getByText('Final Fantasy Tactics')).toBeInTheDocument();
+  });
+
+  it('still shows the card when the cover cannot be read', async () => {
+    invokeMock.mockRejectedValue('cover.bin is missing');
+    render(CoverCard, { game: game({ cover }) });
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('get_cover', { id: 'fft' }));
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/games/fft');
   });
 });

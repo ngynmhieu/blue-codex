@@ -70,10 +70,69 @@ To make a new picture: copy `small_art.py`, add a function that returns a bright
 
 - **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (3 or 4 device pixels per cell), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
 - **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`); the palette is read from the tokens by `palette.ts`. A canvas with neither `lantern` nor `animated` is drawn once, and again on resize and whenever its `scene` prop changes (so a new selection shows even under reduced motion); a lantern canvas animates only while its light is still easing.
+- **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with.
 - The PNGs `hero-codex.png` and `art-gem.png` are no longer shipped in `static/art/`; the live scenes `book` and `gem` replaced them. The generators in `tools/dither/` remain the reference for new scenes.
 - Art panels use `--radius-sm` and the dark tone as their background, so edges never flash white while loading.
 
-## 6. Don'ts
+## 6. Poster covers
+
+A game's cover is the one picture that starts from a real image: a poster
+Hieu drops into the cover editor. It is reduced to the same three tones, so
+it sits with the drawn art. Code: `frontend/src/lib/shared/dither/convert.ts`
+and `lightmap.ts`; the editor is described in
+`frontend/docs/modules/library.md` (Covers).
+
+**Stored:** a light map of 240×320 bytes (76,800), row by row, 0–255, plus
+the settings. Defaults (`DEFAULT_COVER`): pixel `fine`, gold `0.05`,
+brightness `0`, contrast `1.2`, detail `0.6`. The poster is never stored.
+
+**Crop** (`cropBox`, `cropTo(img, iw, ih, { cx, cy, zoom })`): the crop
+centre `cx`, `cy` in 0..1 of the poster and `zoom ≥ 1`. Zoom 1 is the
+largest 3:4 box that fits; zoom z is z times smaller; the box is moved to
+stay inside the poster. It is drawn into a 240×320 canvas with high-quality
+smoothing, which always gives 240×320 RGBA.
+
+**Conversion** (`toLightMap(rgba, settings)`), in order:
+
+1. Greyscale, Rec. 709: `g = (0.2126 R + 0.7152 G + 0.0722 B) / 255`.
+2. Edge detail, a 3×3 unsharp mask: `g + detail·(g − mean3x3)` (at the edges
+   the mean is over the neighbours inside the image).
+3. Auto levels from the 2nd and 98th percentiles: `q = (v − p2) / (p98 − p2)`
+   (the range is at least 0.01, so a flat picture gives no NaN), so dark and
+   faded posters both read.
+4. `(q − 0.5)·contrast + 0.5 + brightness`, clamped to 0..1, stored as
+   `round(v·255)`.
+
+**Cover tone map** (`lightMapScene(map, gold)`, at draw time, so gold is not
+baked in): `cut` is the value at the `(1 − gold)` percentile of the map, then
+
+```
+L = v < cut ? 0.49·v : 0.82 + 0.2·min(1, (v − cut) / (1 − cut))
+```
+
+So everything below the cut stays dark and lapis (L ≤ 0.49) and only the
+brightest `gold` share of the cover turns gold (L ≥ 0.82): a bright poster
+never becomes a gold block. With gold 0 nothing reaches gold. The cut is
+never below one step above black, so a mostly black poster cannot turn its
+black gold. The map is read with nearest sampling. The **lantern** adds
+`0.16·light.on·exp(−d²/0.03)` (d measured with the aspect, so the light is
+round) where `L < 0.82`: it lifts the dark and lapis parts and never touches
+the gold.
+
+**Cells:** Fine = 3 screen px per cell, Bold = 4 (`coverCellPx`, the
+`cellPx` of DitherCanvas).
+
+```mermaid
+flowchart LR
+  P[poster file] -->|createImageBitmap| B[bitmap, memory only]
+  B -->|cropTo: 3:4 box, zoom| R[240×320 RGBA]
+  R -->|toLightMap: grey, unsharp,<br/>auto levels, contrast/brightness| M[light map<br/>76,800 bytes]
+  M -->|Save: set_cover| S[(cover.bin + cover.json)]
+  S -->|get_cover| M2[light map]
+  M2 -->|lightMapScene: gold cut,<br/>tone map, lantern| D[DitherCanvas<br/>fine 3 px / bold 4 px]
+```
+
+## 7. Don'ts
 
 - No anti-aliasing, blur, drop shadows or opacity on dithered art.
 - No non-integer scaling (it breaks the pattern into moiré).

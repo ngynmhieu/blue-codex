@@ -1,7 +1,9 @@
 <script lang="ts">
   import { errorText } from '$lib/shared/api';
   import { DitherCanvas, crest, withoutGold } from '$lib/shared/dither';
-  import { getBrief, type Brief } from '../api';
+  import { getBrief, removeCover, type Brief } from '../api';
+  import CoverEditor from '../widgets/CoverEditor.svelte';
+  import { useCover } from '../widgets/cover.svelte';
   import CastList from '../widgets/CastList.svelte';
   import CastSky from '../widgets/CastSky.svelte';
   import CastPanel from '../widgets/CastPanel.svelte';
@@ -10,8 +12,11 @@
 
   let { id }: { id: string } = $props();
 
-  /** The header cover with no gold: the selected star is the Brief's one gold thing. */
-  const headerCover = withoutGold(crest);
+  /**
+   * The fallback header cover, with no gold: the selected star is the Brief's one gold
+   * thing. A game's own cover keeps its gold (it is the game's picture, not decoration).
+   */
+  const headerCrest = withoutGold(crest);
 
   type Tab = 'cast' | 'glossary' | 'story';
   let brief = $state<Brief | null>(null);
@@ -23,16 +28,55 @@
   /** Index into brief.characters of the star selected in the sky. */
   let selected = $state(0);
 
+  /** The cover editor is open. */
+  let editing = $state(false);
+  /** Why the cover could not be removed. */
+  let coverError = $state<string | null>(null);
+  let removing = $state(false);
+
+  /** Fetches the Brief of `want`; a reply for an id no longer shown is dropped. */
+  function load(want: string) {
+    getBrief(want).then(
+      (b) => want === id && (brief = b),
+      (e) => want === id && (error = errorText(e)),
+    );
+  }
+
   $effect(() => {
     const want = id;
     brief = null;
     error = null;
     selected = 0;
-    getBrief(want).then(
-      (b) => want === id && (brief = b),
-      (e) => want === id && (error = errorText(e)),
-    );
+    editing = false;
+    coverError = null;
+    load(want);
   });
+
+  /** The header cover: the game's own, loaded again whenever the Brief is reloaded. */
+  const cover = useCover(
+    () => id,
+    () => brief?.cover ?? null,
+    () => headerCrest,
+  );
+
+  function coverSaved() {
+    editing = false;
+    coverError = null;
+    load(id);
+  }
+
+  async function dropCover() {
+    removing = true;
+    coverError = null;
+    try {
+      await removeCover(id);
+      load(id);
+    } catch (e) {
+      coverError = errorText(e);
+    } finally {
+      removing = false;
+    }
+  }
 
   const scenes = $derived(new Map(brief?.chapters.flatMap((c) => c.scenes.map((s) => [s.id, s.title] as const)) ?? []));
   const sceneTitle = (sid: string) => scenes.get(sid) ?? sid;
@@ -81,8 +125,22 @@
     <p class="muted">Opening the Brief…</p>
   {:else}
     <header class="head">
-      <!-- Header cover slot: the crest (without gold) until the game's own cover exists (cover task). -->
-      <div class="cover"><DitherCanvas scene={headerCover} ground="night" label="" /></div>
+      <div class="cover-col">
+        <div class="cover">
+          {#key cover.scene}
+            <DitherCanvas scene={cover.scene} cellPx={cover.cellPx} ground="night" lantern={cover.own} label="" />
+          {/key}
+        </div>
+        <div class="cover-actions">
+          {#if brief.cover}
+            <button type="button" class="bc-btn bc-btn--ghost" onclick={() => (editing = true)}>Change cover</button>
+            <button type="button" class="bc-btn bc-btn--ghost" disabled={removing} onclick={dropCover}>Remove cover</button>
+          {:else}
+            <button type="button" class="bc-btn bc-btn--ghost" onclick={() => (editing = true)}>Set cover</button>
+          {/if}
+        </div>
+        {#if coverError}<p class="error" role="alert">{coverError}</p>{/if}
+      </div>
       <div class="intro">
         <span class="bc-label">Brief</span>
         <h1>{brief.game.title}</h1>
@@ -140,11 +198,18 @@
   {/if}
 </main>
 
+{#if editing && brief}
+  <CoverEditor {id} initial={brief.cover} onsaved={coverSaved} oncancel={() => (editing = false)} />
+{/if}
+
 <style>
   .shell { padding: var(--space-8) 0 var(--space-24); }
   .back { margin-left: calc(-1 * var(--space-2)); text-decoration: none; }
   .head { display: flex; gap: var(--space-8); align-items: flex-start; margin: var(--space-6) 0 var(--space-8); }
-  .cover { position: relative; flex: 0 0 180px; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--radius-sm); background: var(--night-100); border: 1px solid var(--line); }
+  .cover-col { flex: 0 0 180px; display: flex; flex-direction: column; gap: var(--space-2); }
+  .cover-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: calc(-1 * var(--space-2)); }
+  .cover-actions .bc-btn { min-height: 32px; font-size: 12px; }
+  .cover { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--radius-sm); background: var(--night-100); border: 1px solid var(--line); }
   .intro { display: flex; flex-direction: column; gap: var(--space-3); max-width: 880px; }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 56px; line-height: 1; letter-spacing: -0.015em; }
   .card { margin: 0; color: var(--ink-muted); }
