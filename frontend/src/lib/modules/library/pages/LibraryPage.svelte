@@ -3,12 +3,13 @@
    * The Library (`/`): a full-width opening image (the written codex page) with the
    * title over its sky, then the shelf: one CoverCard per game and the Add a game card.
    * The hero spans the whole content width; its text and the shelf sit in PageShell's
-   * column. The page's writing is rasterised once the 600 face has loaded and again
-   * when the hero's box changes size (debounced).
+   * column. The page's writing is rasterised once the 700 face has loaded and again
+   * when the hero's box changes size (debounced), for the book's width (at most
+   * BOOK_ASPECT × the height: on a wider window the book keeps its size).
    */
   import { onMount } from 'svelte';
   import { errorText } from '$lib/shared/api';
-  import { DitherCanvas, NO_TEXT, PAGE_LINES, codexPage, rasterizePageText } from '$lib/shared/dither';
+  import { BOOK_ASPECT, DitherCanvas, NO_TEXT, PAGE_LINES, codexPage, rasterizePageText } from '$lib/shared/dither';
   import PageShell from '$lib/shared/ui/PageShell.svelte';
   import { listGames, type GameList } from '../api';
   import CoverCard from '../widgets/CoverCard.svelte';
@@ -45,13 +46,14 @@
       const key = `${size.width}x${size.height}`;
       if (key === builtFor) return;
       builtFor = key;
-      heroScene = codexPage(rasterizePageText(PAGE_LINES, size));
+      const book = { width: Math.min(size.width, Math.round(BOOK_ASPECT * size.height)), height: size.height };
+      heroScene = codexPage(rasterizePageText(PAGE_LINES, book));
     };
 
-    // The text argument matters: the 600 face is split into latin and vietnamese
+    // The text argument matters: the 700 face is split into latin and vietnamese
     // files, and only the ones whose unicode-range covers the text are loaded.
     const sample = PAGE_LINES.map((l) => l.text).join(' ');
-    document.fonts?.load('600 25px "Cormorant Garamond"', sample).then(
+    document.fonts?.load('700 28px "Cormorant Garamond"', sample).then(
       () => {
         fontsReady = true;
         rebuild();

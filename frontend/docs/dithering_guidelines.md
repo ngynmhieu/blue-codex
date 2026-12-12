@@ -162,8 +162,8 @@ blank page fills a cover-sized card: the bound edge on the left (a soft
 shadow), the stacked page edges on the right (alternating light and dark
 rows), and the bottom-right corner folded over (the corner beyond the fold
 is cut away to the dark, a thin dark fold line, and the back of the flap
-darker towards the fold). Around the page the card is dark, with a faint
-shelf (up to 0.06) in its bottom tenth. A bold + sits in its centre as ink (L 0), four
+darker towards the fold). Around the page the card is plain dark (L 0; a
+faint shelf there read as a row of dots). A bold + sits in its centre as ink (L 0), four
 cells thick and 14 cells to each arm on the reference card of 90×120 cells.
 The geometry is laid out in those reference cells, so it scales with the
 box; the + is measured with the aspect, so it stays square.
@@ -176,18 +176,32 @@ box; the + is measured with the aspect, so it stays square.
 **`codexPage(text)`** (`scenes/codexPage.ts`): the Library's opening image,
 "Real words". A huge open book seen up close: centred, 0.56 of the width to
 each side of the gutter, its pages rising from below the canvas (page origin
-at y 1.1, height scale 1), so they run off the bottom. Top and bottom page
+at y 1.1, height scale 1), so they run off the bottom. The book is laid out
+for canvases up to `BOOK_ASPECT` = 2.88 (width / height). On a wider canvas
+it keeps the size it has at 2.88, measured in heights: across is scaled by
+`s = max(1, aspect / BOOK_ASPECT)` (`u = (x − 0.5)·s / 0.56`), so it stays
+centred with more sky at the sides instead of stretching into a flat band;
+the glow under it is scaled the same way. At 2.88 or narrower nothing changes. Top and bottom page
 edges curve as in the old hero book; the gutter is a soft shadow, the left
-page a little darker. The pages fade into the shelf over the last 14 % of
-the height (`L *= 1 − 0.85·smooth(0.86, 1, y)`), so there is no hard cut.
+page a little darker. The pages fade into the shelf over the last 7 % of
+the height (`L *= 1 − 0.85·smooth(0.93, 1, y)`), so there is no hard cut and
+the lower rows of writing stay on full-strength paper.
 Above the book: 60 faint, small round stars in the top half of the sky (the
 left half dimmer, peak 0.44, so never gold) and a faint glow over the
 gutter. The shared `stars` scene is not reused: it assumes a 4:3 box and
 smears into blobs on this wide canvas.
+- **Cost:** the hero is animated and full width, so the scene is kept cheap
+  per cell: the stars are skipped below y 0.53 and for any star more than
+  0.02 away in y or 0.03 (aspect-corrected) in x (its light there is below
+  the lowest Bayer threshold, so the dithered picture is the same), each
+  star's twinkle is worked out once per frame, and the page point comes back
+  in module variables rather than a new object per cell. On a 1493×256 cell
+  grid one frame went from about 1 s to about 37 ms in Node.
 - **Writing:** `text` is a `PageText` (next section). Ink darkens the paper
   by `1 − 0.82·ink`.
-- **Gold:** wherever the gold mask is above 0.45 and `u < 0.14 + 0.72·write`,
-  L is 1.08. This is the Library's one gold thing: the Vietnamese line.
+- **Gold:** wherever the gold mask is above 0.45 and
+  `u < from + (to − from)·write`, L is 1.08, where `[from, to]` is
+  `text.goldSpan`, the gold line's own extent measured when it was drawn. This is the Library's one gold thing: the Vietnamese line.
   Gold mask not yet written is drawn as ink.
 - **Motion:** at rest `write = 1` (the line is complete; so it is under
   reduced motion and in a still canvas). While the Lantern is on
@@ -207,24 +221,31 @@ rest of the picture.
   gutter), `r` from 0 at the top of a page down to 0.5 (the writing lives in
   the top half). `codexPage` turns each cell into (u, r) along the page's
   curve and asks the masks for coverage there.
-- **`PageText`** is `{ ink(u, r), gold(u, r) }`, each 0..1. `NO_TEXT` is all
-  0 (no writing).
+- **`PageText`** is `{ ink(u, r), gold(u, r), goldSpan }`: the two masks, each
+  0..1, and `goldSpan = [from, to]`, where the gold line starts and ends in u
+  (from its page margin, plus its `measureText` width). `NO_TEXT` is all 0 (no
+  writing) with `goldSpan` `[0, 0]`.
 - **`PAGE_LINES`** is the copy: four English lines on the left page, four on
   the right, the second right line the Vietnamese translation of the first,
   in gold. Generic text about the app, never game script.
 - **`rasterizePageText(lines, box)`** draws them: left lines start at
-  u = −0.74, right lines at u = 0.14, baselines at r = 0.12 + row·0.09, in
-  `600` weight Cormorant Garamond (the app bundles 400 to 600 only). Ink is
-  drawn in the red channel and gold in the green; the masks are the channel
-  times alpha.
-- **Why the mask is rebuilt with the box size:** the mask is
-  `round(1.12·width)` × `round(0.42·height)` pixels and the font is
-  `round(25·height/440)` px, both from the canvas box in CSS pixels. Sized
+  u = −0.74, right lines at u = 0.14, baselines at r = 0.10 + row·0.085
+  (`lineOrigin(line, size)` gives the point in mask pixels), in `700` weight
+  Cormorant Garamond (bundled in `app.css` for this). The approved mockup was
+  drawn in Georgia 700 because its web font was blocked; Hieu kept Cormorant,
+  and the weight and size here match that look: at 600 its hairlines broke
+  up into stray cells. Ink is drawn in the red channel and gold in the green;
+  the masks are the channel times alpha.
+- **Why the mask is rebuilt with the box size:** `maskSize(box)` makes the
+  mask `round(1.12·width)` × `round(0.42·height)` pixels and the font
+  `round(28·height/440)` px, both from the box in CSS pixels. LibraryPage
+  passes the book's box, not the canvas's: its width is at most
+  `BOOK_ASPECT·height`, the most the book ever spans. Sized
   for the box, the letters stay as sharp as the cells can show them; a fixed
   mask would be blurry when large and waste memory when small. So rebuild it
   (and hand a new `codexPage(text)` to the canvas) when the box resizes.
 - **Fonts must be loaded first:** a canvas does not wait for web fonts, so
-  call it after `document.fonts.load(...)` for the 600 face, passing the text
+  call it after `document.fonts.load(...)` for the 700 face, passing the text
   as the second argument (the face is split into latin and vietnamese files and
   only the files covering the text are loaded), otherwise the words, or just
   the Vietnamese letters, come out in a fallback face. Until then,
@@ -235,8 +256,8 @@ rest of the picture.
 ```mermaid
 flowchart LR
   L[PAGE_LINES] --> R[rasterizePageText<br/>after fonts load,<br/>sized for the box]
-  BOX[canvas box<br/>width, height] --> R
-  R -->|offscreen canvas:<br/>red = ink, green = gold| M[PageText<br/>ink u,r · gold u,r]
+  BOX[book box<br/>min width, 2.88·height] --> R
+  R -->|offscreen canvas:<br/>red = ink, green = gold| M[PageText<br/>ink u,r · gold u,r · goldSpan]
   M --> C[codexPage text]
   C -->|cell x,y → page u,r<br/>along the curve| D[DitherCanvas]
   BOX -.resize: rebuild.-> R

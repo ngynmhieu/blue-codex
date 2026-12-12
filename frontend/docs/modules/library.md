@@ -37,12 +37,14 @@ each sit in a `PageShell` and line up with the page column.
   at most 520 px wide). The text layer has `pointer-events: none`, so the
   pointer anywhere over the hero reaches the canvas's Lantern.
 - **The writing:** `heroScene` (a `$state`) starts as `codexPage(NO_TEXT)`,
-  blank pages. When `document.fonts.load('600 25px "Cormorant Garamond"',
-  text)` resolves (`text` is all of `PAGE_LINES` joined: the 600 face is split
+  blank pages. When `document.fonts.load('700 28px "Cormorant Garamond"',
+  text)` resolves (`text` is all of `PAGE_LINES` joined: the 700 face is split
   into latin and vietnamese files and the browser loads only those whose
   unicode-range covers the text, so without it the gold line's ừ, ị, ẵ would
-  be drawn in a fallback face), it becomes `codexPage(rasterizePageText(PAGE_LINES, size))` for
-  the art box's size in CSS pixels; a `ResizeObserver` on that box rebuilds
+  be drawn in a fallback face), it becomes `codexPage(rasterizePageText(PAGE_LINES, book))` for
+  the book's box in CSS pixels: the art box's height, and its width capped at
+  `BOOK_ASPECT` (2.88) × that height, since on a wider window the book keeps
+  its size and the sides are sky; a `ResizeObserver` on that box rebuilds
   it 200 ms after the last resize. It is rebuilt only when the size really
   changed (a new scene makes the canvas repaint), never per frame, and never
   before the font has loaded (the letters would come out in a fallback face).
@@ -58,9 +60,9 @@ each sit in a `PageShell` and line up with the page column.
 ```mermaid
 flowchart LR
   M[LibraryPage mounts] --> N["heroScene = codexPage(NO_TEXT)"]
-  F["document.fonts.load(600 Cormorant, PAGE_LINES text)"] -->|resolved| R
+  F["document.fonts.load(700 Cormorant, PAGE_LINES text)"] -->|resolved| R
   RO[ResizeObserver on the art box] -->|debounced 200 ms| R
-  R{"font loaded and<br/>size changed?"} -->|yes| T["rasterizePageText(PAGE_LINES, size)"]
+  R{"font loaded and<br/>size changed?"} -->|yes| T["rasterizePageText(PAGE_LINES, book)<br/>width ≤ 2.88 × height"]
   T --> S["heroScene = codexPage(text)"] --> D[DitherCanvas repaints]
 ```
 

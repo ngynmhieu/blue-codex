@@ -12,10 +12,12 @@ export interface PageText {
   ink(u: number, r: number): number;
   /** The gold line: the translation that writes itself in. */
   gold(u: number, r: number): number;
+  /** Where the gold line starts and ends across the spread, in u, as measured when drawn. */
+  goldSpan: readonly [number, number];
 }
 
 /** No writing at all (used before fonts load, and where there is no 2D canvas). */
-export const NO_TEXT: PageText = { ink: () => 0, gold: () => 0 };
+export const NO_TEXT: PageText = { ink: () => 0, gold: () => 0, goldSpan: [0, 0] };
 
 /** One line of writing: which page, which row (0 at the top), and whether it is the gold one. */
 export interface PageLine {
@@ -43,19 +45,57 @@ const RMAX = 0.5;
 /** Where a line starts across the spread: the left page's margin, or just past the gutter. */
 const START_U = { left: -0.74, right: 0.14 } as const;
 
+/** Baseline of row 0, and the step between rows, in r. */
+const ROW0_R = 0.1;
+const ROW_STEP_R = 0.085;
+
+/** The writing's face: bundled in app.css (weight 700, latin and vietnamese). */
+const FONT_WEIGHT = 700;
+const FONT_FAMILY = '"Cormorant Garamond"';
+/** Font size at the reference box height of 440 CSS px; it scales with the height. */
+const FONT_PX_AT_440 = 28;
+
+/** The mask's size in pixels and the font size in px, for a canvas box. */
+export interface MaskSize {
+  width: number;
+  height: number;
+  fontPx: number;
+}
+
+/**
+ * The offscreen mask for a canvas box (CSS pixels): `round(1.12·width)` ×
+ * `round(0.42·height)` pixels (u −1..1 is 1.12 of the box width at most, r 0..0.5 is
+ * 0.42 of its height), with the font at `round(28·height/440)` px.
+ */
+export function maskSize(box: { width: number; height: number }): MaskSize {
+  return {
+    width: Math.round(1.12 * box.width),
+    height: Math.round(RMAX * 0.84 * box.height),
+    fontPx: Math.round((FONT_PX_AT_440 * box.height) / 440),
+  };
+}
+
+/** Where `line` starts in the mask, in mask pixels: its page margin and its row's baseline. */
+export function lineOrigin(line: PageLine, size: { width: number; height: number }): { x: number; y: number } {
+  return {
+    x: ((START_U[line.side] + 1) / 2) * size.width,
+    y: ((ROW0_R + line.row * ROW_STEP_R) / RMAX) * size.height,
+  };
+}
+
 /**
  * Draws `lines` once into an offscreen canvas sized for the canvas box they will be
- * shown in (`box` in CSS pixels), and returns the two coverage masks. The mask is
- * `round(1.12·width)` × `round(0.42·height)` pixels and the font scales with the box
- * height, so the letters stay crisp at any window size: rebuild it when the box
- * resizes. The font must already be loaded (`document.fonts.load(font, text)`, with the
- * text so the vietnamese subset loads too), otherwise
- * the canvas falls back to another face. Ink is drawn in the red channel and gold in
- * green. Returns `NO_TEXT` when there is no 2D context (jsdom) or the box is empty.
+ * shown in (`box` in CSS pixels, see `maskSize`), and returns the two coverage masks
+ * and the gold line's measured span. The font scales with the box height, so the
+ * letters stay crisp at any window size: rebuild it when the box resizes. The font
+ * must already be loaded (`document.fonts.load(font, text)`, with the text so the
+ * vietnamese subset loads too), otherwise the canvas falls back to another face. Ink
+ * is drawn in the red channel and gold in green. Returns `NO_TEXT` when there is no
+ * 2D context (jsdom) or the box is empty.
  */
 export function rasterizePageText(lines: PageLine[], box: { width: number; height: number }): PageText {
-  const MW = Math.round(1.12 * box.width);
-  const MH = Math.round(0.5 * 0.84 * box.height);
+  const size = maskSize(box);
+  const { width: MW, height: MH } = size;
   if (MW <= 0 || MH <= 0 || typeof document === 'undefined') return NO_TEXT;
   const canvas = document.createElement('canvas');
   canvas.width = MW;
@@ -68,14 +108,18 @@ export function rasterizePageText(lines: PageLine[], box: { width: number; heigh
   }
   if (!c) return NO_TEXT;
 
-  const X = (u: number) => ((u + 1) / 2) * MW;
-  const Y = (r: number) => (r / RMAX) * MH;
   c.textBaseline = 'alphabetic';
-  c.font = `600 ${Math.round((25 * box.height) / 440)}px "Cormorant Garamond"`;
+  c.font = `${FONT_WEIGHT} ${size.fontPx}px ${FONT_FAMILY}`;
+  let goldSpan: [number, number] = [0, 0];
   for (const line of lines) {
+    const { x, y } = lineOrigin(line, size);
     // Channel masks, not colours shown on screen: red is ink, green is gold.
     c.fillStyle = line.gold ? '#0f0' : '#f00';
-    c.fillText(line.text, X(START_U[line.side]), Y(0.12 + line.row * 0.09));
+    c.fillText(line.text, x, y);
+    if (line.gold) {
+      const from = START_U[line.side];
+      goldSpan = [from, from + (2 * c.measureText(line.text).width) / MW];
+    }
   }
   const px = c.getImageData(0, 0, MW, MH).data;
   const ink = new Float32Array(MW * MH);
@@ -89,5 +133,5 @@ export function rasterizePageText(lines: PageLine[], box: { width: number; heigh
     if (r < 0 || r >= RMAX || u < -1 || u >= 1) return 0;
     return arr[Math.floor((r / RMAX) * MH) * MW + Math.floor(((u + 1) / 2) * MW)] ?? 0;
   };
-  return { ink: (u, r) => sample(ink, u, r), gold: (u, r) => sample(gold, u, r) };
+  return { ink: (u, r) => sample(ink, u, r), gold: (u, r) => sample(gold, u, r), goldSpan };
 }

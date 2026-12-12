@@ -99,11 +99,11 @@ describe('LibraryPage hero writing', () => {
     delete (document as { fonts?: unknown }).fonts;
   });
 
-  it('loads the 600 face for the Vietnamese line too', () => {
+  it('loads the 700 face for the Vietnamese line too', () => {
     render(LibraryPage);
     expect(fontsLoad).toHaveBeenCalledTimes(1);
     const [font, text] = fontsLoad.mock.calls[0];
-    expect(font).toBe('600 25px "Cormorant Garamond"');
+    expect(font).toBe('700 28px "Cormorant Garamond"');
     expect(text).toContain('Từng');
   });
 
@@ -130,10 +130,16 @@ describe('LibraryPage hero writing', () => {
     expect(raster).toHaveBeenCalledTimes(2);
     expect(raster.mock.calls[1][1]).toEqual({ width: 1000, height: 440 });
 
+    // Wider than the book (BOOK_ASPECT 2.88 × 440 = 1267): the mask is sized for the book.
+    resize(2000, 440);
+    vi.advanceTimersByTime(200);
+    expect(raster).toHaveBeenCalledTimes(3);
+    expect(raster.mock.calls[2][1]).toEqual({ width: 1267, height: 440 });
+
     unmount();
     expect(observers[0].disconnect).toHaveBeenCalled();
     resize(1200, 440);
     vi.advanceTimersByTime(200);
-    expect(raster).toHaveBeenCalledTimes(2);
+    expect(raster).toHaveBeenCalledTimes(3);
   });
 });

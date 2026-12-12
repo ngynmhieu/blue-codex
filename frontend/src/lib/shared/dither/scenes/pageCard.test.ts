@@ -36,6 +36,10 @@ describe('pageCard', () => {
     expect(pageCard(0.02, 0.5, 0, off, A)).toBeLessThan(0.1);
   });
 
+  it('has no shelf under the page: the outside is exactly 0, even at the bottom', () => {
+    for (const x of [0.02, 0.3, 0.5, 0.95]) expect(pageCard(x, 0.99, 0, off, A)).toBe(0);
+  });
+
   it('cuts the bottom-right corner away', () => {
     expect(pageCard(0.84, 0.9, 0, off, A)).toBeLessThan(0.1);
   });
