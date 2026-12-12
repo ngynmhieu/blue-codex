@@ -60,12 +60,13 @@ describe('engine', () => {
   });
 
   test('a non-animated drawable is drawn once; it is drawn when it becomes visible', async () => {
-    const { register } = await loadEngine();
+    const { register, wake } = await loadEngine();
     const a = drawable({ animated: false, visible: false });
     register(a.d);
     advanceTo(40);
     expect(a.draw).not.toHaveBeenCalled();
     a.d.visible = true;
+    wake(); // the canvas's IntersectionObserver wakes the loop
     advanceTo(80);
     advanceTo(120);
     expect(a.draw).toHaveBeenCalledTimes(1);
@@ -89,5 +90,22 @@ describe('engine', () => {
     expect(queued).toBeNull();
     advanceTo(100);
     expect(a.draw).toHaveBeenCalledTimes(1);
+  });
+
+  test('a settled, non-animated set stops requesting frames; wake() restarts it', async () => {
+    const { register, wake } = await loadEngine();
+    const a = drawable({ animated: false });
+    register(a.d);
+    advanceTo(40);
+    expect(a.draw).toHaveBeenCalledTimes(1);
+    expect(queued).toBeNull(); // idle: no frame requested
+    a.d.animated = true;
+    wake();
+    expect(queued).not.toBeNull();
+    advanceTo(80);
+    expect(a.draw).toHaveBeenCalledTimes(2);
+    a.d.animated = false;
+    advanceTo(120);
+    expect(queued).toBeNull();
   });
 });

@@ -4,7 +4,9 @@
    * cells covers the screen over 225 ms, lets SvelteKit swap the page underneath, then
    * uncovers over 225 ms once the navigation is complete. It lives in the layout so it
    * outlives the page being left. A navigation that starts mid-way jumps to fully covered
-   * and only the latest uncover runs. With reduced motion it does nothing.
+   * and only the latest uncover runs. The cell count is rounded up, so the cells reach
+   * the right and bottom edges (the overlay clips the overhang). With reduced motion it
+   * does nothing.
    */
   import { onMount } from 'svelte';
   import { onNavigate } from '$app/navigation';
@@ -24,7 +26,7 @@
 
   function size() {
     const dpr = window.devicePixelRatio || 1;
-    const c = cellLayout(window.innerWidth, window.innerHeight, dpr, CELL_PX);
+    const c = cellLayout(window.innerWidth, window.innerHeight, dpr, CELL_PX, 'cover');
     cells = { w: c.w, h: c.h };
     canvas.width = c.w;
     canvas.height = c.h;

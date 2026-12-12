@@ -125,10 +125,40 @@ describe('DitherCanvas', () => {
       expect(d.animated).toBe(false);
       parent.dispatchEvent(new MouseEvent('pointermove', { clientX: 90, clientY: 10 }));
       expect(d.animated).toBe(true);
+      for (let i = 0; i < 10; i++) d.draw(i / 30);
       parent.dispatchEvent(new MouseEvent('pointerleave'));
       expect(d.animated).toBe(true); // still easing out
       for (let i = 0; i < 200; i++) d.draw(i / 30);
       expect(d.animated).toBe(false);
+    });
+
+    test('the lantern light drifts back to the centre after pointerleave', () => {
+      let seen = { x: 0, y: 0, on: 0 };
+      const scene: Scene = (_x, _y, _t, light) => ((seen = { ...light }), 0.2);
+      const { container } = render(DitherCanvas, { scene, lantern: true });
+      const parent = container.querySelector('canvas')!.parentElement!;
+      const d = drawable();
+      parent.dispatchEvent(new MouseEvent('pointermove', { clientX: 90, clientY: 10 }));
+      for (let i = 0; i < 60; i++) d.draw(i / 30);
+      expect(seen.x).toBeGreaterThan(0.8);
+      parent.dispatchEvent(new MouseEvent('pointerleave'));
+      for (let i = 0; i < 200; i++) d.draw(i / 30);
+      expect(seen.x).toBeCloseTo(0.5, 2);
+      expect(seen.y).toBeCloseTo(0.5, 2);
+    });
+
+    test('keyboard focus on the link around the art turns the lantern on', () => {
+      const link = document.createElement('a');
+      link.href = '#';
+      const box = document.createElement('div');
+      link.appendChild(box);
+      document.body.appendChild(link);
+      render(DitherCanvas, { target: box, props: { scene: () => 0.5, lantern: true } });
+      const d = drawable();
+      expect(d.animated).toBe(false);
+      link.focus();
+      expect(d.animated).toBe(true);
+      link.remove();
     });
 
     test('a canvas with neither lantern nor animated is drawn once by the loop', () => {

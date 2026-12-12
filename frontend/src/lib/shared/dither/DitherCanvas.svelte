@@ -4,18 +4,21 @@
    * matrix into three flat tones, one pixel per cell, and shows it enlarged with hard
    * edges. It fills its parent, whose background should be the dark tone.
    *
-   * Cells are whole device pixels (cells.ts). With `lantern`, the pointer (and focus
-   * inside the parent) moves a soft light the scene can use; the canvas animates only
-   * while that light is still easing. Otherwise it is drawn once, and again on resize,
-   * unless `animated` asks for the shared loop (engine.ts) to redraw it every frame.
-   * A new `scene` is painted at once, so a still canvas (or reduced motion) still
-   * shows a changed selection.
+   * Cells are whole device pixels (cells.ts). With `lantern`, the pointer over the
+   * parent, and keyboard focus inside the nearest focusable ancestor (a link, button or
+   * [tabindex], else the parent), moves a soft light the scene can use; when the light
+   * goes off it also drifts back to the centre. The canvas animates only while that
+   * light is still easing. Otherwise it is drawn once, and again on resize, unless
+   * `animated` asks for the shared loop (engine.ts) to redraw it every frame. A new
+   * `scene` is painted at once, so a still canvas (or reduced motion) still shows a
+   * changed selection. Every event that may need a draw wakes the shared loop, which
+   * idles otherwise. The palette is read from the tokens at each resize.
    */
   import { onMount } from 'svelte';
   import { BAYER8, tone } from './bayer';
   import { readPalette, type Ground } from './palette';
   import { cellLayout } from './cells';
-  import { register, type Drawable } from './engine';
+  import { register, wake, type Drawable } from './engine';
   import type { Light, Scene } from './scenes';
 
   let {
@@ -52,6 +55,7 @@
     let cells = { w: 0, h: 0 };
     let aspect = 1;
     let image: ImageData | null = null;
+    let pal = readPalette(ground);
 
     /** True while the lantern light has not settled. */
     const easing = () =>
@@ -75,7 +79,6 @@
         light.y += (target.y - light.y) * EASE_POS;
         light.on += (target.on - light.on) * EASE_ON;
       }
-      const pal = readPalette(ground);
       const { w, h } = cells;
       const px = image.data;
       let i = 0;
@@ -112,8 +115,10 @@
       canvas.style.width = `${c.cssW}px`;
       canvas.style.height = `${c.cssH}px`;
       image = ctx!.createImageData(c.w, c.h);
+      pal = readPalette(ground);
       // Setting the size cleared the canvas: paint again now rather than wait for the loop.
       draw(performance.now() / 1000);
+      wake();
     }
 
     const sizeObserver =
@@ -129,6 +134,7 @@
       typeof IntersectionObserver === 'function'
         ? new IntersectionObserver((entries) => {
             drawable.visible = entries[entries.length - 1].isIntersecting;
+            wake();
           })
         : null;
     if (seen) seen.observe(canvas);
@@ -140,18 +146,31 @@
       target.x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
       target.y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
       target.on = 1;
+      wake();
     };
-    const off = () => (target.on = 0);
-    const focusIn = () => (target.on = 1);
+    const off = () => {
+      target.on = 0;
+      target.x = target.y = 0.5;
+      wake();
+    };
+    const focusIn = () => {
+      target.on = 1;
+      wake();
+    };
+    // Focus lands on the link or button around the art, not on the canvas's parent.
+    const focusHost = canvas.closest('a,button,[tabindex]') ?? parent;
     if (lantern) {
       parent.addEventListener('pointermove', point);
       parent.addEventListener('pointerleave', off);
-      parent.addEventListener('focusin', focusIn);
-      parent.addEventListener('focusout', off);
+      focusHost.addEventListener('focusin', focusIn);
+      focusHost.addEventListener('focusout', off);
     }
 
     const unregister = register(drawable);
-    repaint = () => draw(performance.now() / 1000);
+    repaint = () => {
+      draw(performance.now() / 1000);
+      wake();
+    };
 
     return () => {
       unregister();
@@ -159,8 +178,8 @@
       seen?.disconnect();
       parent.removeEventListener('pointermove', point);
       parent.removeEventListener('pointerleave', off);
-      parent.removeEventListener('focusin', focusIn);
-      parent.removeEventListener('focusout', off);
+      focusHost.removeEventListener('focusin', focusIn);
+      focusHost.removeEventListener('focusout', off);
     };
   });
 
