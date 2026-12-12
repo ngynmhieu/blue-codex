@@ -211,7 +211,7 @@ the game page, and Play sends each subtitle with its timings to the window.
 | library | `get_cover` | `number[]` (76,800 bytes) | A game's cover light map, 240×320, one byte per pixel |
 | library | `set_cover` | nothing | Validates and stores a cover light map and its settings (atomic) |
 | library | `remove_cover` | nothing | Deletes a game's cover; fine when there is none |
-| library | `import_game` | `source` (folder path) | Copies a game folder into `games/<id>` and returns the id; an error sentence otherwise (temp-then-rename) |
+| library | `import_game` | `string` (the new game id) | Takes `source`, a folder path; copies it into `games/<id>` (temp folder, then rename); an error sentence otherwise |
 
 ## 4. Key flows
 
