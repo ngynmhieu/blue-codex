@@ -90,6 +90,19 @@ describe('BriefPage', () => {
     expect(screen.getByRole('option', { name: 'Tietra' })).not.toHaveAttribute('data-dim');
   });
 
+  it('Find with no match keeps the sky in Sky view', async () => {
+    render(BriefPage, { id: 'fft' });
+    await fireEvent.click(await screen.findByRole('option', { name: 'Tietra' }));
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'zzz' } });
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing matches “zzz”.')).not.toBeInTheDocument();
+    for (const o of screen.getAllByRole('option')) expect(o).toHaveAttribute('data-dim', 'true');
+    expect(screen.getByRole('option', { name: 'Tietra' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'Tietra' })).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.getByText('Nothing matches “zzz”.')).toBeInTheDocument();
+  });
+
   it('filters every part with the search field', async () => {
     render(BriefPage, { id: 'fft' });
     await fireEvent.click(await screen.findByRole('button', { name: 'List' }));

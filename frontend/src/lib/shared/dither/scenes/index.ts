@@ -4,3 +4,4 @@ export { gem } from './gem';
 export { crest } from './crest';
 export { stars } from './stars';
 export { skyScene } from './sky';
+export { withoutGold } from './withoutGold';

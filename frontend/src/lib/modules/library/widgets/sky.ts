@@ -30,12 +30,15 @@ const MAX_STEP = 0.03;
 /**
  * Pairs `[a, b]` (a < b, sorted, no duplicates) of characters joined by a form of
  * address: either one has an `addresses[].to` equal to the other's name or alias.
+ * When several characters share a name or alias, it belongs to the first in name
+ * order, so the same stars are joined whatever the order of `chars` (and the lines
+ * drawn match the springs `layoutSky` used).
  */
 export function skyLinks(chars: Character[]): [number, number][] {
   const owner = new Map<string, number>();
-  chars.forEach((c, i) => {
-    for (const n of [c.name, ...c.aliases]) if (!owner.has(n)) owner.set(n, i);
-  });
+  for (const i of nameOrder(chars)) {
+    for (const n of [chars[i].name, ...chars[i].aliases]) if (!owner.has(n)) owner.set(n, i);
+  }
   const seen = new Set<string>();
   const out: [number, number][] = [];
   chars.forEach((c, i) => {
@@ -65,6 +68,10 @@ function hash(s: string): number {
 /** Plain code-unit comparison (locale-free, so the same on every machine). */
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** The indices of `chars` sorted by name (then by index for equal names). */
+const nameOrder = (chars: Character[]) =>
+  chars.map((_, i) => i).sort((a, b) => cmp(chars[a].name, chars[b].name) || a - b);
+
 const clamp = (v: number) => Math.min(MAX, Math.max(MIN, v));
 
 /**
@@ -78,7 +85,7 @@ export function layoutSky(chars: Character[]): Point[] {
   const n = chars.length;
   if (n === 0) return [];
   // Work in name order so the result does not depend on the order given.
-  const order = chars.map((_, i) => i).sort((a, b) => cmp(chars[a].name, chars[b].name) || a - b);
+  const order = nameOrder(chars);
   const sorted = order.map((i) => chars[i]);
   const pts = sorted.map((c) => {
     const h = hash(c.name);

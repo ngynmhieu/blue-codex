@@ -16,15 +16,19 @@
   - Until covers exist (a later task) every card draws the `crest` scene; the
     card takes an optional `scene` prop for that.
 - **Brief** (`/games/<id>`): read-only view of one game's Brief (ADR-0019).
-  - Header: a 3:4 cover on the left (the `crest` scene for now; the header
-    cover slot in `BriefPage.svelte` is where the game's own cover goes),
+  - Header: a 3:4 cover on the left (the `crest` scene drawn through
+    `withoutGold`, so it stays dark and lapis; the header cover slot in
+    `BriefPage.svelte` is where the game's own cover goes),
     then the title, the game card, the register ("How to translate") and who
     wrote it.
   - Tabs **Cast**, **Glossary**, **Story**, each with its count.
   - **Find** filters all three at once (names, English, Vietnamese, notes,
     scene titles and summaries); the tab counts show how many match. In the
     Cast's Sky view it does not remove stars: it dims the ones that do not
-    match (and their lines and names). In List view it filters the cards.
+    match (and their lines and names). With no match at all the sky stays,
+    every star dimmed, and the selection and panel are kept. A selected star
+    keeps its gold even when Find dims it. In List view it filters the cards,
+    and "Nothing matches" shows when none is left.
   - **Cast** has a **Sky | List** segmented control (Sky by default, buttons
     with `aria-pressed`).
     - **Sky:** `CastSky` beside `CastPanel`. Every character is a star; a
@@ -66,7 +70,9 @@ flowchart LR
 
 - **`widgets/sky.ts`** (pure, tested in `sky.test.ts`):
   - `skyLinks(chars)`: the sorted, unique pairs `[a, b]` (a < b) of
-    characters joined by a form of address.
+    characters joined by a form of address. A name or alias shared by
+    several characters belongs to the first in name order, so the lines
+    drawn and the layout's springs join the same stars whatever the order.
   - `layoutSky(chars)`: one point per character in 0.08..0.92. 200 steps of
     a force layout: every pair pushes apart (strength divided by the cast
     size), each link pulls like a spring (rest length shrinking with the

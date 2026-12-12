@@ -25,6 +25,18 @@ describe('skyLinks', () => {
   });
 });
 
+describe('skyLinks with a shared alias', () => {
+  it('gives the alias to the same character whatever the order, as layoutSky does', () => {
+    const knightA = char('Agrias', ['The Knight']);
+    const knightB = char('Meliadoul', ['The Knight']);
+    const squire = char('Squire', [], ['The Knight']);
+    const named = (cast: Character[]) =>
+      skyLinks(cast).map(([a, b]) => [cast[a].name, cast[b].name].sort().join('+'));
+    expect(named([knightA, knightB, squire])).toEqual(['Agrias+Squire']);
+    expect(named([squire, knightB, knightA])).toEqual(['Agrias+Squire']);
+  });
+});
+
 describe('layoutSky', () => {
   const inside = (p: { x: number; y: number }) => p.x >= 0.08 && p.x <= 0.92 && p.y >= 0.08 && p.y <= 0.92;
 

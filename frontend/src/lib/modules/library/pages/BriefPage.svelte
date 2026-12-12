@@ -1,6 +1,6 @@
 <script lang="ts">
   import { errorText } from '$lib/shared/api';
-  import { DitherCanvas, crest } from '$lib/shared/dither';
+  import { DitherCanvas, crest, withoutGold } from '$lib/shared/dither';
   import { getBrief, type Brief } from '../api';
   import CastList from '../widgets/CastList.svelte';
   import CastSky from '../widgets/CastSky.svelte';
@@ -9,6 +9,9 @@
   import StoryOutline from '../widgets/StoryOutline.svelte';
 
   let { id }: { id: string } = $props();
+
+  /** The header cover with no gold: the selected star is the Brief's one gold thing. */
+  const headerCover = withoutGold(crest);
 
   type Tab = 'cast' | 'glossary' | 'story';
   let brief = $state<Brief | null>(null);
@@ -65,6 +68,8 @@
     [brief?.game.brief_by && `Written by ${brief.game.brief_by}`, brief?.game.created].filter(Boolean).join(' · '),
   );
   const shown = $derived(tabs.find((t) => t.id === tab)?.n ?? 0);
+  /** The sky stays up during a Find with no match: it dims every star instead. */
+  const skyUp = $derived(tab === 'cast' && castView === 'sky' && allCharacters.length > 0);
 </script>
 
 <main class="shell">
@@ -76,8 +81,8 @@
     <p class="muted">Opening the Brief…</p>
   {:else}
     <header class="head">
-      <!-- Header cover slot: the crest until the game's own cover exists (cover task). -->
-      <div class="cover"><DitherCanvas scene={crest} ground="night" label="" /></div>
+      <!-- Header cover slot: the crest (without gold) until the game's own cover exists (cover task). -->
+      <div class="cover"><DitherCanvas scene={headerCover} ground="night" label="" /></div>
       <div class="intro">
         <span class="bc-label">Brief</span>
         <h1>{brief.game.title}</h1>
@@ -111,7 +116,7 @@
     </div>
 
     <div id="panel" role="tabpanel" aria-labelledby="tab-{tab}">
-      {#if shown === 0}
+      {#if shown === 0 && !skyUp}
         <p class="muted">{q ? `Nothing matches “${query.trim()}”.` : 'This part of the Brief is empty.'}</p>
       {:else if tab === 'cast'}
         <div class="seg" role="group" aria-label="Show the cast as">
