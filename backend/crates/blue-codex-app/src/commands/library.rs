@@ -45,8 +45,9 @@ pub fn remove_cover(state: State<'_, AppState>, id: String) -> Result<(), String
 }
 
 /// Copies a game folder the user picked into the library; returns the new
-/// game id. Errors are sentences for the UI.
-#[tauri::command]
+/// game id. Errors are sentences for the UI. Async (runs off the main thread),
+/// so a slow copy does not freeze the window.
+#[tauri::command(async)]
 pub fn import_game(state: State<'_, AppState>, source: String) -> Result<String, String> {
     state.library.import(std::path::Path::new(&source))
 }

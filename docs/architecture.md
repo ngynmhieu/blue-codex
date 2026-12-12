@@ -149,7 +149,7 @@ flowchart LR
 | `routes/` | built | URLs only; each page mounts one module page | [frontend_guidelines](../frontend/docs/frontend_guidelines.md) |
 | `lib/app/` | built | Shell: TopBar (the app's own title bar: logo, Library, Play, status slot, drag region, WindowControls for Minimise / Maximise-Restore / Close, ADR-0025), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
 | `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes (and the dithered scroll bar in `app.css`); `dither/` (the live Canvas 2D art engine, scenes and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `Gloss`, `LogoMark`, `easedWheel` for the eased mouse wheel) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
-| `lib/modules/library` | built | Library (`/`): a full-width written codex page (`codexPage`), game cards with their covers and the Add a game card (folder picker → `import_game`); Brief (`/games/<id>`): Cast, Glossary, Story with search, and the cover editor (poster → dithered light map, the only thing the UI writes) | [library](../frontend/docs/modules/library.md) |
+| `lib/modules/library` | built | Library (`/`): a full-width written codex page (`codexPage`), game cards with their covers and the Add a game card (folder picker → `import_game`); Brief (`/games/<id>`): Cast, Glossary, Story with search, and the cover editor (poster → dithered light map; with the import, one of the two things the UI writes) | [library](../frontend/docs/modules/library.md) |
 | `lib/modules/play` | placeholder | Play (`/play`); planned: capture video, scaling, subtitle overlay, box watcher | — |
 
 ### Commands and events (the contract between the two sides)
@@ -226,7 +226,7 @@ the game page, and Play sends each subtitle with its timings to the window.
 | library | `get_cover` | `number[]` (76,800 bytes) | A game's cover light map, 240×320, one byte per pixel |
 | library | `set_cover` | nothing | Validates and stores a cover light map and its settings (atomic) |
 | library | `remove_cover` | nothing | Deletes a game's cover; fine when there is none |
-| library | `import_game` | `string` (the new game id) | Takes `source`, a folder path; copies it into `games/<id>` (temp folder, then rename); an error sentence otherwise |
+| library | `import_game` | `string` (the new game id) | Takes `source`, a folder path; copies it into `games/<id>` (temp folder, then rename), off the main thread (async); an error sentence otherwise |
 
 ### The window frame
 
@@ -266,8 +266,10 @@ format is in `tools/brief/README.md`.
 folder picker (Tauri's dialog plugin, permission `dialog:allow-open`). Only
 the chosen path goes to Rust: `import_game` copies the folder into a hidden
 `games/.import-<id>` and renames it to `games/<id>`, so a failed copy never
-leaves a half game. A folder with a bad name, without `game.json`, or whose
-id already exists is refused with a sentence; the UI shows it as is and
+leaves a half game. The command is async, so a slow copy does not freeze the
+window. A folder with a bad name, without `game.json`, whose id already
+exists, or that holds the library's own games folder (the copy would recurse
+into itself) is refused with a sentence; the UI shows it as is and
 reloads the shelf on success.
 
 ```mermaid
@@ -279,7 +281,7 @@ sequenceDiagram
   U->>D: open (directory)
   D-->>U: path or cancel
   U->>C: invoke import_game { source }
-  C->>C: id valid? game.json there? id free?
+  C->>C: id valid? game.json there? id free?<br/>games folder outside the source?
   C->>F: copy into .import-id, then rename to id
   C-->>U: new id, or an error sentence
   U->>U: reload list_games

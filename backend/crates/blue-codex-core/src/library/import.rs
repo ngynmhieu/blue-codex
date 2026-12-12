@@ -6,7 +6,9 @@ use std::path::Path;
 impl GameLibrary {
     /// Copies a game folder into the library and returns the new game id (the
     /// folder's name). The copy goes to `games/.import-<id>` first and is
-    /// renamed into place, so a failed import leaves no half-game behind.
+    /// renamed into place, so a failed import leaves no half-game behind. A
+    /// folder that holds the games folder itself is refused (the copy would
+    /// recurse into its own output).
     pub fn import(&self, source: &Path) -> Result<String, String> {
         self.import_using(source, copy_dir)
     }
@@ -29,6 +31,15 @@ impl GameLibrary {
         }
         let io = |e: std::io::Error| format!("Could not copy the game: {e}");
         std::fs::create_dir_all(&self.dir).map_err(io)?;
+        // Compare real paths (no `..`, links resolved): a source that holds the
+        // games folder would be copied into itself, folder inside folder, forever.
+        let real_source = std::fs::canonicalize(source).map_err(io)?;
+        let real_dir = std::fs::canonicalize(&self.dir).map_err(io)?;
+        if real_dir.starts_with(&real_source) {
+            return Err(
+                "That folder holds your library's own games folder, so it can't be copied in. Pick the game's own folder.".into(),
+            );
+        }
         let temp = self.dir.join(format!(".import-{name}"));
         // A leftover from a crashed import is cleared; a file in the way fails the create below.
         if temp.is_dir() {
@@ -125,6 +136,19 @@ mod tests {
         write(&src, "fft/game.json", r#"{"title":"New"}"#);
         assert_eq!(lib.import(&src.join("fft")), Err("A game called \"fft\" is already in your library.".to_string()));
         assert_eq!(fs::read_to_string(lib.dir().join("fft/game.json")).unwrap(), r#"{"title":"Old"}"#);
+    }
+
+    #[test]
+    fn refuses_a_folder_that_holds_the_library() {
+        // Copying it would copy the games folder into itself, without end.
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = GameLibrary::new(tmp.path().join("fft").join("data").join("games"));
+        write(tmp.path(), "fft/game.json", "{}");
+        assert_eq!(
+            lib.import(&tmp.path().join("fft")),
+            Err("That folder holds your library's own games folder, so it can't be copied in. Pick the game's own folder.".to_string())
+        );
+        assert!(entries(lib.dir()).is_empty(), "{:?}", entries(lib.dir()));
     }
 
     #[test]

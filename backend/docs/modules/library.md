@@ -104,7 +104,9 @@ The Library's "Add a game" card lets the user pick a folder holding a game
 (`game.json` plus `knowledge/`). The frontend opens the system folder picker
 (`pickGameFolder()` in `library/api.ts`, from `@tauri-apps/plugin-dialog`;
 the capability `dialog:allow-open` allows it) and passes the chosen path to
-`importGame(path)`, which calls the `import_game` command. The logic is
+`importGame(path)`, which calls the `import_game` command. The command is
+async (`#[tauri::command(async)]`), so the copy runs off the main thread and
+a slow copy does not freeze the window. The logic is
 `GameLibrary::import` in `import.rs`. It checks, in order, and stops at the
 first failure with a sentence the UI shows as is:
 
@@ -113,6 +115,7 @@ first failure with a sentence the UI shows as is:
 | Folder name is a game id (`is_game_id`) | `The folder name "<name>" can't be a game id. Rename the folder to lower-case letters, digits, - or _ (up to 64).` |
 | `game.json` is a file in the folder | `That folder has no game.json, so it is not a game folder.` |
 | `games/<id>` does not exist yet | `A game called "<id>" is already in your library.` |
+| The games folder is not inside the source folder (both canonicalised, so `..` and links are resolved; otherwise the copy would recurse into its own output) | `That folder holds your library's own games folder, so it can't be copied in. Pick the game's own folder.` |
 | Copy succeeds | `Could not copy the game: <reason>` |
 
 The game id is the source folder's name. The copy goes into
@@ -132,7 +135,7 @@ sequenceDiagram
   D-->>A: path (or null: cancelled, stop)
   A->>C: invoke("import_game", { source })
   C->>G: import(source)
-  G->>G: check name, game.json, id not taken
+  G->>G: check name, game.json, id not taken,<br/>games folder not inside the source
   G->>F: copy into .import-<id>
   G->>F: rename to <id> (on error: remove .import-<id>)
   G-->>A: new game id, or an error sentence
