@@ -39,15 +39,23 @@ export function devIconWriter() {
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? '';
         if (!url.startsWith(PREFIX)) return next();
-        // The raw name is looked up as is: an encoded or malformed name is simply not in the list.
-        const target = ALLOWED.get(url.slice(PREFIX.length).split('?')[0]);
+        // The raw name is tried first, then the decoded one (the page sends `128x128%402x.png`).
+        // A malformed escape is just an unknown name. Only allow-listed names ever match.
+        const raw = url.slice(PREFIX.length).split('?')[0];
+        let decoded = raw;
+        try {
+          decoded = decodeURIComponent(raw);
+        } catch {
+          // keep the raw name
+        }
+        const target = ALLOWED.get(raw) ?? ALLOWED.get(decoded);
         if (req.method !== 'POST' || !target) {
           res.statusCode = 404;
           res.end('Not found');
           return;
         }
-        // Only the dev server's own addresses may write: a foreign Host (DNS rebinding) or
-        // a present, foreign Origin (a cross-site page) is refused.
+        // Host, and Origin when sent, must be the dev server's own address: a foreign Host
+        // (DNS rebinding) or a foreign Origin (a cross-site page) is refused.
         const origin = req.headers.origin;
         const originHost = origin ? origin.replace(/^[a-z]+:\/\//i, '') : undefined;
         if (!own.has(req.headers.host ?? '') || (originHost !== undefined && !own.has(originHost))) {
