@@ -75,12 +75,12 @@ drawn live by `DitherCanvas`. This replaces the earlier "ship the PNG" rule.
 
 ```mermaid
 flowchart LR
-  subgraph shared/dither
+  subgraph dither["shared/dither"]
     P[palette.ts<br/>reads CSS tokens] --> D[DitherCanvas.svelte<br/>fills ImageData, one pixel per cell]
     S[scenes/*.ts and<br/>lightmap.ts: Scene] --> D
     B[bayer.ts<br/>8x8 matrix, tone] --> D
     C[cells.ts<br/>whole device px per cell] --> D
-    E[engine.ts<br/>one loop, 30 fps,<br/>skips off screen, still when<br/>reduced motion] <--> D
+    E[engine.ts<br/>one loop, 30 fps,<br/>skips off screen, idles when<br/>nothing needs a draw,<br/>still when reduced motion] <--> D
   end
   D --> LIB[Library: hero book and stars,<br/>CoverCard]
   D --> BRIEF[Brief: header cover, CastSky]
@@ -103,16 +103,49 @@ A scene must be pure and cheap (it runs once per cell per frame). Put shared
 maths in `scenes/math.ts`, export the scene from `scenes/index.ts`, and add a
 test for anything with logic.
 
+**Keep the night ground black.** `tone` lights a lapis cell wherever
+`2L > t`, and the lowest threshold is 0.5/64, so *any* L above about 0.004
+lights cells in the regular Bayer lattice; a soft base glow over the whole
+canvas reads as a dot grid, not as a sky. The open sky in `stars` and
+`skyScene` is therefore 0, with only a faint horizon band along the bottom
+fifth (`horizon(y) = 0.12·smooth(0.8, 1, y)` in `scenes/math.ts`). Stars stay
+small dots, a halo is a small soft ring (in the Cast sky: 0.12 with
+σ² = 0.0008) and lines are thin (solid to 0.0015, gone by 0.004). Time-driven
+detail in a canvas that is not `animated` freezes at a random moment, so
+draw it complete at rest: the hero book's gold gloss line is complete unless
+the lantern is on, and then rewrites itself blended in by `light.on`.
+
 **When a canvas redraws:** the engine redraws a canvas every frame only while
 it is `animated`. A `lantern` canvas counts as animated only while its light is
-still easing (the pointer moved or left); once it settles, the loop stops
-drawing it. A canvas with neither flag is drawn once, again when its box is
-resized, and again whenever its `scene` prop changes (so a new selection shows
-even under reduced motion). `cellPx`, `lantern` and `ground` are read when the
-canvas mounts, so key the canvas on the scene when they must change.
+still easing (the pointer moved or left, or focus came or went); once it
+settles, the loop stops drawing it. When the light goes off it also drifts
+back to the centre. Focus is watched on the nearest link, button or
+`[tabindex]` around the canvas (the card link, for a cover), else its parent.
+A canvas with neither flag is drawn once, again when its box is resized, and
+again whenever its `scene` prop changes (so a new selection shows even under
+reduced motion). `cellPx`, `lantern` and `ground` are read when the canvas
+mounts, so key the canvas on the scene when they must change. The palette is
+read from the tokens at mount and at each resize, not every frame.
+
+**When the loop runs:** after each frame the engine checks whether any
+visible canvas still needs a draw (not yet drawn, or animated without reduced
+motion). If none does, it requests no more frames and the loop **idles**.
+`wake()` (exported from `engine.ts`) starts it again; DitherCanvas calls it on
+a pointer move or leave, focus in or out, a visibility change, a resize and a
+new scene. So a screen with only still art, or a settled lantern, costs
+nothing between events.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Running: register()
+  Running --> Running: a visible canvas needs a draw
+  Running --> Idle: nothing visible needs a draw
+  Idle --> Running: wake() — pointer, focus, visible,<br/>resize, new scene
+  Running --> [*]: last canvas unregistered
+```
 
 - **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (3 or 4 device pixels per cell), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
-- **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`); the palette is read from the tokens by `palette.ts`. When a canvas redraws is in "The engine" above.
+- **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`, idles when nothing needs a draw); the palette is read from the tokens by `palette.ts`. When a canvas redraws is in "The engine" above.
 - **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with.
 - The PNGs `hero-codex.png` and `art-gem.png` are no longer shipped in `static/art/`; the live scenes `book` and `gem` replaced them. The generators in `tools/dither/` remain the reference for new scenes.
 - Art panels use `--radius-sm` and the dark tone as their background, so edges never flash white while loading.
@@ -156,15 +189,17 @@ L = v < cut ? 0.49·v : 0.82 + 0.2·min(1, (v − cut) / (1 − cut))
 
 So everything below the cut stays dark and lapis (L ≤ 0.49) and only the
 brightest part turns gold (L ≥ 0.82). The cut is taken on a 256-bin
-histogram of the map. Equal values at the cut would all turn gold together:
-auto levels and contrast often flatten the top of a poster into a plateau
-at 255 (a white background, a sky), which would make 10–30% of the cover
-gold. So gold never covers more than **1.5× the gold share**: while the
-share at or above the cut is over that, the cut steps up to the next bin.
-A poster whose top is one big plateau therefore gets less gold than asked,
-or none; that is accepted (a bright poster never becomes a gold block).
-With gold 0 nothing reaches gold. The cut is never below one step above
-black, so a mostly black poster cannot turn its black gold. The map is read with nearest sampling. The **lantern** adds
+histogram of the map, and **ties at the cut are included**: every value at
+or above it is gold. Auto levels and contrast often flatten the top of a
+poster into a plateau at 255 (a white background, a sky), and that whole
+plateau turns gold, even when it is more than the gold share. This is
+deliberate (ADR-0024): an earlier cap at 1.5× the gold share stepped the cut
+past such plateaus and stripped the FFT poster of all its gold. The cost is
+that a large white background can turn gold; lower the Gold slider (or
+Brightness) for such a poster. With gold 0 nothing reaches gold. The cut is
+never below one step above black, nor at the map's darkest value, so a mostly
+black poster cannot turn its black gold and a flat picture (one mid-tone
+plateau, step 3 above) gets no gold. The map is read with nearest sampling. The **lantern** adds
 `0.16·light.on·exp(−d²/0.03)` (d measured with the aspect, so the light is
 round) where `L < 0.82`: it lifts the dark and lapis parts and never touches
 the gold.

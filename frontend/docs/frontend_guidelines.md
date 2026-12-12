@@ -80,7 +80,8 @@ because it has to outlive the page being left (ADR-0024).
 `+layout.svelte` mounts `app/TopBar` (brand, Library, Play, optional status) and
 `app/ThresholdOverlay`, a full-window canvas that wipes between pages through the Bayer
 pattern (`shared/dither/threshold.ts`, `coverAmount`) using SvelteKit's `onNavigate`.
-It lives in the layout so it outlives the page being left; it does nothing with
+Its cell count is rounded up (`cellLayout(..., 'cover')`), so the cells reach the right
+and bottom edges and the overlay clips the overhang. It lives in the layout so it outlives the page being left; it does nothing with
 reduced motion. The layout also calls `app/fileDrop.ts` (`guardFileDrops`): a file
 dropped outside a drop box is cancelled at the window, so WebView2 does not open it
 in place of the app (Tauri's own drop handling is off so drop boxes work; see

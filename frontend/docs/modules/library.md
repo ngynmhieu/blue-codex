@@ -15,13 +15,16 @@
     gold: the screen's gold is not spent on status): anything else.
   The last tile is a
   dashed "Add a game" card naming the folder to copy a game into (with a
-  headline when the shelf is empty).
+  headline when the shelf is empty). It is a hint, not a drop target, so it
+  uses `bc-drop bc-drop--still` and does not turn gold on hover.
   - The hero art is two stacked `DitherCanvas` boxes (depth motion): a far
-    `stars` layer (cell 4, slow twinkle, ignores the pointer) and a near
-    `bookCutout` layer (cell 3, lantern). Each canvas listens on its own parent
-    box, so only the near box receives the pointer.
+    `withoutGold(stars)` layer (cell 4, slow twinkle, ignores the pointer) and
+    a near `bookCutout` layer (cell 3, lantern). Each canvas listens on its own
+    parent box, so only the near box receives the pointer. The hero book (its
+    gold gloss line, complete at rest, and its diamond) is the Library's one
+    gold thing.
   - A card draws the game's own cover when it has one (see **Covers** below),
-    otherwise the `crest` scene (the optional `scene` prop sets that
+    otherwise `withoutGold(crest)` (the optional `scene` prop sets that
     fallback).
 - **Brief** (`/games/<id>`): read-only view of one game's Brief (ADR-0019).
   - Header: a 3:4 cover on the left: the game's own cover (with its gold and
@@ -35,9 +38,13 @@
     scene titles and summaries); the tab counts show how many match. In the
     Cast's Sky view it does not remove stars: it dims the ones that do not
     match (and their lines and names). With no match at all the sky stays,
-    every star dimmed, and the selection and panel are kept. A selected star
-    keeps its gold even when Find dims it. In List view it filters the cards,
-    and "Nothing matches" shows when none is left.
+    every star dimmed, and the selection and panel are kept; a "Nothing
+    matches" line shows above the sky. A selected star keeps its gold even
+    when Find dims it. In List view it filters the cards, and "Nothing
+    matches" shows when none is left.
+  - Loading: each Brief load takes a sequence number and only the reply to
+    the newest load is used, so a slow reply (an earlier game, or an earlier
+    reload of the same one) never overwrites a newer Brief.
   - **Cast** has a **Sky | List** segmented control (Sky by default, buttons
     with `aria-pressed`).
     - **Sky:** `CastSky` beside `CastPanel`. Every character is a star; a
@@ -48,7 +55,12 @@
       selected when the Brief opens. The selected star is the screen's one
       gold thing and its lines are brighter; the other stars stay lapis and
       twinkle slowly (drawn once under reduced motion). Names are HTML labels
-      over the canvas.
+      over the canvas, a few px below each star, in `--ink` on a flat
+      `--night-100` chip (`--radius-xs`), dimmed to `--ink-faint` by Find.
+      The sky box has a fixed height (`clamp(560px, 70vh, 720px)`), not the
+      panel's: star positions are percentages, so a box that followed the
+      panel would move every star when the selection changes. The panel sits
+      at the top of its column and scrolls inside the same maximum height.
     - **Keyboard:** the sky is one focusable listbox (`aria-activedescendant`
       points at the selected star's option). The arrow keys select the nearest
       star that way (sideways distance counts double; nothing happens when no
@@ -91,9 +103,11 @@ flowchart LR
   - `nearestInDirection(points, from, dir)`: the star the arrow key moves
     to, or null.
 - **`shared/dither/scenes/sky.ts`**: `skyScene(points, links, selected,
-  matches)` returns the Scene: a dim sky with 40 faint twinkling stars, the
-  lines (brighter from the selected star, dimmer to unmatched stars) and the
-  cast stars (lapis at most, the selected one gold).
+  matches)` returns the Scene: a black sky (a faint horizon band along the
+  bottom only, so no dot lattice) with 40 small faint twinkling stars, thin
+  lines (solid to 0.0015, gone by 0.004; L 0.26, 0.38 from the selected star,
+  0.12 to unmatched stars) and the cast stars (a small core with a halo of
+  0.12, σ² 0.0008; lapis at most, the selected one gold).
 
 ## Covers
 
@@ -130,6 +144,8 @@ nothing is written before Save.
   - Settings: Pixel size Fine/Bold (3 or 4 screen px per cell), Gold amount
     0–15%, Brightness −25..25 (−0.25..0.25), Contrast 0.8–2.0, Edge detail
     0–1.5 (narrower than what the backend accepts). The preview redraws live.
+    The sliders use `accent-color: var(--lapis)` (gold is not spent on
+    controls).
   - It starts from the cover's earlier settings (Change cover) or
     `DEFAULT_COVER` (fine, gold 5%, brightness 0, contrast 1.2, detail 0.6).
     Changing a cover means choosing a poster again, since the old poster was
@@ -151,13 +167,16 @@ nothing is written before Save.
   dropped at once only when the id changes or the cover is removed. It gives the `scene` (`lightMapScene(map, gold)`), the `cellPx` from
   the pixel setting, and `own` (true once the cover loaded, which turns the
   lantern on). With no cover, while loading, or when `getCover` fails it
-  gives the fallback: `crest` on the shelf, `withoutGold(crest)` in the
-  header. The canvas is keyed on the scene, since `DitherCanvas` reads
+  gives the fallback: `withoutGold(crest)` on the shelf (a module-level
+  value in `CoverCard`, so its identity is stable for the key) and in the
+  header. On the Library the hero book is the one gold thing, so neither the
+  shelf crests nor the hero's far star layer (`withoutGold(stars)`) reach
+  gold. The canvas is keyed on the scene, since `DitherCanvas` reads
   `cellPx` and `lantern` when it mounts.
 - An uploaded cover keeps its gold wherever it is drawn, on the shelf and in
-  the Brief header: it is the game's picture, and the gold amount is capped
-  by the tone map. Only the crest fallback in the header is drawn without
-  gold.
+  the Brief header: it is the game's picture, and its gold amount is set by
+  the Gold slider (a plateau at the cut turns gold whole, see the tone map).
+  The crest fallback is always drawn without gold.
 
 The conversion and the cover tone map are in
 [dithering_guidelines.md](../dithering_guidelines.md#6-poster-covers).
@@ -208,7 +227,7 @@ lib/modules/library/
    ├─ BriefPage.svelte    route /games/[id] (+ BriefPage.test.ts)
    └─ index.ts
 routes/games/[id]/+page.svelte   passes page.params.id to BriefPage
-(art is live: the hero draws `stars` and `bookCutout`, the cards and the Brief header draw the game's cover (`lightMapScene`) or `crest`, the Cast sky draws `skyScene`, all with DitherCanvas, see dithering_guidelines.md)
+(art is live: the hero draws `withoutGold(stars)` and `bookCutout`, the cards and the Brief header draw the game's cover (`lightMapScene`) or `withoutGold(crest)`, the Cast sky draws `skyScene`, all with DitherCanvas, see dithering_guidelines.md)
 ```
 
 ## Notes

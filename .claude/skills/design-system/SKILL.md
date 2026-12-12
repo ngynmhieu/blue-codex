@@ -27,7 +27,9 @@ description: Use when building or restyling any Blue Codex screen or component â
    interactive. Respect `prefers-reduced-motion`.
 7. Frame: every route wraps its page in `shared/ui/PageShell` (`wide` for the
    Brief); the TopBar is in the layout. **One gold thing per screen**
-   (exempt: the brand diamond and an uploaded cover); status labels stay
+   (exempt: the brand diamond, the active-tab underline and focus outline,
+   and an uploaded cover; the hero book on the Library, the selected star on
+   the Brief); status labels stay
    muted, art that must not compete goes through `withoutGold`.
 8. Imagery: dithered (8Ã—8 Bayer, three tones: deep blue, lapis, gold), drawn
    live with `DitherCanvas` and a scene from `shared/dither/scenes`, not

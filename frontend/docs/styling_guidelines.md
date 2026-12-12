@@ -42,13 +42,21 @@ copy in the app.
 
 ## One gold thing per screen
 
-Gold marks the single thing the eye should land on: the selected star on the
-Brief, the current subtitle in Play (later), the active tab. Everything else
-stays night, lapis and ink. Exemptions: the brand diamond in the TopBar, and
-an uploaded cover (artwork Hieu chose; gold is its brightest 5%). So:
+Gold marks the single thing the eye should land on: the hero book on the
+Library, the selected star on the Brief, the current subtitle in Play (later).
+Everything else stays night, lapis and ink. Exemptions: the brand diamond in
+the TopBar, and an uploaded cover (artwork Hieu chose; gold is its brightest
+part). So:
 
+- On the Library the hero book (its gold gloss line and diamond) is the gold
+  thing. The hero's far star layer is drawn with `withoutGold(stars)` (a
+  twinkle peaks above 1), and a game without its own cover shows
+  `withoutGold(crest)` on the shelf.
 - Card status labels are muted ink with a lapis diamond, never gold.
 - The fallback crest in the Brief header is drawn with `withoutGold(crest)`.
+- Controls do not borrow gold: sliders use `accent-color: var(--lapis)`, and a
+  dashed hint box that is not a drop target uses `bc-drop bc-drop--still` (no
+  gold on hover; only a real drop box such as the cover editor's turns gold).
 - On the Brief the selected star is the gold thing; it keeps its gold when
   Find dims it. The Cast panel's Gloss belongs to that same selection.
 - The TopBar's active-tab underline and the gold focus outline are chrome and
@@ -61,7 +69,7 @@ drawn once, the page swap is instant, the gloss appears whole).
 
 | Motion | What it does | Where | Code |
 |---|---|---|---|
-| **Lantern** | The art's light follows the pointer (or keyboard focus) softly, then eases back to rest | Hero, covers, portraits | `lantern` prop of `DitherCanvas` |
+| **Lantern** | The art's light follows the pointer (or keyboard focus on the link or button around the art) softly, then eases back to the centre and rests | Hero book, uploaded covers | `lantern` prop of `DitherCanvas` |
 | **Threshold** | One page hands over to the next through the Bayer pattern: night cells cover the old page left to right (225 ms), then uncover the new one (225 ms) | Every route change; the only page transition | `app/ThresholdOverlay.svelte`, `shared/dither/threshold.ts` |
 | **Gloss** | A dithered gold rule draws itself under the line that matters, from the centre out, in 900 ms | The selected character on the Brief; the current subtitle in Play | `shared/ui/Gloss.svelte` |
 | **Depth** | Far layers dither with bigger pixels (cell 4) than near ones (cell 3) | Heroes, where a scene has a background and a subject | two stacked `DitherCanvas` boxes |
@@ -91,5 +99,5 @@ Code in `src/lib/shared/ui/` and `src/lib/app/`:
 
 `bc-label` (lapis; `--gold` modifier), `bc-btn` (`--primary`, `--outline`, `--ghost`,
 `--inverse`), `bc-tabs` + `bc-tab` (`aria-selected`), `bc-status`
-(`data-state="ok|warn|off"`), `bc-field`, `bc-line` (`--quiet`), `bc-drop`,
+(`data-state="ok|warn|off"`), `bc-field`, `bc-line` (`--quiet`), `bc-drop` (`--still`: no hover gold, for a hint that is not a drop target),
 `bc-feature`, `bc-faq`, `bc-reveal`.

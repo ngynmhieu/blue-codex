@@ -26,7 +26,9 @@ or committed (ADR-0009); only the app writes data in the app data folder
    brightness. `DitherCanvas.svelte` turns it into the three tones through the
    Bayer matrix and draws it. One shared animation loop (`engine.ts`) serves
    every canvas at no more than 30 frames a second, skips off-screen canvases,
-   and draws once under `prefers-reduced-motion`. The palette is read from the
+   draws once under `prefers-reduced-motion`, and idles (requests no frames)
+   when no visible canvas needs a draw; a canvas wakes it on pointer, focus,
+   visibility, resize and a new scene. The palette is read from the
    CSS tokens. The book and the gem moved in as scenes and the two PNGs were
    deleted.
    - A canvas with `lantern` counts as animated only while its light is still
@@ -42,9 +44,11 @@ or committed (ADR-0009); only the app writes data in the app data folder
      owns width and padding.
 3. **One gold thing per screen.** Exempt: the brand diamond in the TopBar, and
    an uploaded cover (artwork Hieu chose, with gold as its brightest 5%).
-   Card status labels are muted with a lapis diamond; the crest on the Brief
-   header is drawn with `withoutGold`; on the Brief the selected star is the
-   gold thing, and keeps its gold even when Find dims it.
+   Card status labels are muted with a lapis diamond; the crest fallback (on
+   the shelf and in the Brief header) and the hero's far star layer are drawn
+   with `withoutGold`; on the Library the hero book is the gold thing; on the
+   Brief the selected star is the gold thing, and keeps its gold even when Find
+   dims it.
 4. **Covers are stored as light maps, not as pictures.** The frontend converts
    a dropped poster (crop to 3:4, greyscale, unsharp mask, auto levels,
    contrast and brightness) into a 240x320 map of brightness bytes. Rust only
@@ -52,10 +56,15 @@ or committed (ADR-0009); only the app writes data in the app data folder
    (the settings) in the game folder, through `set_cover`, `get_cover` and
    `remove_cover`. The poster is never stored. The gold cut is applied when
    the cover is drawn, so the gold amount can change without the poster.
-   - The cut is never below one step above black, and gold never covers more
-     than about 1.5 times the gold share (the cut steps up past a tied bin);
-     a poster whose top is one flat plateau may get less gold or none. A flat
-     image converts to a mid tone.
+   - The cut is never below one step above black (nor at the map's darkest
+     value), and ties at the cut are included: every value at or above it is
+     gold. A flat image converts to a mid tone and gets no gold.
+   - **Reversed (2026-12-12): no cap on gold.** The first version capped gold
+     at about 1.5 times the gold share, stepping the cut up past a tied bin.
+     On the FFT poster, whose top is one plateau at 255, the cap stripped all
+     the gold; Hieu compared both and chose the uncapped variant. Cost: a
+     poster with a large white background can turn that whole area gold; the
+     Gold slider (or Brightness) is the way to lower it.
    - Raw bytes, not PNG: a browser canvas can only export colour PNGs, and the
      backend would then need an image decoder.
    - Each file is written to a temp file and renamed over the old one, so
@@ -93,8 +102,8 @@ or committed (ADR-0009); only the app writes data in the app data folder
 
 - A new screen is built from `PageShell`, the shared `bc-*` classes and the
   dither engine, without inventing anything. The guides say so.
-- Imagery now costs CPU per cell, so scenes stay small and the loop stops when
-  nothing moves. Reduced motion is honoured everywhere.
+- Imagery now costs CPU per cell, so scenes stay small and the loop idles when
+  nothing moves (no frames are requested until a canvas wakes it). Reduced motion is honoured everywhere.
 - The UI now writes to the app data folder for the first time (covers); the
   Brief itself is still written outside the app (ADR-0019).
 - Covers survive a palette change, since only brightness is stored.
