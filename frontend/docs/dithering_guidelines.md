@@ -315,7 +315,7 @@ tones, the palette tokens).
 - **Writing:** the button POSTs each PNG to `/__dev/icons/<name>`, served by the
   Vite plugin `frontend/vite-plugins/devIconWriter.js` (`apply: 'serve'`, so it
   never runs in a build). Only POST and only these names are accepted, anything
-  else is 404, bodies over 2 MB are 413. The paths are fixed in the plugin, never
+  else is 404, bodies over 2 MB are 413, and a request whose `Host` (or `Origin`, when sent) is not the dev server's own address (`localhost` or `127.0.0.1` on the dev port, plus `TAURI_DEV_HOST` when set) is 403, which also blocks DNS-rebinding and cross-site pages. The paths are fixed in the plugin, never
   taken from the request.
 - **Allow-list:** `32x32.png` (32 px), `64x64.png` (64), `128x128.png` (128),
   `128x128@2x.png` (256), `icon.png` (512), `icon.ico` (16, 24, 32, 48, 64 and

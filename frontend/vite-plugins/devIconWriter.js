@@ -7,6 +7,7 @@
  * frontend/docs/dithering_guidelines.md, "Making the app icon".
  */
 import { mkdir, writeFile } from 'node:fs/promises';
+import process from 'node:process';
 
 const ICONS_DIR = new URL('../../backend/crates/blue-codex-app/icons/', import.meta.url);
 const FAVICON = new URL('../static/favicon.png', import.meta.url);
@@ -30,6 +31,11 @@ export function devIconWriter() {
     name: 'blue-codex-dev-icon-writer',
     apply: 'serve',
     configureServer(server) {
+      // The dev server's own addresses. Host and Origin must both be one of these, so a
+      // web page (even one whose DNS name was rebound to 127.0.0.1) cannot write icons.
+      const port = server.config.server.port ?? 1420;
+      const own = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
+      if (process.env.TAURI_DEV_HOST) own.add(`${process.env.TAURI_DEV_HOST}:${port}`);
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? '';
         if (!url.startsWith(PREFIX)) return next();
@@ -40,9 +46,11 @@ export function devIconWriter() {
           res.end('Not found');
           return;
         }
-        // Same-origin only, so a web page cannot overwrite the icons while the dev server runs.
+        // Only the dev server's own addresses may write: a foreign Host (DNS rebinding) or
+        // a present, foreign Origin (a cross-site page) is refused.
         const origin = req.headers.origin;
-        if (origin && origin !== `http://${req.headers.host}`) {
+        const originHost = origin ? origin.replace(/^[a-z]+:\/\//i, '') : undefined;
+        if (!own.has(req.headers.host ?? '') || (originHost !== undefined && !own.has(originHost))) {
           res.statusCode = 403;
           res.end('Forbidden');
           return;
