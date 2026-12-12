@@ -15,7 +15,7 @@
    * Its gold is brand chrome, exempt from the one-gold-thing rule.
    */
   import { onMount } from 'svelte';
-  import { DitherCanvas, codexLogo, rasterizeLogoParts } from '$lib/shared/dither';
+  import { DitherCanvas, LOGO_LETTER, codexLogo, rasterizeLogoParts } from '$lib/shared/dither';
 
   let { size }: { size: number } = $props();
 
@@ -32,7 +32,7 @@
   onMount(() => {
     let live = true;
     document.fonts
-      ?.load('600 32px "Cormorant Garamond"')
+      ?.load(LOGO_LETTER.font, LOGO_LETTER.text)
       .then(() => {
         if (live) fontReady++;
       })

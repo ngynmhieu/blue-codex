@@ -10,7 +10,7 @@
    */
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
-  import { BAYER8, codexLogo, rasterizeLogoParts, readPalette, tone } from '$lib/shared/dither';
+  import { BAYER8, LOGO_LETTER, codexLogo, rasterizeLogoParts, readPalette, tone } from '$lib/shared/dither';
   import { encodeIco } from '$lib/shared/dither/ico';
 
   const dev = import.meta.env.DEV;
@@ -93,7 +93,7 @@
       void goto('/');
       return;
     }
-    await document.fonts.load('600 32px "Cormorant Garamond"', 'B');
+    await document.fonts.load(LOGO_LETTER.font, LOGO_LETTER.text);
     for (const size of SIZES) paint(canvases[size], size);
     ready = true;
   });

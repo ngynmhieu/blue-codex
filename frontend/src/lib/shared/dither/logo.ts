@@ -14,12 +14,17 @@ export const LOGO_COVER: Point[] = [[10, 14], [42, 5], [42, 51], [10, 60]];
 export const LOGO_EDGE: Point[] = [[42, 5], [54, 10], [54, 55], [42, 51]];
 /** The short ribbon inside the page block, with a notched end. */
 export const LOGO_RIBBON: Point[] = [[46, 6.7], [50, 8.3], [50, 31], [48, 28.4], [46, 30.3]];
-/** The letter: a "B" centred on x 26 with its baseline at y 50.5, sheared up to the cover's slope. */
+/**
+ * The letter: a "B" centred on x 26 with its baseline at y 50.5, sheared up to the
+ * cover's slope. 41 px, not the mockup's 32: the approved look was rendered in
+ * Georgia (its font request was blocked), and Cormorant's B is smaller at the same
+ * size, so 41 px gives the approved letter (about 24 units wide, 26 tall).
+ */
 export const LOGO_LETTER = {
   text: 'B',
   x: 26,
   y: 50.5,
-  font: '600 32px "Cormorant Garamond"',
+  font: '600 41px "Cormorant Garamond"',
   /** Canvas `transform(a, b, c, d, e, f)`, the SVG `matrix(1 -0.281 0 1 0 0)`. */
   matrix: [1, -0.281, 0, 1, 0, 0] as const,
 };

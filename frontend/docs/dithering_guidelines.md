@@ -252,9 +252,13 @@ chrome, exempt from the one-gold-thing rule.
 
 - **Geometry** (`logo.ts`), in a 64-unit box: `LOGO_COVER`, `LOGO_EDGE` (the
   page block), `LOGO_RIBBON` (five points, with a notched end) and
-  `LOGO_LETTER` (a "B" centred on x 26, baseline y 50.5, `600 32px
+  `LOGO_LETTER` (a "B" centred on x 26, baseline y 50.5, `600 41px
   "Cormorant Garamond"`, sheared by `matrix(1, -0.281, 0, 1, 0, 0)` so it
-  follows the cover's slope).
+  follows the cover's slope). The mockup said 32 px, but its web-font request
+  was blocked, so the look Hieu approved was drawn in Georgia, whose B is
+  larger. Cormorant's B at 41 px matches it (about 24 units wide, 26 tall)
+  and still clears the cover's edges by at least 4 units (about 8 at the
+  top), which `logo.test.ts` checks from those glyph measurements.
 - **Parts:** `rasterizeLogoParts(size)` draws the shapes into an offscreen
   canvas 8 times the grid, each part in its own key colour (painted cover,
   page block, ribbon, letter, so later ones lie on top), and gives each cell
@@ -279,7 +283,7 @@ chrome, exempt from the one-gold-thing rule.
   ground. It rasterises at `gridFor(size) = min(size, 64)` cells and passes
   `cellPx = size / grid` (1 up to 64 px; above that use a multiple of 64, up
   to 256). It rasterises again once
-  `document.fonts.load('600 32px "Cormorant Garamond"')` resolves, so the B
+  `document.fonts.load(LOGO_LETTER.font, 'B')` resolves, so the B
   is never left in a fallback face. The canvas grid itself is
   `size·dpr / cellPx` (cells are whole device pixels), which is why the
   scene samples parts by position.
