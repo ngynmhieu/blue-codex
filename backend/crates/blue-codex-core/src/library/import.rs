@@ -8,6 +8,12 @@ impl GameLibrary {
     /// folder's name). The copy goes to `games/.import-<id>` first and is
     /// renamed into place, so a failed import leaves no half-game behind.
     pub fn import(&self, source: &Path) -> Result<String, String> {
+        self.import_using(source, copy_dir)
+    }
+
+    /// `import` with the copy step passed in, so a test can make it fail
+    /// half-way.
+    fn import_using(&self, source: &Path, copy: impl Fn(&Path, &Path) -> std::io::Result<()>) -> Result<String, String> {
         let name = source.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if !is_game_id(name) {
             return Err(format!(
@@ -29,7 +35,7 @@ impl GameLibrary {
             std::fs::remove_dir_all(&temp).map_err(io)?;
         }
         std::fs::create_dir(&temp).map_err(io)?;
-        let done = copy_dir(source, &temp).and_then(|()| std::fs::rename(&temp, &target));
+        let done = copy(source, &temp).and_then(|()| std::fs::rename(&temp, &target));
         if let Err(e) = done {
             let _ = std::fs::remove_dir_all(&temp);
             return Err(io(e));
@@ -122,7 +128,7 @@ mod tests {
     }
 
     #[test]
-    fn leaves_nothing_behind_on_failure() {
+    fn refuses_when_the_temp_folder_cannot_be_made() {
         let (tmp, lib) = setup();
         write(lib.dir(), ".import-fft", "in the way");
         let src = tmp.path().join("src");
@@ -130,5 +136,19 @@ mod tests {
         let err = lib.import(&src.join("fft")).unwrap_err();
         assert!(err.starts_with("Could not copy the game: "), "{err}");
         assert!(!lib.dir().join("fft").exists());
+    }
+
+    #[test]
+    fn removes_the_temp_folder_when_the_copy_fails_half_way() {
+        let (tmp, lib) = setup();
+        let src = tmp.path().join("src");
+        write(&src, "fft/game.json", "{}");
+        let failing = |_: &Path, to: &Path| {
+            fs::write(to.join("game.json"), "half")?;
+            Err(std::io::Error::other("disk full"))
+        };
+        let err = lib.import_using(&src.join("fft"), failing).unwrap_err();
+        assert_eq!(err, "Could not copy the game: disk full");
+        assert!(entries(lib.dir()).is_empty(), "{:?}", entries(lib.dir()));
     }
 }
