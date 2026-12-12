@@ -28,7 +28,9 @@ each sit in a `PageShell` and line up with the page column.
 
 - **The art:** one `DitherCanvas` in a full-width box 440 px high (cell 3,
   `ground="night"`, `lantern`, `animated`) drawing `heroScene`, a
-  `codexPage(text)` scene: a huge open book seen up close, its pages running
+  `codexPage(text, half)` scene: a huge open book seen up close, spanning
+  exactly the content column (its outer page edges line up with the first
+  cover card's left edge and the column's right edge), its pages running
   off the bottom into the shelf, stars in the sky above (see
   [dithering_guidelines.md, Page scenes](../dithering_guidelines.md#page-scenes)).
 - **The text** ("Your library" label, the h1 "The codex that knows the
@@ -36,21 +38,32 @@ each sit in a `PageShell` and line up with the page column.
   over the sky, top-left in the column (62 px from the top, h1 56 px,
   at most 520 px wide). The text layer has `pointer-events: none`, so the
   pointer anywhere over the hero reaches the canvas's Lantern.
-- **The writing:** `heroScene` (a `$state`) starts as `codexPage(NO_TEXT)`,
-  blank pages. When `document.fonts.load('700 28px "Cormorant Garamond"',
-  text)` resolves (`text` is all of `PAGE_LINES` joined: the 700 face is split
-  into latin and vietnamese files and the browser loads only those whose
-  unicode-range covers the text, so without it the gold line's ừ, ị, ẵ would
-  be drawn in a fallback face), it becomes `codexPage(rasterizePageText(PAGE_LINES, book))` for
-  the book's box in CSS pixels: the art box's height, and its width capped at
-  `BOOK_ASPECT` (2.88) × that height, since on a wider window the book keeps
-  its size and the sides are sky; a `ResizeObserver` on that box rebuilds
-  it 200 ms after the last resize. It is rebuilt only when the size really
-  changed (a new scene makes the canvas repaint), never per frame, and never
-  before the font has loaded (the letters would come out in a fallback face).
-  A failed font load is ignored: the pages stay blank. On unmount the
-  observer is disconnected and the timer cleared. Under jsdom there is no
-  `document.fonts` and `rasterizePageText` returns `NO_TEXT`.
+- **The book's width:** the hero's `PageShell` holds a zero-height probe
+  (`<div class="column">`) before the intro; its box is the content column
+  (PageShell's width minus its side padding). On mount LibraryPage measures
+  the art box and the probe with `getBoundingClientRect`, and the book's
+  half-width is `column / (2 · art width)` (PageShell is centred, and so is
+  the book). A `ResizeObserver` watches both the art box and the probe (the
+  column stops growing at PageShell's 1280 px while the art keeps growing)
+  and measures again 200 ms after the last resize.
+- **The writing:** `heroScene` (a `$state`) starts as
+  `codexPage(NO_TEXT, 0.5)` and, on mount, becomes `codexPage(NO_TEXT,
+  half)`: blank pages of the right width. When `document.fonts.load('700
+  28px "Cormorant Garamond"', text)` resolves (`text` is all of `PAGE_LINES`
+  joined: the 700 face is split into latin and vietnamese files and the
+  browser loads only those whose unicode-range covers the text, so without
+  it the gold line's ừ, ị, ẵ would be drawn in a fallback face), it becomes
+  `codexPage(rasterizePageText(PAGE_LINES, { width: column, height }), half)`:
+  the mask is the book's width (the column) by the hero's height. The scene
+  is rebuilt only when the art size, the column width or the font state
+  really changed (a new scene makes the canvas repaint), never per frame;
+  before the font has loaded a resize still swaps the book's width, with
+  blank pages (the letters would come out in a fallback face). A failed font
+  load is ignored: the pages stay blank. On unmount the observer is
+  disconnected and the timer cleared. Under jsdom there is no
+  `document.fonts` and `rasterizePageText` returns `NO_TEXT`. At the 960 px
+  minimum window the left page's longest lines reach the gutter (see
+  dithering_guidelines.md, "Writing on a page").
 - **Gold:** the Vietnamese line on the right page is the Library's one gold
   thing. While the pointer is over the hero it writes itself left to right
   and starts again; at rest (and under reduced motion) it is complete. The
@@ -59,11 +72,15 @@ each sit in a `PageShell` and line up with the page column.
 
 ```mermaid
 flowchart LR
-  M[LibraryPage mounts] --> N["heroScene = codexPage(NO_TEXT)"]
+  M[LibraryPage mounts] --> MS["measure: art box + column probe<br/>(getBoundingClientRect)"]
+  RO[ResizeObserver on the art box and the column] -->|debounced 200 ms| MS
+  MS --> R{"art size, column or<br/>font state changed?"}
   F["document.fonts.load(700 Cormorant, PAGE_LINES text)"] -->|resolved| R
-  RO[ResizeObserver on the art box] -->|debounced 200 ms| R
-  R{"font loaded and<br/>size changed?"} -->|yes| T["rasterizePageText(PAGE_LINES, book)<br/>width ≤ 2.88 × height"]
-  T --> S["heroScene = codexPage(text)"] --> D[DitherCanvas repaints]
+  R -->|"yes, font not loaded"| N["heroScene = codexPage(NO_TEXT, half)<br/>half = column / 2·art width"]
+  R -->|"yes, font loaded"| T["rasterizePageText(PAGE_LINES,<br/>column × hero height)"]
+  T --> S["heroScene = codexPage(text, half)"]
+  N --> D[DitherCanvas repaints]
+  S --> D
 ```
 
 ### Add a game card

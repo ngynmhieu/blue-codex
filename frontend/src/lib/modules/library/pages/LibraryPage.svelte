@@ -3,13 +3,15 @@
    * The Library (`/`): a full-width opening image (the written codex page) with the
    * title over its sky, then the shelf: one CoverCard per game and the Add a game card.
    * The hero spans the whole content width; its text and the shelf sit in PageShell's
-   * column. The page's writing is rasterised once the 700 face has loaded and again
-   * when the hero's box changes size (debounced), for the book's width (at most
-   * BOOK_ASPECT × the height: on a wider window the book keeps its size).
+   * column, and the open book spans exactly that column (a zero-height probe in the
+   * hero's PageShell measures it), so its page edges line up with the shelf. The book is
+   * swapped to the column's width on mount and whenever the art or the column changes
+   * size (debounced); once the 700 face has loaded its writing is rasterised for the
+   * book's width too.
    */
   import { onMount } from 'svelte';
   import { errorText } from '$lib/shared/api';
-  import { BOOK_ASPECT, DitherCanvas, NO_TEXT, PAGE_LINES, codexPage, rasterizePageText } from '$lib/shared/dither';
+  import { DitherCanvas, NO_TEXT, PAGE_LINES, codexPage, rasterizePageText } from '$lib/shared/dither';
   import PageShell from '$lib/shared/ui/PageShell.svelte';
   import { listGames, type GameList } from '../api';
   import CoverCard from '../widgets/CoverCard.svelte';
@@ -19,8 +21,11 @@
 
   let list = $state<GameList | null>(null);
   let error = $state<string | null>(null);
-  let heroScene = $state(codexPage(NO_TEXT));
+  /** Until the column is measured the book spans the whole hero. */
+  let heroScene = $state(codexPage(NO_TEXT, 0.5));
   let art: HTMLDivElement;
+  /** A zero-height block in the hero's PageShell: its box is the content column. */
+  let column: HTMLDivElement;
 
   async function load() {
     try {
@@ -35,20 +40,36 @@
     load();
 
     let fontsReady = false;
-    let size = { width: art.clientWidth, height: art.clientHeight };
-    /** The box size the current writing was drawn for ('' = none yet). */
+    /** The art's box and the column's width, in CSS px. */
+    let size = { width: 0, height: 0, column: 0 };
+    /** What the current scene was built for ('' = nothing yet). */
     let builtFor = '';
     let timer: ReturnType<typeof setTimeout> | undefined;
     let gone = false;
 
+    const measure = () => {
+      const a = art.getBoundingClientRect();
+      size = {
+        width: Math.round(a.width),
+        height: Math.round(a.height),
+        column: Math.round(column.getBoundingClientRect().width),
+      };
+    };
+
     const rebuild = () => {
-      if (gone || !fontsReady || size.width <= 0 || size.height <= 0) return;
-      const key = `${size.width}x${size.height}`;
+      const { width, height, column: book } = size;
+      if (gone || width <= 0 || height <= 0 || book <= 0) return;
+      const key = `${fontsReady ? 'text' : 'none'} ${width}x${height} ${book}`;
       if (key === builtFor) return;
       builtFor = key;
-      const book = { width: Math.min(size.width, Math.round(BOOK_ASPECT * size.height)), height: size.height };
-      heroScene = codexPage(rasterizePageText(PAGE_LINES, book));
+      // The book's half-width in canvas widths; PageShell is centred, and so is the book.
+      const half = book / (2 * width);
+      const text = fontsReady ? rasterizePageText(PAGE_LINES, { width: book, height }) : NO_TEXT;
+      heroScene = codexPage(text, half);
     };
+
+    measure();
+    rebuild();
 
     // The text argument matters: the 700 face is split into latin and vietnamese
     // files, and only the ones whose unicode-range covers the text are loaded.
@@ -63,14 +84,18 @@
 
     const observer =
       typeof ResizeObserver === 'function'
-        ? new ResizeObserver((entries) => {
-            const r = entries[0].contentRect;
-            size = { width: Math.round(r.width), height: Math.round(r.height) };
+        ? new ResizeObserver(() => {
             clearTimeout(timer);
-            timer = setTimeout(rebuild, RESIZE_DEBOUNCE_MS);
+            timer = setTimeout(() => {
+              if (gone) return;
+              measure();
+              rebuild();
+            }, RESIZE_DEBOUNCE_MS);
           })
         : null;
+    // The column stops growing at PageShell's max width while the art keeps growing.
     observer?.observe(art);
+    observer?.observe(column);
 
     return () => {
       gone = true;
@@ -95,6 +120,7 @@
     </div>
     <div class="text">
       <PageShell>
+        <div class="column" bind:this={column}></div>
         <div class="intro">
           <span class="bc-label">Your library</span>
           <h1>The codex that knows the story</h1>

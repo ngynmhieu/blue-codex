@@ -145,7 +145,7 @@ stateDiagram-v2
   Running --> [*]: last canvas unregistered
 ```
 
-- **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, `pageCard` (the "Add a game" card), the factory `codexPage(text)` for the Library's opening image (both in "Page scenes" below), the factory `codexLogo(parts)` for the brand mark ("The logo" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (1 to 4 device pixels per cell: 3 or 4 for art, 1 or 2 for the small logo), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
+- **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, `pageCard` (the "Add a game" card), the factory `codexPage(text, half)` for the Library's opening image (both in "Page scenes" below), the factory `codexLogo(parts)` for the brand mark ("The logo" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (1 to 4 device pixels per cell: 3 or 4 for art, 1 or 2 for the small logo), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
 - **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`, idles when nothing needs a draw); the palette is read from the tokens by `palette.ts`. When a canvas redraws is in "The engine" above.
 - **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with.
 - The PNGs `hero-codex.png` and `art-gem.png` are no longer shipped in `static/art/`; the live scenes `book` and `gem` replaced them. The generators in `tools/dither/` remain the reference for new scenes.
@@ -173,15 +173,17 @@ box; the + is measured with the aspect, so it stays square.
   (still capped at 0.49) and the + arms grow by two cells as `light.on`
   rises. Nothing moves at rest.
 
-**`codexPage(text)`** (`scenes/codexPage.ts`): the Library's opening image,
-"Real words". A huge open book seen up close: centred, 0.56 of the width to
-each side of the gutter, its pages rising from below the canvas (page origin
-at y 1.1, height scale 1), so they run off the bottom. The book is laid out
-for canvases up to `BOOK_ASPECT` = 2.88 (width / height). On a wider canvas
-it keeps the size it has at 2.88, measured in heights: across is scaled by
-`s = max(1, aspect / BOOK_ASPECT)` (`u = (x − 0.5)·s / 0.56`), so it stays
-centred with more sky at the sides instead of stretching into a flat band;
-the glow under it is scaled the same way. At 2.88 or narrower nothing changes. Top and bottom page
+**`codexPage(text, half)`** (`scenes/codexPage.ts`): the Library's opening image,
+"Real words". A huge open book seen up close: centred, `half` of the canvas
+width to each side of the gutter (`u = (x − 0.5) / half`, so u = ±1 lands
+exactly at x = 0.5 ± half), its pages rising from below the canvas (page
+origin at y 1.1, height scale 1), so they run off the bottom. LibraryPage
+passes the content column's half-width (the PageShell column the shelf sits
+in, divided by twice the canvas width), so the book's outer page edges line
+up with the shelf's edges at every window width, and the sky and stars still
+fill the whole hero. Only the width follows `half`: the vertical shape (the
+curves, the origin, the fade) is in heights and does not change. The glow
+under the book is scaled by the same width (`0.28 / half` across). Top and bottom page
 edges curve as in the old hero book; the gutter is a soft shadow, the left
 page a little darker. The pages fade into the shelf over the last 7 % of
 the height (`L *= 1 − 0.85·smooth(0.93, 1, y)`), so there is no hard cut and
@@ -228,7 +230,7 @@ rest of the picture.
 - **`PAGE_LINES`** is the copy: four English lines on the left page, four on
   the right, the second right line the Vietnamese translation of the first,
   in gold. Generic text about the app, never game script.
-- **`rasterizePageText(lines, box)`** draws them: left lines start at
+- **`rasterizePageText(lines, book)`** draws them: left lines start at
   u = −0.74, right lines at u = 0.14, baselines at r = 0.10 + row·0.085
   (`lineOrigin(line, size)` gives the point in mask pixels), in `700` weight
   Cormorant Garamond (bundled in `app.css` for this). The approved mockup was
@@ -236,29 +238,35 @@ rest of the picture.
   and the weight and size here match that look: at 600 its hairlines broke
   up into stray cells. Ink is drawn in the red channel and gold in the green;
   the masks are the channel times alpha.
-- **Why the mask is rebuilt with the box size:** `maskSize(box)` makes the
-  mask `round(1.12·width)` × `round(0.42·height)` pixels and the font
-  `round(28·height/440)` px, both from the box in CSS pixels. LibraryPage
-  passes the book's box, not the canvas's: its width is at most
-  `BOOK_ASPECT·height`, the most the book ever spans. Sized
-  for the box, the letters stay as sharp as the cells can show them; a fixed
-  mask would be blurry when large and waste memory when small. So rebuild it
-  (and hand a new `codexPage(text)` to the canvas) when the box resizes.
+- **Why the mask is rebuilt with the book's size:** `maskSize(book)` makes
+  the mask `round(width)` × `round(0.42·height)` pixels and the font
+  `round(28·height/440)` px, where `width` is the book's width (the whole
+  spread, u −1..1) and `height` the hero's, both in CSS pixels: one mask
+  pixel is about one CSS pixel of the book. LibraryPage passes the content
+  column's width, which is the book's width. Line starts (u) and `goldSpan`
+  stay in u, so they follow the book. Sized for the book, the letters stay as
+  sharp as the cells can show them; a fixed mask would be blurry when large
+  and waste memory when small. So rebuild it (and hand a new
+  `codexPage(text, half)` to the canvas) when the book or the hero resizes.
+  At the 960 px minimum window the column is 864 px, so the left page's two
+  longest lines (about 320 px at 28 px) end at the gutter itself, in its
+  shadow; from about 1050 px wide they clear it.
 - **Fonts must be loaded first:** a canvas does not wait for web fonts, so
   call it after `document.fonts.load(...)` for the 700 face, passing the text
   as the second argument (the face is split into latin and vietnamese files and
   only the files covering the text are loaded), otherwise the words, or just
   the Vietnamese letters, come out in a fallback face. Until then,
   draw with `NO_TEXT`.
-- **No canvas:** where there is no 2D context (jsdom in tests) or the box is
+- **No canvas:** where there is no 2D context (jsdom in tests) or the book is
   empty, it returns `NO_TEXT` and does not throw.
 
 ```mermaid
 flowchart LR
-  L[PAGE_LINES] --> R[rasterizePageText<br/>after fonts load,<br/>sized for the box]
-  BOX[book box<br/>min width, 2.88·height] --> R
+  L[PAGE_LINES] --> R[rasterizePageText<br/>after fonts load,<br/>sized for the book]
+  BOX[book: content column width,<br/>hero height] --> R
   R -->|offscreen canvas:<br/>red = ink, green = gold| M[PageText<br/>ink u,r · gold u,r · goldSpan]
-  M --> C[codexPage text]
+  M --> C[codexPage text, half]
+  BOX -->|half = column / 2·canvas width| C
   C -->|cell x,y → page u,r<br/>along the curve| D[DitherCanvas]
   BOX -.resize: rebuild.-> R
 ```

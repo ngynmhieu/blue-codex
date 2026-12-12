@@ -4,22 +4,24 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('../api', () => ({ listGames: vi.fn(), pickGameFolder: vi.fn(), importGame: vi.fn(), getCover: vi.fn() }));
 vi.mock('$lib/shared/dither', async (importOriginal) => {
   const real = await importOriginal<typeof import('$lib/shared/dither')>();
-  return { ...real, rasterizePageText: vi.fn(real.rasterizePageText) };
+  return { ...real, rasterizePageText: vi.fn(real.rasterizePageText), codexPage: vi.fn(real.codexPage) };
 });
 
 import { listGames, pickGameFolder, importGame, type GameList } from '../api';
-import { rasterizePageText } from '$lib/shared/dither';
+import { NO_TEXT, codexPage, rasterizePageText } from '$lib/shared/dither';
 import LibraryPage from './LibraryPage.svelte';
 
 const game = { id: 'fft', title: 'Final Fantasy Tactics', characters: 1, terms: 1, scenes: 1, error: null, cover: null };
 const list = (games: GameList['games']): GameList => ({ dir: 'C:/games', games });
 const raster = vi.mocked(rasterizePageText);
+const scene = vi.mocked(codexPage);
 
 beforeEach(() => {
   vi.mocked(listGames).mockReset();
   vi.mocked(pickGameFolder).mockReset();
   vi.mocked(importGame).mockReset();
   raster.mockClear();
+  scene.mockClear();
 });
 
 describe('LibraryPage', () => {
@@ -65,27 +67,44 @@ describe('LibraryPage', () => {
 });
 
 describe('LibraryPage hero writing', () => {
-  type Callback = (entries: { contentRect: { width: number; height: number } }[]) => void;
-  const observers: { callback: Callback; disconnect: ReturnType<typeof vi.fn> }[] = [];
+  const observers: { callback: () => void; observed: Element[]; disconnect: ReturnType<typeof vi.fn> }[] = [];
   let fontsLoad: ReturnType<typeof vi.fn>;
   let fontsReady: () => void;
+  /** What getBoundingClientRect reports: the hero art's box and the content column's width. */
+  const layout = { width: 0, height: 0, column: 0 };
 
-  const resize = (width: number, height: number) => observers[0].callback([{ contentRect: { width, height } }]);
+  const rect = (width: number, height: number) =>
+    ({ x: 0, y: 0, left: 0, top: 0, right: width, bottom: height, width, height, toJSON: () => ({}) }) as DOMRect;
+  /** The window resizes: the art and the column take new sizes and the observer fires. */
+  const resize = (width: number, height: number, column: number) => {
+    Object.assign(layout, { width, height, column });
+    observers[0].callback();
+  };
   const flush = async () => {
     for (let i = 0; i < 5; i++) await Promise.resolve();
   };
+  const lastHalf = () => scene.mock.calls[scene.mock.calls.length - 1][1];
 
   beforeEach(() => {
     vi.useFakeTimers();
     observers.length = 0;
+    Object.assign(layout, { width: 1280, height: 440, column: 1184 });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('art')) return rect(layout.width, layout.height);
+      if (this.classList.contains('column')) return rect(layout.column, 0);
+      return rect(0, 0);
+    });
     vi.stubGlobal(
       'ResizeObserver',
       class {
+        observed: Element[] = [];
         disconnect = vi.fn();
-        constructor(callback: Callback) {
-          observers.push({ callback, disconnect: this.disconnect });
+        constructor(callback: () => void) {
+          observers.push({ callback, observed: this.observed, disconnect: this.disconnect });
         }
-        observe() {}
+        observe(el: Element) {
+          this.observed.push(el);
+        }
       },
     );
     fontsLoad = vi.fn(() => new Promise<void>((r) => (fontsReady = r)));
@@ -96,6 +115,7 @@ describe('LibraryPage hero writing', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     delete (document as { fonts?: unknown }).fonts;
   });
 
@@ -107,38 +127,52 @@ describe('LibraryPage hero writing', () => {
     expect(text).toContain('Từng');
   });
 
-  it('writes the pages after the font loads and again after a debounced resize', async () => {
-    const { unmount } = render(LibraryPage);
-    // jsdom lays nothing out, so the box size comes from the observer.
-    resize(800, 440);
-    vi.advanceTimersByTime(200);
-    expect(raster).not.toHaveBeenCalled(); // the font is not loaded yet
+  it('spans the book over the content column before the font loads', () => {
+    const { container } = render(LibraryPage);
+    // 1184 of 1280 px: half of the book is 592 / 1280 of the canvas width.
+    expect(scene).toHaveBeenLastCalledWith(NO_TEXT, 592 / 1280);
+    expect(raster).not.toHaveBeenCalled();
+    // It watches the column as well as the art: the column stops growing at 1280 px.
+    expect(observers[0].observed).toEqual([container.querySelector('.art'), container.querySelector('.column')]);
 
+    resize(2000, 440, 1184);
+    vi.advanceTimersByTime(200);
+    expect(lastHalf()).toBe(592 / 2000);
+    expect(raster).not.toHaveBeenCalled();
+  });
+
+  it('writes the pages for the column width after the font loads and again after a debounced resize', async () => {
+    const { unmount } = render(LibraryPage);
     fontsReady();
     await flush();
     expect(raster).toHaveBeenCalledTimes(1);
-    expect(raster.mock.calls[0][1]).toEqual({ width: 800, height: 440 });
+    // The mask is the book's width (the column) by the hero's height.
+    expect(raster.mock.calls[0][1]).toEqual({ width: 1184, height: 440 });
+    expect(scene.mock.calls[scene.mock.calls.length - 1][0]).toBe(raster.mock.results[0].value);
+    expect(lastHalf()).toBe(592 / 1280);
 
-    resize(800, 440);
+    resize(1280, 440, 1184);
     vi.advanceTimersByTime(200);
-    expect(raster).toHaveBeenCalledTimes(1); // same size: no rebuild
+    expect(raster).toHaveBeenCalledTimes(1); // same sizes: no rebuild
 
-    resize(1000, 440);
+    resize(960, 440, 864);
     vi.advanceTimersByTime(199);
     expect(raster).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(1);
     expect(raster).toHaveBeenCalledTimes(2);
-    expect(raster.mock.calls[1][1]).toEqual({ width: 1000, height: 440 });
+    expect(raster.mock.calls[1][1]).toEqual({ width: 864, height: 440 });
+    expect(lastHalf()).toBe(432 / 960);
 
-    // Wider than the book (BOOK_ASPECT 2.88 × 440 = 1267): the mask is sized for the book.
-    resize(2000, 440);
+    // A wide window: the column stops at 1184, the sky grows, the book keeps the column.
+    resize(2000, 440, 1184);
     vi.advanceTimersByTime(200);
     expect(raster).toHaveBeenCalledTimes(3);
-    expect(raster.mock.calls[2][1]).toEqual({ width: 1267, height: 440 });
+    expect(raster.mock.calls[2][1]).toEqual({ width: 1184, height: 440 });
+    expect(lastHalf()).toBe(592 / 2000);
 
     unmount();
     expect(observers[0].disconnect).toHaveBeenCalled();
-    resize(1200, 440);
+    resize(1200, 440, 1104);
     vi.advanceTimersByTime(200);
     expect(raster).toHaveBeenCalledTimes(3);
   });

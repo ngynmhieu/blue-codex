@@ -5,14 +5,8 @@ import type { Scene } from './types';
 /** The pages never reach gold on their own: only the gold mask does. */
 const CAP = 0.49;
 
-/**
- * The widest canvas (width / height) the book is laid out for. Up to this aspect the
- * book spans 0.56 of the canvas width each side of the gutter; on a wider canvas it
- * keeps that size measured in heights (so it stays a book, not a flat band), centred,
- * with more sky at the sides. LibraryPage sizes the writing's mask for at most this
- * width too.
- */
-export const BOOK_ASPECT = 2.88;
+/** The under-book glow's spread across, per unit of the book's half-width. */
+const GLOW_X = 0.28;
 
 /** The faint stars: sixty fixed positions and twinkle rates, worked out once. */
 const STAR_COUNT = 60;
@@ -67,15 +61,15 @@ let pageU = 0;
 let pageR = 0;
 
 /**
- * The open book seen close: centred, 0.56 of the width to each side (of
- * BOOK_ASPECT·height on a wider canvas), its pages rising from below the canvas
- * (origin y 1.1) so they run off the bottom. Returns the paper's brightness and sets
- * `pageU`, `pageR` to the point in page space (u across the spread, r down from the
- * page top), or returns -1 off the pages.
+ * The open book seen close: centred, `half` of the canvas width to each side of the
+ * gutter (u = ±1 at x = 0.5 ± half), its pages rising from below the canvas (origin y
+ * 1.1) so they run off the bottom. The vertical shape is in heights, so only the width
+ * follows `half`. Returns the paper's brightness and sets `pageU`, `pageR` to the point
+ * in page space (u across the spread, r down from the page top), or returns -1 off the
+ * pages.
  */
-function page(x: number, y: number, a: number): number {
-  const s = Math.max(1, a / BOOK_ASPECT);
-  const u = ((x - 0.5) * s) / 0.56;
+function page(x: number, y: number, half: number): number {
+  const u = (x - 0.5) / half;
   const v = (y - 1.1) / 1.0;
   const k = Math.abs(u);
   if (k > 1) return -1;
@@ -95,7 +89,8 @@ function page(x: number, y: number, a: number): number {
 
 /**
  * The Library's opening image: a huge open book seen up close, filling the lower part
- * of a full-width canvas, with faint twinkling stars (never gold) in the sky above. `text` is the
+ * of a full-width canvas, `half` of the canvas width to each side of the centre (the
+ * Library passes the content column's half-width, so the pages line up with the shelf), with faint twinkling stars (never gold) in the sky above. `text` is the
  * writing on its pages (from `rasterizePageText`, or `NO_TEXT`): ink darkens the paper,
  * and the gold mask is the one gold thing, drawn above 1. At rest the gold line is
  * complete; while the Lantern is on it writes itself left to right across
@@ -103,13 +98,12 @@ function page(x: number, y: number, a: number): number {
  * light, capped below gold.
  */
 export const codexPage =
-  (text: PageText): Scene =>
+  (text: PageText, half: number): Scene =>
   (x, y, t, light, a) => {
-    const paper = page(x, y, a);
+    const paper = page(x, y, half);
     if (paper < 0) {
       const star = faintStars(x, y, t, a);
-      const s = Math.max(1, a / BOOK_ASPECT);
-      const glow = 0.16 * g2((x - 0.5) * 0.5 * s, (y - 0.74) * 3, 0.04) + light.on * 0.06 * g2((x - light.x) * a, y - light.y, 0.05);
+      const glow = 0.16 * g2(((x - 0.5) * GLOW_X) / half, (y - 0.74) * 3, 0.04) + light.on * 0.06 * g2((x - light.x) * a, y - light.y, 0.05);
       return Math.max(star, glow);
     }
     const u = pageU;

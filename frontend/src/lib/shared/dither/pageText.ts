@@ -52,10 +52,10 @@ const ROW_STEP_R = 0.085;
 /** The writing's face: bundled in app.css (weight 700, latin and vietnamese). */
 const FONT_WEIGHT = 700;
 const FONT_FAMILY = '"Cormorant Garamond"';
-/** Font size at the reference box height of 440 CSS px; it scales with the height. */
+/** Font size at the reference hero height of 440 CSS px; it scales with the height. */
 const FONT_PX_AT_440 = 28;
 
-/** The mask's size in pixels and the font size in px, for a canvas box. */
+/** The mask's size in pixels and the font size in px. */
 export interface MaskSize {
   width: number;
   height: number;
@@ -63,15 +63,16 @@ export interface MaskSize {
 }
 
 /**
- * The offscreen mask for a canvas box (CSS pixels): `round(1.12·width)` ×
- * `round(0.42·height)` pixels (u −1..1 is 1.12 of the box width at most, r 0..0.5 is
- * 0.42 of its height), with the font at `round(28·height/440)` px.
+ * The offscreen mask for a book `width` CSS pixels wide (u −1..1, the whole spread) on
+ * a hero `height` CSS pixels tall: `round(width)` × `round(0.42·height)` pixels (r
+ * 0..0.5 is 0.42 of the hero's height), so one mask pixel is about one CSS pixel, with
+ * the font at `round(28·height/440)` px.
  */
-export function maskSize(box: { width: number; height: number }): MaskSize {
+export function maskSize(book: { width: number; height: number }): MaskSize {
   return {
-    width: Math.round(1.12 * box.width),
-    height: Math.round(RMAX * 0.84 * box.height),
-    fontPx: Math.round((FONT_PX_AT_440 * box.height) / 440),
+    width: Math.round(book.width),
+    height: Math.round(RMAX * 0.84 * book.height),
+    fontPx: Math.round((FONT_PX_AT_440 * book.height) / 440),
   };
 }
 
@@ -84,17 +85,18 @@ export function lineOrigin(line: PageLine, size: { width: number; height: number
 }
 
 /**
- * Draws `lines` once into an offscreen canvas sized for the canvas box they will be
- * shown in (`box` in CSS pixels, see `maskSize`), and returns the two coverage masks
- * and the gold line's measured span. The font scales with the box height, so the
- * letters stay crisp at any window size: rebuild it when the box resizes. The font
+ * Draws `lines` once into an offscreen canvas sized for the book they will be shown on
+ * (`book`: the spread's width and the hero's height, in CSS pixels, see `maskSize`),
+ * and returns the two coverage masks and the gold line's measured span. The font
+ * scales with the hero height, so the letters stay crisp at any window size: rebuild
+ * it when the book or the hero resizes. The font
  * must already be loaded (`document.fonts.load(font, text)`, with the text so the
  * vietnamese subset loads too), otherwise the canvas falls back to another face. Ink
  * is drawn in the red channel and gold in green. Returns `NO_TEXT` when there is no
- * 2D context (jsdom) or the box is empty.
+ * 2D context (jsdom) or the book is empty.
  */
-export function rasterizePageText(lines: PageLine[], box: { width: number; height: number }): PageText {
-  const size = maskSize(box);
+export function rasterizePageText(lines: PageLine[], book: { width: number; height: number }): PageText {
+  const size = maskSize(book);
   const { width: MW, height: MH } = size;
   if (MW <= 0 || MH <= 0 || typeof document === 'undefined') return NO_TEXT;
   const canvas = document.createElement('canvas');
