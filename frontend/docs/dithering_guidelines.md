@@ -78,6 +78,7 @@ flowchart LR
   subgraph dither["shared/dither"]
     P[palette.ts<br/>reads CSS tokens] --> D[DitherCanvas.svelte<br/>fills ImageData, one pixel per cell]
     S[scenes/*.ts and<br/>lightmap.ts: Scene] --> D
+    PT[pageText.ts<br/>page writing masks] --> S
     B[bayer.ts<br/>8x8 matrix, tone] --> D
     C[cells.ts<br/>whole device px per cell] --> D
     E[engine.ts<br/>one loop, 30 fps,<br/>skips off screen, idles when<br/>nothing needs a draw,<br/>still when reduced motion] <--> D
@@ -144,11 +145,100 @@ stateDiagram-v2
   Running --> [*]: last canvas unregistered
 ```
 
-- **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (3 or 4 device pixels per cell), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
+- **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, `pageCard` (the "Add a game" card), the factory `codexPage(text)` for the Library's opening image (both in "Page scenes" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (3 or 4 device pixels per cell), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
 - **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`, idles when nothing needs a draw); the palette is read from the tokens by `palette.ts`. When a canvas redraws is in "The engine" above.
 - **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with.
 - The PNGs `hero-codex.png` and `art-gem.png` are no longer shipped in `static/art/`; the live scenes `book` and `gem` replaced them. The generators in `tools/dither/` remain the reference for new scenes.
 - Art panels use `--radius-sm` and the dark tone as their background, so edges never flash white while loading.
+
+### Page scenes
+
+Two scenes draw paper. Both keep the paper itself at or below 0.49, so it
+never turns gold on its own (any L above 0.5 can light a gold cell at the
+lowest Bayer threshold).
+
+**`pageCard`** (`scenes/pageCard.ts`): the "Add a game" card. One upright
+blank page fills a cover-sized card: the bound edge on the left (a soft
+shadow), the stacked page edges on the right (alternating light and dark
+rows), and the bottom-right corner folded over (the corner beyond the fold
+is cut away to the dark, a thin dark fold line, and the back of the flap
+darker towards the fold). Around the page the card is dark, with a faint
+shelf (up to 0.06) in its bottom tenth. A bold + sits in its centre as ink (L 0), four
+cells thick and 14 cells to each arm on the reference card of 90×120 cells.
+The geometry is laid out in those reference cells, so it scales with the
+box; the + is measured with the aspect, so it stays square.
+- **Gold:** none, anywhere (the test sweeps the whole card with the light
+  off and on).
+- **Motion:** only the Lantern. The page brightens a little near the light
+  (still capped at 0.49) and the + arms grow by two cells as `light.on`
+  rises. Nothing moves at rest.
+
+**`codexPage(text)`** (`scenes/codexPage.ts`): the Library's opening image,
+"Real words". A huge open book seen up close: centred, 0.56 of the width to
+each side of the gutter, its pages rising from below the canvas (page origin
+at y 1.1, height scale 1), so they run off the bottom. Top and bottom page
+edges curve as in the old hero book; the gutter is a soft shadow, the left
+page a little darker. The pages fade into the shelf over the last 14 % of
+the height (`L *= 1 − 0.85·smooth(0.86, 1, y)`), so there is no hard cut.
+Above the book: 60 faint, small round stars in the top half of the sky (the
+left half dimmer, peak 0.44, so never gold) and a faint glow over the
+gutter. The shared `stars` scene is not reused: it assumes a 4:3 box and
+smears into blobs on this wide canvas.
+- **Writing:** `text` is a `PageText` (next section). Ink darkens the paper
+  by `1 − 0.82·ink`.
+- **Gold:** wherever the gold mask is above 0.45 and `u < 0.14 + 0.72·write`,
+  L is 1.08. This is the Library's one gold thing: the Vietnamese line.
+  Gold mask not yet written is drawn as ink.
+- **Motion:** at rest `write = 1` (the line is complete; so it is under
+  reduced motion and in a still canvas). While the Lantern is on
+  (`light.on > 0.05`), `write = min(1, (t·0.3) mod 1.7)`: the line writes
+  itself left to right, holds, and starts again. The pages also take a soft
+  pool of light near the pointer (capped at 0.49). The stars twinkle slowly.
+  Nothing else moves.
+
+### Writing on a page
+
+Real letters on the codex page come from `pageText.ts`. They are drawn once
+with the browser's text renderer into an offscreen canvas, then sampled per
+cell by the scene, so they bend with the paper and are dithered like the
+rest of the picture.
+
+- **Page space:** `u` runs from −1 to 1 across the whole spread (0 at the
+  gutter), `r` from 0 at the top of a page down to 0.5 (the writing lives in
+  the top half). `codexPage` turns each cell into (u, r) along the page's
+  curve and asks the masks for coverage there.
+- **`PageText`** is `{ ink(u, r), gold(u, r) }`, each 0..1. `NO_TEXT` is all
+  0 (no writing).
+- **`PAGE_LINES`** is the copy: four English lines on the left page, four on
+  the right, the second right line the Vietnamese translation of the first,
+  in gold. Generic text about the app, never game script.
+- **`rasterizePageText(lines, box)`** draws them: left lines start at
+  u = −0.74, right lines at u = 0.14, baselines at r = 0.12 + row·0.09, in
+  `600` weight Cormorant Garamond (the app bundles 400 to 600 only). Ink is
+  drawn in the red channel and gold in the green; the masks are the channel
+  times alpha.
+- **Why the mask is rebuilt with the box size:** the mask is
+  `round(1.12·width)` × `round(0.42·height)` pixels and the font is
+  `round(25·height/440)` px, both from the canvas box in CSS pixels. Sized
+  for the box, the letters stay as sharp as the cells can show them; a fixed
+  mask would be blurry when large and waste memory when small. So rebuild it
+  (and hand a new `codexPage(text)` to the canvas) when the box resizes.
+- **Fonts must be loaded first:** a canvas does not wait for web fonts, so
+  call it after `document.fonts.ready` (or `document.fonts.load(...)` for the
+  600 face), otherwise the words come out in a fallback face. Until then,
+  draw with `NO_TEXT`.
+- **No canvas:** where there is no 2D context (jsdom in tests) or the box is
+  empty, it returns `NO_TEXT` and does not throw.
+
+```mermaid
+flowchart LR
+  L[PAGE_LINES] --> R[rasterizePageText<br/>after fonts load,<br/>sized for the box]
+  BOX[canvas box<br/>width, height] --> R
+  R -->|offscreen canvas:<br/>red = ink, green = gold| M[PageText<br/>ink u,r · gold u,r]
+  M --> C[codexPage text]
+  C -->|cell x,y → page u,r<br/>along the curve| D[DitherCanvas]
+  BOX -.resize: rebuild.-> R
+```
 
 ## 6. Poster covers
 

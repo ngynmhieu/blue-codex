@@ -23,7 +23,8 @@ frontend/
 │     ├─ shared/             business-agnostic: api helpers, styles, dither engine, generic ui
 │     │  ├─ api/             invoke/listen re-exports, errorText
 │     │  ├─ dither/          the live art engine: DitherCanvas, engine (one loop), bayer, palette,
-│     │  │                   cells, scenes/ (book, gem, crest, stars, sky, withoutGold),
+│     │  │                   cells, scenes/ (book, gem, crest, stars, sky, withoutGold,
+│     │  │                   pageCard, codexPage), pageText (writing on a page),
 │     │  │                   convert + lightmap (poster covers), threshold (page wipe maths)
 │     │  ├─ ui/              PageShell (page width + padding), Gloss (gold rule)
 │     │  └─ styles/          tokens.css, components.css (bc-*), app.css
