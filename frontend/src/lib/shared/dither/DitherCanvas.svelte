@@ -30,7 +30,7 @@
     label,
   }: {
     scene: Scene;
-    cellPx?: 3 | 4;
+    cellPx?: 1 | 2 | 3 | 4;
     ground?: Ground;
     lantern?: boolean;
     animated?: boolean;

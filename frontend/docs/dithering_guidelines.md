@@ -52,7 +52,7 @@ The craft is in the brightness map, not the dither. Steps:
 4. **Accent:** push exactly one meaningful element above 1.0 (clipped to solid gold): the glossed line, a diamond, a star. One focal point per image.
 5. **Keep it sparse.** Large calm areas let the pattern breathe. If it looks noisy, simplify the shapes; do not add tones.
 
-Recurring motifs: the open codex, the brand diamond (a rhombus with short cross-ticks), stacked pages, a constellation (characters and their relationships), and a gold underlined line (the gloss).
+Recurring motifs: the open codex, the closed codex of the logo ("The logo" in section 5), the brand diamond (a rhombus with short cross-ticks), stacked pages, a constellation (characters and their relationships), and a gold underlined line (the gloss).
 
 ## 4. The tools
 
@@ -145,7 +145,7 @@ stateDiagram-v2
   Running --> [*]: last canvas unregistered
 ```
 
-- **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, `pageCard` (the "Add a game" card), the factory `codexPage(text)` for the Library's opening image (both in "Page scenes" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (3 or 4 device pixels per cell), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
+- **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, `pageCard` (the "Add a game" card), the factory `codexPage(text)` for the Library's opening image (both in "Page scenes" below), the factory `codexLogo(parts)` for the brand mark ("The logo" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (1 to 4 device pixels per cell: 3 or 4 for art, 1 or 2 for the small logo), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
 - **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`, idles when nothing needs a draw); the palette is read from the tokens by `palette.ts`. When a canvas redraws is in "The engine" above.
 - **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with.
 - The PNGs `hero-codex.png` and `art-gem.png` are no longer shipped in `static/art/`; the live scenes `book` and `gem` replaced them. The generators in `tools/dither/` remain the reference for new scenes.
@@ -238,6 +238,62 @@ flowchart LR
   M --> C[codexPage text]
   C -->|cell x,y → page u,r<br/>along the curve| D[DitherCanvas]
   BOX -.resize: rebuild.-> R
+```
+
+### The logo
+
+The brand mark is a closed codex seen at an angle: a lapis cover with a gold
+serif "B" on it, a gold page block on the right and a short lapis ribbon
+inside the block. It is dithered and lit by the Lantern like the rest of the
+art (the "strong" style Hieu chose from the mockups). Its gold is brand
+chrome, exempt from the one-gold-thing rule.
+
+- **Geometry** (`logo.ts`), in a 64-unit box: `LOGO_COVER`, `LOGO_EDGE` (the
+  page block), `LOGO_RIBBON` (five points, with a notched end) and
+  `LOGO_LETTER` (a "B" centred on x 26, baseline y 50.5, `600 32px
+  "Cormorant Garamond"`, sheared by `matrix(1, -0.281, 0, 1, 0, 0)` so it
+  follows the cover's slope).
+- **Parts:** `rasterizeLogoParts(size)` draws the shapes into an offscreen
+  canvas 8 times the grid, each part in its own key colour (painted cover,
+  page block, ribbon, letter, so later ones lie on top), and gives each cell
+  the part most of its 64 samples show (a sample under half alpha counts as
+  nothing). The result is a `LogoParts` map (`size`, `at(col, row)` → 0
+  nothing, 1 cover, 2 page block, 3 ribbon, 4 letter). Like the page text it
+  needs the font loaded first, and it returns an all-0 map where there is no
+  2D context (jsdom).
+- **Scene:** `codexLogo(parts)` (`scenes/codexLogo.ts`) picks the part at
+  `(floor(x·size), floor(y·size))`, so it works whatever the canvas
+  resolution or dpr. Off the book it is transparent (−1). The letter is
+  always 1.08 (gold). The other parts run from a dark to a lit end with
+  `lit = max(0, 1 − dist/1.25)`: cover 0.12 to 0.49, page block 0.5 to
+  1.08, ribbon 0.16 to 0.46. Cover and ribbon stay under 0.5, so only the
+  letter and the lit part of the page block can turn gold.
+- **The light:** it sits at `(on·x, on·y)` of the canvas light. At rest
+  (`on` 0) that is the top-left corner, so the still logo is bright top left
+  and dark bottom right; under the pointer the light follows it (the
+  Lantern) and eases back to the corner when the pointer leaves.
+- **`LogoMark.svelte`** (`shared/ui/`, prop `size` in CSS pixels): a square
+  box holding a `lantern` DitherCanvas labelled "Blue Codex" on the night
+  ground. It rasterises at `gridFor(size) = min(size, 64)` cells and passes
+  `cellPx = size / grid` (1 up to 64 px; above that use a multiple of 64, up
+  to 256). It rasterises again once
+  `document.fonts.load('600 32px "Cormorant Garamond"')` resolves, so the B
+  is never left in a fallback face. The canvas grid itself is
+  `size·dpr / cellPx` (cells are whole device pixels), which is why the
+  scene samples parts by position.
+- **Why small sizes are still frames:** a 16 to 32 cell grid has too few
+  cells for the Bayer pattern to shade smoothly, so the dither reads as a
+  fixed texture; the light still moves, but only a few cells change. The
+  same part map at rest is what the app icon is made from.
+
+```mermaid
+flowchart LR
+  G[logo.ts geometry<br/>64-unit box] --> R[rasterizeLogoParts grid<br/>8x supersample,<br/>majority vote]
+  F[font loaded] -.rasterise again.-> R
+  R --> P[LogoParts<br/>0 none · 1 cover · 2 pages<br/>3 ribbon · 4 letter]
+  P --> S[codexLogo parts]
+  LI[Lantern light<br/>rest = top-left] --> S
+  S --> D[DitherCanvas<br/>in LogoMark]
 ```
 
 ## 6. Poster covers

@@ -20,6 +20,16 @@ describe('cellLayout', () => {
     expect(d.cssW).toBeLessThan(401);
   });
 
+  test('one and two device pixels a cell (the logo at small sizes)', () => {
+    expect(cellLayout(22, 22, 1, 1)).toEqual({ w: 22, h: 22, cssW: 22, cssH: 22 });
+    const c = cellLayout(22, 22, 1.25, 1); // 27.5 device px
+    expect(c.w).toBe(27);
+    expect(c.cssW * 1.25).toBeCloseTo(27);
+    expect(cellLayout(128, 128, 1, 2)).toEqual({ w: 64, h: 64, cssW: 128, cssH: 128 });
+    const d = cellLayout(128, 128, 1.5, 2); // 192 device px
+    expect(d).toEqual({ w: 96, h: 96, cssW: 128, cssH: 128 });
+  });
+
   test('an empty box has no cells', () => {
     expect(cellLayout(0, 0, 2, 4)).toEqual({ w: 0, h: 0, cssW: 0, cssH: 0 });
   });

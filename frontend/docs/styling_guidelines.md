@@ -45,7 +45,7 @@ copy in the app.
 Gold marks the single thing the eye should land on: the hero book on the
 Library, the selected star on the Brief, the current subtitle in Play (later).
 Everything else stays night, lapis and ink. Exemptions: the brand diamond in
-the TopBar, and an uploaded cover (artwork Hieu chose; gold is its brightest
+the TopBar and the brand mark (`LogoMark`), and an uploaded cover (artwork Hieu chose; gold is its brightest
 part). So:
 
 - On the Library the hero book (its gold gloss line and diamond) is the gold
@@ -84,6 +84,7 @@ Code in `src/lib/shared/ui/` and `src/lib/app/`:
 |---|---|
 | `PageShell` | Wraps every route's page: centred, max 1280 px (`wide`: 1440), side padding `--space-12`. Pages add no horizontal padding of their own. It does not run the page transition (the layout's `ThresholdOverlay` does, because it must outlive the page being left) |
 | `Gloss` | The gold rule under the line that matters (`active` turns it on) |
+| `LogoMark` | The brand mark: the dithered codex logo lit by the Lantern, `size` in CSS pixels (dithering guide, "The logo"). It replaces the gold ◆ as the brand mark; the TopBar still shows the ◆ until it switches to `LogoMark size={22}` |
 | `TopBar` (`lib/app/`) | Brand diamond, Library and Play tabs, an optional status slot on the right (one `.bc-status`) |
 | `DitherCanvas` (`shared/dither/`) | All live imagery; see the dithering guide |
 
