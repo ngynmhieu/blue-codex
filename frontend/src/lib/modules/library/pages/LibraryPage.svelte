@@ -1,8 +1,18 @@
+<script lang="ts" module>
+  import { stars, withoutGold } from '$lib/shared/dither';
+
+  /**
+   * The hero's far layer, kept out of gold: a star's twinkle peaks above 1, and the
+   * hero book (near layer) is the Library's one gold thing.
+   */
+  const quietStars = withoutGold(stars);
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import { errorText } from '$lib/shared/api';
   import { listGames, type GameList } from '../api';
-  import { DitherCanvas, stars, bookCutout } from '$lib/shared/dither';
+  import { DitherCanvas, bookCutout } from '$lib/shared/dither';
   import CoverCard from '../widgets/CoverCard.svelte';
 
   let list = $state<GameList | null>(null);
@@ -33,7 +43,7 @@
       {#if summary}<p class="muted">{summary}</p>{/if}
     </div>
     <div class="hero-art">
-      <div class="layer far"><DitherCanvas scene={stars} cellPx={4} ground="night" animated /></div>
+      <div class="layer far"><DitherCanvas scene={quietStars} cellPx={4} ground="night" animated /></div>
       <div class="layer near"><DitherCanvas scene={bookCutout} cellPx={3} ground="night" lantern /></div>
     </div>
   </section>
@@ -45,7 +55,7 @@
       {#each list.games as game (game.id)}
         <CoverCard {game} />
       {/each}
-      <div class="add bc-drop">
+      <div class="add bc-drop bc-drop--still">
         <span class="bc-label">Add a game</span>
         {#if list.games.length === 0}<span class="add-title">Put a game folder here</span>{/if}
         <span>Copy a game's folder (its <b>game.json</b> and <b>knowledge/</b>) into</span>

@@ -47,11 +47,18 @@
     refocusWhen = null;
   });
 
-  /** Fetches the Brief of `want`; a reply for an id no longer shown is dropped. */
+  /** Counts loads; only the reply to the latest one is used. */
+  let loads = 0;
+
+  /**
+   * Fetches the Brief of `want`. Only the reply to the newest load is kept, so a slow
+   * reply (an earlier game, or an earlier reload of this one) never overwrites a newer one.
+   */
   function load(want: string) {
+    const token = ++loads;
     getBrief(want).then(
-      (b) => want === id && (brief = b),
-      (e) => want === id && (error = errorText(e)),
+      (b) => token === loads && (brief = b),
+      (e) => token === loads && (error = errorText(e)),
     );
   }
 
@@ -198,9 +205,10 @@
           <button type="button" aria-pressed={castView === 'list'} onclick={() => (castView = 'list')}>List</button>
         </div>
         {#if castView === 'sky'}
+          {#if q && matches?.size === 0}<p class="muted">Nothing matches “{query.trim()}”.</p>{/if}
           <div class="sky-view">
             <CastSky characters={allCharacters} {selected} {matches} onselect={(i) => (selected = i)} />
-            {#if allCharacters[selected]}<CastPanel character={allCharacters[selected]} {sceneTitle} />{/if}
+            {#if allCharacters[selected]}<div class="panel-scroll"><CastPanel character={allCharacters[selected]} {sceneTitle} /></div>{/if}
           </div>
         {:else}
           <CastList {characters} {sceneTitle} />
@@ -240,7 +248,9 @@
   .seg button:hover { color: var(--ink); }
   .seg button[aria-pressed='true'] { background: var(--field-500); color: var(--ink); }
   .seg button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-  .sky-view { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--space-6); align-items: stretch; }
+  /* The sky keeps its own fixed height; a tall character panel scrolls inside instead. */
+  .sky-view { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--space-6); align-items: start; }
+  .panel-scroll { max-height: clamp(560px, 70vh, 720px); overflow: auto; }
   @media (max-width: 1000px) { .sky-view { grid-template-columns: 1fr; } }
   .muted { color: var(--ink-muted); }
   .error { color: var(--warn); }

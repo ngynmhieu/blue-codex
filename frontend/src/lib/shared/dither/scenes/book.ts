@@ -26,11 +26,15 @@ function onBook(x: number, y: number, a: number): boolean {
 
 /**
  * The hero: an open codex under fanning light rays. The gloss line on the right page
- * writes itself in gold and the brand diamond sits above. The glow follows the light.
+ * is gold and the brand diamond sits above. The glow follows the light. The gloss line
+ * is drawn complete at rest (the hero is not animated, so a time-driven write would
+ * freeze half-written); while the lantern is on, it rewrites itself, blended in by
+ * `light.on`, so it returns smoothly to complete as the light eases out.
  */
 export const book: Scene = (x, y, t, light, a) => {
   const gx = 0.5 + (light.x - 0.5) * 0.6;
   const gy = 0.45 + (light.y - 0.5) * 0.4;
+  const write = 1 - light.on * (1 - Math.min(1, (t * 0.35) % 1.6));
   let L = 0.1 + 0.3 * g2((x - gx) * a, y - gy, 0.12);
   const ang = Math.atan2((x - 0.5) * a, 0.98 - y);
   L += 0.07 * Math.pow(0.5 + 0.5 * Math.cos(ang * 46 + t * 0.15), 10) * (y < 0.85 ? 1 : 0);
@@ -51,7 +55,7 @@ export const book: Scene = (x, y, t, light, a) => {
         if (k < 0.12 + 0.78 * len) {
           L =
             right && line === 6
-              ? k < 0.12 + 0.78 * len * Math.min(1, (t * 0.35) % 1.6)
+              ? k < 0.12 + 0.78 * len * write
                 ? 1.08
                 : L * 0.42
               : L * 0.42;

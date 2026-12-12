@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
@@ -85,5 +85,46 @@ describe('CoverCard', () => {
     render(CoverCard, { game: game({ cover }) });
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('get_cover', { id: 'fft' }));
     expect(screen.getByRole('link')).toHaveAttribute('href', '/games/fft');
+  });
+
+  describe('without its own cover', () => {
+    let painted: Uint8ClampedArray[] = [];
+    beforeEach(() => {
+      painted = [];
+      const root = document.documentElement.style;
+      root.setProperty('--night-100', '#0e1530');
+      root.setProperty('--lapis', '#7f8fd6');
+      root.setProperty('--gold', '#d9ae55');
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ({
+        createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
+        putImageData: (img: { data: Uint8ClampedArray }) => painted.push(img.data.slice()),
+      })) as never);
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private cb: ResizeObserverCallback) {}
+          observe(el: Element) {
+            this.cb([{ target: el, contentRect: { width: 180, height: 240 } } as ResizeObserverEntry], this as never);
+          }
+          disconnect() {}
+        },
+      );
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('draws the crest with no gold cell (the hero book is the Library gold)', () => {
+      render(CoverCard, { game: game() });
+      expect(painted.length).toBeGreaterThan(0);
+      const px = painted[painted.length - 1];
+      let lapis = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        expect([px[i], px[i + 1], px[i + 2]]).not.toEqual([0xd9, 0xae, 0x55]);
+        if (px[i] === 0x7f && px[i + 1] === 0x8f && px[i + 2] === 0xd6) lapis++;
+      }
+      expect(lapis).toBeGreaterThan(0);
+    });
   });
 });

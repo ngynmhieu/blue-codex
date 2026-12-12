@@ -96,12 +96,31 @@ describe('BriefPage', () => {
     await fireEvent.click(await screen.findByRole('option', { name: 'Tietra' }));
     await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'zzz' } });
     expect(screen.getByRole('listbox')).toBeInTheDocument();
-    expect(screen.queryByText('Nothing matches “zzz”.')).not.toBeInTheDocument();
+    expect(screen.getByText('Nothing matches “zzz”.')).toBeInTheDocument(); // the hint above the sky
     for (const o of screen.getAllByRole('option')) expect(o).toHaveAttribute('data-dim', 'true');
     expect(screen.getByRole('option', { name: 'Tietra' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: 'Tietra' })).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'List' }));
     expect(screen.getByText('Nothing matches “zzz”.')).toBeInTheDocument();
+  });
+
+  it('keeps only the newest load when replies come back out of order', async () => {
+    const replies: ((b: Brief) => void)[] = [];
+    invokeMock.mockImplementation((cmd: string) =>
+      cmd === 'get_brief' ? new Promise((r) => replies.push(r as (b: Brief) => void)) : Promise.reject(new Error(cmd)),
+    );
+    const { rerender } = render(BriefPage, { id: 'fft' });
+    await rerender({ id: 'other' });
+    await rerender({ id: 'fft' });
+    expect(replies.length).toBe(3);
+    const titled = (title: string): Brief => ({ ...brief, game: { ...brief.game, title } });
+    replies[2](titled('Newest'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Newest' })).toBeInTheDocument();
+    replies[0](titled('Stale'));
+    replies[1](titled('Other'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByRole('heading', { level: 1, name: 'Newest' })).toBeInTheDocument();
+    expect(screen.queryByText('Stale')).not.toBeInTheDocument();
   });
 
   it('filters every part with the search field', async () => {

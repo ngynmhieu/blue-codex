@@ -332,7 +332,7 @@
   .slider { display: flex; flex-direction: column; gap: var(--space-2); }
   .slider span { display: flex; justify-content: space-between; }
   .slider b { color: var(--ink); font-weight: 500; }
-  .slider input { accent-color: var(--gold); }
+  .slider input { accent-color: var(--lapis); }
   .slider input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); overflow: hidden; }
   .seg button { appearance: none; border: 0; background: transparent; color: var(--ink-muted); min-height: 36px; padding: 0 16px; font-family: var(--font-ui); font-stretch: 75%; font-weight: 500; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out); }

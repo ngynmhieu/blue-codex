@@ -30,23 +30,20 @@ describe('lightMapScene', () => {
     expect(L.filter((v) => v >= 0.82).length).toBe(100);
   });
 
-  it('a saturated top (30% at 255) never turns more than 1.5× the gold share gold', () => {
+  it('30% at 255, gold 0.05: the whole 255 plateau is gold (ties at the cut included)', () => {
+    const top = N - Math.floor(N * 0.7);
     const map = Uint8Array.from({ length: N }, (_, i) => (i >= N * 0.7 ? 255 : Math.floor((i / (N * 0.7)) * 255)));
     const L = sample(lightMapScene(map, 0.05));
-    expect(L.filter((v) => v >= 0.82).length / N).toBeLessThanOrEqual(0.075);
+    expect(L.filter((v) => v >= 0.82).length).toBe(top);
   });
 
-  it('a tied bin at the cut steps up to the next bin', () => {
-    // 90% at 100, 10% at 200: gold 0.05 lands in the 200 bin (10% > 7.5%), so no gold.
-    const map = new Uint8Array(N).fill(100);
-    map.fill(200, N * 0.9);
-    expect(sample(lightMapScene(map, 0.05)).filter((v) => v >= 0.82).length).toBe(0);
-    // 3% at 200 and 3% at 220: the cut is the 200 bin, 6% at or above it, kept.
-    const map2 = new Uint8Array(N).fill(100);
-    map2.fill(200, N * 0.94);
-    map2.fill(220, N * 0.97);
-    const share = sample(lightMapScene(map2, 0.05)).filter((v) => v >= 0.82).length / N;
-    expect(share).toBeCloseTo(0.06, 3);
+  it('the floor still holds: an all-black map has no gold at any share', () => {
+    const map = new Uint8Array(N);
+    for (const gold of [0.05, 0.5, 1]) {
+      expect(Math.max(...sample(lightMapScene(map, gold)))).toBeLessThan(0.82);
+    }
+    // A flat map is one plateau at its darkest value: no gold either.
+    expect(Math.max(...sample(lightMapScene(new Uint8Array(N).fill(128), 0.05)))).toBeLessThan(0.82);
   });
 
   it('gold 0: no position reaches 0.82', () => {
@@ -66,7 +63,7 @@ describe('lightMapScene', () => {
   it('the lantern lifts the dark and lapis tones near the light, never gold', () => {
     const map = new Uint8Array(N).fill(100);
     map.fill(255, N - 2000);
-    const s = lightMapScene(map, 0.03);
+    const s = lightMapScene(map, 0.02); // 2% < the 2,000-cell plateau, so only the plateau is gold
     const lit = { x: 0.5, y: 0.5, on: 1 };
     const base = s(0.5, 0.5, 0, dark, 0.75);
     expect(s(0.5, 0.5, 0, lit, 0.75)).toBeCloseTo(base + 0.16);

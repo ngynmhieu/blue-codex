@@ -1,9 +1,9 @@
-import { g2, rnd } from './math';
+import { g2, horizon, rnd } from './math';
 import type { Scene } from './types';
 
-/** A night sky of 46 twinkling stars over a faint horizon glow. */
+/** A night sky of 46 twinkling stars over a black ground with a faint horizon band. */
 export const stars: Scene = (x, y, t) => {
-  let L = 0.05 + 0.14 * (1 - y);
+  let L = horizon(y);
   for (let i = 0; i < 46; i++) {
     const sx = rnd(i);
     const sy = rnd(i + 50);

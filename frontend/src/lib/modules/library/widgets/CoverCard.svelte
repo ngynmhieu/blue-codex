@@ -1,10 +1,21 @@
+<script lang="ts" module>
+  import { crest, withoutGold } from '$lib/shared/dither';
+
+  /**
+   * The default cover of a game without its own: the crest with no gold, so the hero
+   * book stays the Library's one gold thing. One module-level value, so its identity
+   * is stable for the {#key} below.
+   */
+  const quietCrest = withoutGold(crest);
+</script>
+
 <script lang="ts">
-  import { DitherCanvas, crest, type Scene } from '$lib/shared/dither';
+  import { DitherCanvas, type Scene } from '$lib/shared/dither';
   import type { GameSummary } from '../api';
   import { useCover } from './cover.svelte';
 
   /** `scene` is drawn until (or unless) the game's own cover loads. */
-  let { game, scene = crest }: { game: GameSummary; scene?: Scene } = $props();
+  let { game, scene = quietCrest }: { game: GameSummary; scene?: Scene } = $props();
 
   const cover = useCover(
     () => game.id,

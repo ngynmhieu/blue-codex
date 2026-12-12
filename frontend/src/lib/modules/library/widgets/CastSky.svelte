@@ -71,10 +71,11 @@
 </div>
 
 <style>
+  /* A fixed height, not the panel's: stars sit at % positions, so a box that followed
+     the panel beside it would move every star when the selection changes. */
   .sky {
     position: relative;
-    min-height: 560px;
-    height: 100%;
+    height: clamp(560px, 70vh, 720px);
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
@@ -88,11 +89,16 @@
     height: 32px;
     transform: translate(-50%, -50%);
   }
+  /* Each name sits on a flat night chip a little below its star, so the dither never
+     runs through the letters. */
   .name {
     position: absolute;
     left: 50%;
-    top: 100%;
+    top: calc(100% + 4px);
     transform: translateX(-50%);
+    padding: 2px 6px;
+    border-radius: var(--radius-xs);
+    background: var(--night-100);
     white-space: nowrap;
     font-family: var(--font-ui);
     font-stretch: 75%;
@@ -100,11 +106,8 @@
     font-size: 13px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--ink-muted);
-    transition: color var(--dur-hover) var(--ease-out);
+    color: var(--ink);
   }
-  .star:hover .name { color: var(--ink); }
-  .star[aria-selected='true'] .name { color: var(--ink); }
   .star[data-dim='true'] .name { color: var(--ink-faint); }
   .sky:focus-visible .star[aria-selected='true']::after {
     content: '';
@@ -112,8 +115,5 @@
     inset: 0;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-full);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .name { transition: none; }
   }
 </style>
