@@ -43,3 +43,10 @@ pub fn set_cover(state: State<'_, AppState>, id: String, data: Vec<u8>, settings
 pub fn remove_cover(state: State<'_, AppState>, id: String) -> Result<(), String> {
     state.library.remove_cover(&id)
 }
+
+/// Copies a game folder the user picked into the library; returns the new
+/// game id. Errors are sentences for the UI.
+#[tauri::command]
+pub fn import_game(state: State<'_, AppState>, source: String) -> Result<String, String> {
+    state.library.import(std::path::Path::new(&source))
+}

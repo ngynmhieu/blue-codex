@@ -5,6 +5,7 @@
 
 pub mod brief;
 pub mod cover;
+pub mod import;
 
 pub use cover::{CoverSettings, COVER_H, COVER_W};
 pub use brief::{Address, ArcNote, Brief, Chapter, Character, GameInfo, GameSummary, Scene, Term};

@@ -15,6 +15,7 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             app.manage(AppState::new(app_paths(&app.path().app_data_dir()?)));
             Ok(())
@@ -25,6 +26,7 @@ pub fn run() {
             commands::library::get_cover,
             commands::library::set_cover,
             commands::library::remove_cover,
+            commands::library::import_game,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

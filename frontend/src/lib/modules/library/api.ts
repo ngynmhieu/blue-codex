@@ -1,4 +1,5 @@
 // Typed wrappers over backend/crates/blue-codex-app/src/commands/library.rs.
+import { open } from '@tauri-apps/plugin-dialog';
 import { invoke } from '$lib/shared/api';
 
 /** How a game's cover light map was made (see backend library/cover.rs). */
@@ -98,3 +99,12 @@ export const getCover = async (id: string) => new Uint8Array(await invoke<number
 export const setCover = (id: string, data: Uint8Array, settings: CoverSettings) =>
   invoke<void>('set_cover', { id, data: Array.from(data), settings });
 export const removeCover = (id: string) => invoke<void>('remove_cover', { id });
+
+/** Copies a game folder into the library and returns the new game id. */
+export const importGame = (source: string) => invoke<string>('import_game', { source });
+
+/** Opens the system folder picker; null when the user cancels. */
+export async function pickGameFolder(): Promise<string | null> {
+  const picked = await open({ directory: true, multiple: false, title: 'Choose a game folder' });
+  return typeof picked === 'string' ? picked : null;
+}

@@ -98,11 +98,52 @@ sequenceDiagram
   G-->>U: 76,800 bytes
 ```
 
+## Importing a game
+
+The Library's "Add a game" card lets the user pick a folder holding a game
+(`game.json` plus `knowledge/`). The frontend opens the system folder picker
+(`pickGameFolder()` in `library/api.ts`, from `@tauri-apps/plugin-dialog`;
+the capability `dialog:allow-open` allows it) and passes the chosen path to
+`importGame(path)`, which calls the `import_game` command. The logic is
+`GameLibrary::import` in `import.rs`. It checks, in order, and stops at the
+first failure with a sentence the UI shows as is:
+
+| Check | Sentence |
+|---|---|
+| Folder name is a game id (`is_game_id`) | `The folder name "<name>" can't be a game id. Rename the folder to lower-case letters, digits, - or _ (up to 64).` |
+| `game.json` is a file in the folder | `That folder has no game.json, so it is not a game folder.` |
+| `games/<id>` does not exist yet | `A game called "<id>" is already in your library.` |
+| Copy succeeds | `Could not copy the game: <reason>` |
+
+The game id is the source folder's name. The copy goes into
+`games/.import-<id>` (symlinks are skipped) and is then renamed to
+`games/<id>`, so the library never holds a half-copied game; on any error the
+temp folder is removed. `list()` ignores `.import-*` because a dot is not a
+valid game id character. An existing game is never overwritten.
+
+```mermaid
+sequenceDiagram
+  participant A as Add a game card (library api.ts)
+  participant D as system folder dialog
+  participant C as app: import_game
+  participant G as core: GameLibrary::import
+  participant F as games/
+  A->>D: pickGameFolder()
+  D-->>A: path (or null: cancelled, stop)
+  A->>C: invoke("import_game", { source })
+  C->>G: import(source)
+  G->>G: check name, game.json, id not taken
+  G->>F: copy into .import-<id>
+  G->>F: rename to <id> (on error: remove .import-<id>)
+  G-->>A: new game id, or an error sentence
+```
+
 ## Structure
 
 ```
 blue-codex-core/src/library/         (logic, no Tauri)
 ├─ mod.rs        games_dir(app_data_dir), is_game_id, GameLibrary { list, brief }
+├─ import.rs     GameLibrary { import }: checks, copy to .import-<id>, rename
 ├─ cover.rs      CoverSettings, COVER_W/COVER_H, GameLibrary { cover_settings,
 │                get_cover, set_cover, remove_cover }: validation + atomic files
 └─ brief.rs      the file shapes: GameInfo, Character, ArcNote, Address, Term,
@@ -112,7 +153,7 @@ blue-codex-core/src/library/         (logic, no Tauri)
 blue-codex-app/src/commands/library.rs   (Tauri layer)
                  list_games → GameList { dir, games }, get_brief(id) → Brief,
                  get_cover(id) → bytes, set_cover(id, data, settings),
-                 remove_cover(id)
+                 remove_cover(id), import_game(source) → new game id
 ```
 
 ## Notes
@@ -127,7 +168,8 @@ blue-codex-app/src/commands/library.rs   (Tauri layer)
   vanishing.
 - **Tolerant format.** Optional fields may be left out and extra keys (such as
   `_about`) are ignored, so a hand-written or model-written Brief loads.
-- **Getting a Brief in.** The app reads only the app data folder. Copy
-  `data\games\<id>` there from a PowerShell opened from the Start menu (a
+- **Getting a Brief in.** The app reads only the app data folder. The
+  "Add a game" card imports a folder into it (see "Importing a game");
+  by hand, copy `data\games\<id>` there from a PowerShell opened from the Start menu (a
   shell inside the Claude app writes into its own redirected AppData).
 - Tests build their own game folders in a temp dir; no personal data.
