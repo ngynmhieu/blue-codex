@@ -31,7 +31,7 @@ boundary between modules, or reverses an earlier record.
 | [0009](0009-personal-data-stays-out-of-the-repo.md) | Personal data and binaries stay out of the repo | Accepted |
 | [0010](0010-feature-modules-frontend-backend.md) | Feature modules on both sides, with docs per module | Accepted; backend layout superseded by 0018 |
 | [0011](0011-tauri-commands-and-events.md) | The UI talks to Rust through Tauri commands and events | Accepted |
-| [0012](0012-visual-style.md) | Night-blue and gold design system with dithered imagery | Accepted |
+| [0012](0012-visual-style.md) | Night-blue and gold design system with dithered imagery | Accepted; extended by 0024 |
 | [0013](0013-phone-photo-over-lan.md) | Phase 1 input is a phone photo over the home LAN | Superseded by 0022 |
 | [0014](0014-automatic-knowledge-no-review-step.md) | Knowledge is built automatically, with no review step | Superseded by 0019 and 0020 |
 | [0015](0015-corrections-mark-glosses-stale.md) | Corrections are stored as examples and mark glosses stale | Superseded by 0020 |
@@ -43,3 +43,4 @@ boundary between modules, or reverses an earlier record.
 | [0021](0021-agent-server-in-the-app.md) | The agent reaches Blue Codex through an MCP server inside the app, with a relay | Accepted (planned) |
 | [0022](0022-capture-card-in-the-app-window.md) | Play shows the capture card in the app window, with subtitles over the picture | Accepted (planned) |
 | [0023](0023-windows-ocr-first.md) | OCR with the Windows built-in engine first, behind a swappable engine | Accepted (planned) |
+| [0024](0024-live-dither-and-poster-covers.md) | Live dither engine, one app frame, covers stored as light maps from uploaded posters | Accepted |

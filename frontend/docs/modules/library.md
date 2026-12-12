@@ -5,8 +5,15 @@
 - **Library** (`/`): the hero, then the **shelf**: one `CoverCard` per game in
   the games folder (3:4 dithered cover, status, title, a progress meter at 0%
   and the size of its Brief as "N characters · N terms · N scenes"). The whole
-  card is one link to the Brief and lifts 6px on hover or focus. A game whose
-  files cannot be read shows "Cannot read" and the reason. The last tile is a
+  card is one link to the Brief and lifts 6px on hover or focus. The status
+  label above the title is one of three, picked in this order:
+  - **Cannot read** (in `--warn`, with the reason under the title): the game
+    has an `error`;
+  - **No Brief yet**: no error and all three counts (characters, terms,
+    scenes) are zero, i.e. the game folder exists but has no Brief;
+  - **Brief ready** (a lapis diamond, then the label in muted ink, never
+    gold: the screen's gold is not spent on status): anything else.
+  The last tile is a
   dashed "Add a game" card naming the folder to copy a game into (with a
   headline when the shelf is empty).
   - The hero art is two stacked `DitherCanvas` boxes (depth motion): a far

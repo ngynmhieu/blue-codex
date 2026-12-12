@@ -6,6 +6,7 @@ Lists the games in the app data folder and reads one game's **Brief**: the
 game card, the Cast (who's who and their Vietnamese forms of address), the
 Glossary (fixed renderings) and the Story (scenes in play order). The Brief
 is written outside the app for now (ADR-0019); this module only reads it.
+The one thing the app writes here is a game's cover (see "The cover").
 The UI is `frontend/src/lib/modules/library` (the Library page and the Brief
 page).
 
@@ -15,13 +16,13 @@ A game is a folder `games/<id>/` under `%APPDATA%\dev.hieu.bluecodex\`
 ```
 games/<id>/
 ├─ game.json                 title, card, register, created, source_document, brief_by
-└─ knowledge/
-   ├─ characters.json        { characters: [ { name, aliases, description, arc[], addresses[] } ] }
-   ├─ terms.json             { terms: [ { en, vi, kind?, note? } ] }
-   ├─ summaries.json         { chapters: [ { id, title, story_so_far, scenes[ {id, title, summary} ] } ] }
-   └─ examples.json          optional style examples { examples: [ { en, vi, note? } ] }
-├─ cover.bin                 optional: the cover light map, 240×320 bytes, one per pixel, row by row
-└─ cover.json                optional: the settings it was made with (CoverSettings)
+├─ knowledge/
+│  ├─ characters.json        { characters: [ { name, aliases, description, arc[], addresses[] } ] }
+│  ├─ terms.json             { terms: [ { en, vi, kind?, note? } ] }
+│  ├─ summaries.json         { chapters: [ { id, title, story_so_far, scenes[ {id, title, summary} ] } ] }
+│  └─ examples.json          optional style examples { examples: [ { en, vi, note? } ] }
+├─ cover.bin                 optional, written by the app: the cover light map, 240×320 bytes, row by row
+└─ cover.json                optional, written by the app: the settings it was made with (CoverSettings)
 ```
 
 `examples.json` is optional style examples written with the Brief. The
@@ -45,8 +46,8 @@ sequenceDiagram
   L->>B: user clicks Open Brief → /games/<id>
   B->>C: invoke("get_brief", { id })
   C->>G: brief(id)
-  G->>F: game.json + knowledge/*.json
-  G-->>B: Brief { game, characters, terms, chapters } or an error sentence
+  G->>F: game.json + knowledge/*.json + cover.json (settings, if valid)
+  G-->>B: Brief { game, characters, terms, chapters, cover } or an error sentence
 ```
 
 ## The cover
@@ -67,7 +68,12 @@ settings so the editor can reopen the cover as it was left:
 
 `set_cover` refuses a map of the wrong size or settings out of range with a
 sentence, and writes nothing. It writes `cover.bin.tmp` and `cover.json.tmp`,
-then renames both over the old files, so a crash leaves the old cover or none.
+then renames each over the old file. Each file is therefore never half-written,
+but the two renames are not one atomic step: a crash between them can pair a
+new map with the old settings (the cover then draws with the wrong gold or
+pixel size until it is set again), or, for a first cover, leave a map with no
+settings, which reads as no cover. A failed write removes the temp files and
+changes nothing.
 `list()` and `brief()` fill `cover` with the settings only when both files are
 there, the JSON is valid and `cover.bin` is exactly 76,800 bytes; otherwise
 `cover` is `null` and the game still lists normally.
@@ -111,8 +117,10 @@ blue-codex-app/src/commands/library.rs   (Tauri layer)
 
 ## Notes
 
-- **The Brief is read-only; the cover is not.** Editing the Vietnamese choices from the app is the next step;
-  until then Hieu edits the JSON files and reopens the page.
+- **The Brief is read-only; the cover is not.** Editing the Vietnamese
+  choices from the app is the next step; until then Hieu edits the JSON files
+  and reopens the page. Only the app writes a cover (through `set_cover`), never
+  a script, because of the AppData trap below.
 - **Missing vs broken.** A missing knowledge file is an empty part (a game can
   exist before its Brief). A file that does not parse is an error naming the
   file; in the list such a game still shows, with its error, instead of

@@ -19,12 +19,21 @@ description: Use when building or restyling any Blue Codex screen or component �
 5. Fonts by role: display = Cormorant Garamond, UI = Mona Sans at
    `font-stretch: 75%` for labels and buttons, Vietnamese reading = Literata,
    paths/URLs only = JetBrains Mono. **Never** a terminal or monospace look.
-6. Motion: 150 ms hovers (`--dur-hover`), 700 ms reveals (`--dur-reveal`).
-   Visible gold focus outline on everything interactive.
-7. Imagery: dithered (8×8 Bayer, three tones: deep blue, lapis, gold).
-   Read `frontend/docs/dithering_guidelines.md` and use the generators in
-   `tools/dither/` before drawing anything; never substitute photos,
-   gradients or another dither.
-8. Look at it: run `npm run dev` (or Vite alone with `npm run dev -w frontend`
+6. Motion: 150 ms hovers (`--dur-hover`), 700 ms reveals (`--dur-reveal`),
+   plus only the four named motions: Lantern (`lantern` on `DitherCanvas`),
+   Threshold (the layout's `ThresholdOverlay`, never per page), Gloss
+   (`shared/ui/Gloss`) and Depth (far layer cell 4, near layer cell 3).
+   Never particle effects. Visible gold focus outline on everything
+   interactive. Respect `prefers-reduced-motion`.
+7. Frame: every route wraps its page in `shared/ui/PageShell` (`wide` for the
+   Brief); the TopBar is in the layout. **One gold thing per screen**
+   (exempt: the brand diamond and an uploaded cover); status labels stay
+   muted, art that must not compete goes through `withoutGold`.
+8. Imagery: dithered (8×8 Bayer, three tones: deep blue, lapis, gold), drawn
+   live with `DitherCanvas` and a scene from `shared/dither/scenes`, not
+   shipped as a PNG. Read `frontend/docs/dithering_guidelines.md` (the engine,
+   the scene contract) and the generators in `tools/dither/` before drawing
+   anything; never substitute photos, gradients or another dither.
+9. Look at it: run `npm run dev` (or Vite alone with `npm run dev -w frontend`
    for pure UI) and take a screenshot before calling it done. Hieu cares a
    lot about design: show, don't describe.

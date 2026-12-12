@@ -134,7 +134,7 @@ flowchart LR
 |---|---|---|---|---|
 | `lib.rs`, `state.rs` | app | built | Tauri builder, window, `AppState`, `AppPaths`, command registration | [backend_guidelines](../backend/docs/backend_guidelines.md) |
 | `commands/library.rs` | app | built | The Library's commands (thin) | [library](../backend/docs/modules/library.md) |
-| `library` | core | built (read-only) | The games folder and each game's Brief: list games, read one Brief (ADR-0016, ADR-0019) | [library](../backend/docs/modules/library.md) |
+| `library` | core | built | The games folder and each game's Brief (read-only): list games, read one Brief; plus each game's cover light map, the one thing the app writes (ADR-0016, ADR-0019, ADR-0024) | [library](../backend/docs/modules/library.md) |
 | translation store | core | planned | Each script line with its Vietnamese and status, missed lines; SQLite per game (ADR-0016, ADR-0020) | — |
 | `agent` | core + app | planned | The agent server: batches with context, checks on submit, progress; the `--mcp` relay (ADR-0021) | — |
 | `ocr` | core | planned | Read the dialogue-box cut-out; Windows OCR behind a swappable engine (ADR-0023) | — |
@@ -145,8 +145,8 @@ flowchart LR
 | Component | Status | Responsibility | Doc |
 |---|---|---|---|
 | `routes/` | built | URLs only; each page mounts one module page | [frontend_guidelines](../frontend/docs/frontend_guidelines.md) |
-| `lib/app/` | built | Shell: TopBar (Library, Play), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
-| `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
+| `lib/app/` | built | Shell: TopBar (brand, Library, Play, status slot), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
+| `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes; `dither/` (the live Canvas 2D art engine, scenes and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `Gloss`) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
 | `lib/modules/library` | built | Library (`/`): game cards with their covers; Brief (`/games/<id>`): Cast, Glossary, Story with search, and the cover editor (poster → dithered light map, the only thing the UI writes) | [library](../frontend/docs/modules/library.md) |
 | `lib/modules/play` | placeholder | Play (`/play`); planned: capture video, scaling, subtitle overlay, box watcher | — |
 
@@ -217,7 +217,7 @@ the game page, and Play sends each subtitle with its timings to the window.
 **Brief (built, outside the app).** Claude reads a game's whole script and
 writes its Brief (Cast with forms of address, Glossary, Story) as JSON files
 under `data/games/<id>/` (ADR-0019); Hieu may correct them. Copied into the
-app data folder (`games/<id>/`), the Brief is shown read-only: Library → Open
+app data folder (`games/<id>/`), the Brief is shown read-only (the cover is the only thing the app writes): Library → Open
 Brief (`list_games`, `get_brief`). The format is in `tools/brief/README.md`.
 
 **Cover (built).** On the Brief page, Set cover opens the cover editor: Hieu

@@ -1,6 +1,6 @@
 # Blue Codex · Dithering style guide
 
-Dithered imagery is the signature look of Blue Codex, and Hieu explicitly loves it. Every picture in the app (hero, feature art, empty states, game covers we draw ourselves) follows this guide. Do not substitute photos, gradients, 3D renders, AI-generated illustrations, or a different dither (Floyd–Steinberg, halftone dots, noise) without asking Hieu.
+Dithered imagery is the signature look of Blue Codex, and Hieu explicitly loves it. Every picture in the app (hero, feature art, empty states, game covers we draw ourselves) follows this guide. Do not substitute photos, gradients, 3D renders, AI-generated illustrations, or a different dither (Floyd–Steinberg, halftone dots, noise) without asking Hieu. In the app the art is **live**: drawn on a canvas by the engine in section 5 (ADR-0024), not shipped as PNG files.
 
 Generators and reference images live at the repo root in `tools/dither/` (outside `frontend/`, because they are design tools, not app code). Reference images: `tools/dither/examples/`. Look at `hero-codex.png` and the `art-*.png` files before making anything new.
 
@@ -68,8 +68,51 @@ To make a new picture: copy `small_art.py`, add a function that returns a bright
 
 ## 5. In the app (Svelte)
 
+### The engine
+
+Static art is no longer shipped as PNG: every picture in the app is a **scene**
+drawn live by `DitherCanvas`. This replaces the earlier "ship the PNG" rule.
+
+```mermaid
+flowchart LR
+  subgraph shared/dither
+    P[palette.ts<br/>reads CSS tokens] --> D[DitherCanvas.svelte<br/>fills ImageData, one pixel per cell]
+    S[scenes/*.ts and<br/>lightmap.ts: Scene] --> D
+    B[bayer.ts<br/>8x8 matrix, tone] --> D
+    C[cells.ts<br/>whole device px per cell] --> D
+    E[engine.ts<br/>one loop, 30 fps,<br/>skips off screen, still when<br/>reduced motion] <--> D
+  end
+  D --> LIB[Library: hero book and stars,<br/>CoverCard]
+  D --> BRIEF[Brief: header cover, CastSky]
+  T[threshold.ts<br/>coverAmount] --> TO[app/ThresholdOverlay.svelte<br/>in the layout] --> ALL[every route change]
+  G[ui/Gloss.svelte<br/>uses bayer, cells, palette] --> BRIEF
+```
+
+**The scene contract.** A `Scene` is a function
+`(x, y, t, light, aspect) => L`:
+
+- `x`, `y` in 0..1 across and down the canvas (the centre of a cell);
+- `t` the time in seconds (only twinkling scenes use it);
+- `light` the eased pointer light `{ x, y, on }`, which only a `lantern` canvas
+  moves; a scene may brighten near it and must never push the gold area;
+- `aspect` is width over height, so a circle stays round;
+- it returns brightness `L`: 0..0.5 dark to lapis, 0.5..1 lapis to gold,
+  above 1 clips to gold, **below 0 means transparent** (the box shows through).
+
+A scene must be pure and cheap (it runs once per cell per frame). Put shared
+maths in `scenes/math.ts`, export the scene from `scenes/index.ts`, and add a
+test for anything with logic.
+
+**When a canvas redraws:** the engine redraws a canvas every frame only while
+it is `animated`. A `lantern` canvas counts as animated only while its light is
+still easing (the pointer moved or left); once it settles, the loop stops
+drawing it. A canvas with neither flag is drawn once, again when its box is
+resized, and again whenever its `scene` prop changes (so a new selection shows
+even under reduced motion). `cellPx`, `lantern` and `ground` are read when the
+canvas mounts, so key the canvas on the scene when they must change.
+
 - **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (3 or 4 device pixels per cell), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
-- **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`); the palette is read from the tokens by `palette.ts`. A canvas with neither `lantern` nor `animated` is drawn once, and again on resize and whenever its `scene` prop changes (so a new selection shows even under reduced motion); a lantern canvas animates only while its light is still easing.
+- **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`); the palette is read from the tokens by `palette.ts`. When a canvas redraws is in "The engine" above.
 - **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with.
 - The PNGs `hero-codex.png` and `art-gem.png` are no longer shipped in `static/art/`; the live scenes `book` and `gem` replaced them. The generators in `tools/dither/` remain the reference for new scenes.
 - Art panels use `--radius-sm` and the dark tone as their background, so edges never flash white while loading.
@@ -146,3 +189,11 @@ flowchart LR
 - No fourth colour, no white, no gradients behind or over the art.
 - Don't use gold for large areas; it is the accent.
 - Don't dither text or UI. Dithering is for imagery only.
+- **No particle effects:** no scattering pixels, no dust that gathers on
+  scroll, no cells that fly about. Hieu tried it in a mockup and rejected it
+  ("so ugly", ADR-0024). Motion is the lantern, the Threshold wipe, the gloss
+  and slow twinkle, nothing else.
+- Don't make a second gold thing on a screen (see
+  [styling_guidelines.md](styling_guidelines.md#one-gold-thing-per-screen)); wrap art that
+  must not compete in `withoutGold`.
+- Don't ship a poster, or keep one: a cover stores only its light map.

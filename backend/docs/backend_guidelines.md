@@ -64,7 +64,7 @@ backend/
    │  ├─ Cargo.toml
    │  └─ src/
    │     ├─ lib.rs               declares the modules: library
-   │     └─ library/             GameLibrary: the games folder, each game's Brief (read-only)
+   │     └─ library/             GameLibrary: the games folder, each game's Brief (read-only) and its cover (`cover.rs`, written by the app)
    └─ blue-codex-app/            binary — the Tauri app
       ├─ Cargo.toml  build.rs    tauri-build runs at compile time
       ├─ tauri.conf.json         window and installer settings (dragDropEnabled: false, so file drops reach the page)

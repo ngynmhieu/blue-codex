@@ -56,3 +56,10 @@ Copy-Item -Recurse data\games\fft "$env:APPDATA\dev.hieu.bluecodex\games\fft"
 ```
 
 After editing the Brief, copy it again and reopen the Brief page.
+
+**Covers are not part of the Brief files.** A game's cover is set in the app
+(Brief page, Set cover: drop a poster, crop, adjust, Save), which writes
+`cover.bin` and `cover.json` into the game's folder in the app data folder.
+Do not write them by hand or copy a poster in, and leave them alone when you
+update a Brief (the Brief files are `game.json` and `knowledge/`). The poster
+itself is never kept, only a small greyscale map of it.

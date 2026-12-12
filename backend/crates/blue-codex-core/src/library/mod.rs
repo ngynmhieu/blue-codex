@@ -1,7 +1,7 @@
 //! The user's games: one folder per game under the app data dir
-//! (`games/<id>/`, ADR-0016), each holding its Brief (ADR-0019). Read-only
-//! for now: the Library lists the games and the Brief page shows one. A
-//! game may also carry a cover light map (`cover.rs`).
+//! (`games/<id>/`, ADR-0016), each holding its Brief (ADR-0019). The Brief is
+//! read-only: the Library lists the games and the Brief page shows one. The
+//! one thing this module writes is a game's cover light map (`cover.rs`).
 
 pub mod brief;
 pub mod cover;

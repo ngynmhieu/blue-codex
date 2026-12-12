@@ -29,9 +29,55 @@ copy in the app.
    - `--font-read` (Literata): Vietnamese reading text.
    - `--font-code` (JetBrains Mono): file paths and URLs only.
 5. **Motion:** `--dur-hover` (150 ms) with `--ease-out` for hovers,
-   `--dur-reveal` (700 ms) with `--ease-reveal` for reveals.
+   `--dur-reveal` (700 ms) with `--ease-reveal` for reveals. Beyond those,
+   only the four motions below exist; do not add a fifth.
 6. **Contrast:** lines that carry meaning use `--line-strong` (3:1 or better).
    Focus is always visible: `outline: 2px solid var(--gold)`.
+7. **Surfaces:** flat night grounds and 1 px lapis lines. No gradients, glass
+   or shadows inside the app. Dithered art and UI are never mixed: text is
+   never dithered.
+8. **One gold thing per screen** (see below).
+9. **Every page sits in `PageShell`** and starts from the shared classes and
+   the dither engine; a new screen should not need anything invented.
+
+## One gold thing per screen
+
+Gold marks the single thing the eye should land on: the selected star on the
+Brief, the current subtitle in Play (later), the active tab. Everything else
+stays night, lapis and ink. Exemptions: the brand diamond in the TopBar, and
+an uploaded cover (artwork Hieu chose; gold is its brightest 5%). So:
+
+- Card status labels are muted ink with a lapis diamond, never gold.
+- The fallback crest in the Brief header is drawn with `withoutGold(crest)`.
+- On the Brief the selected star is the gold thing; it keeps its gold when
+  Find dims it. The Cast panel's Gloss belongs to that same selection.
+- The TopBar's active-tab underline and the gold focus outline are chrome and
+  count as the system's own marks, not a screen's gold thing.
+
+## The four motions
+
+Each has one job. All of them stop under `prefers-reduced-motion` (art is
+drawn once, the page swap is instant, the gloss appears whole).
+
+| Motion | What it does | Where | Code |
+|---|---|---|---|
+| **Lantern** | The art's light follows the pointer (or keyboard focus) softly, then eases back to rest | Hero, covers, portraits | `lantern` prop of `DitherCanvas` |
+| **Threshold** | One page hands over to the next through the Bayer pattern: night cells cover the old page left to right (225 ms), then uncover the new one (225 ms) | Every route change; the only page transition | `app/ThresholdOverlay.svelte`, `shared/dither/threshold.ts` |
+| **Gloss** | A dithered gold rule draws itself under the line that matters, from the centre out, in 900 ms | The selected character on the Brief; the current subtitle in Play | `shared/ui/Gloss.svelte` |
+| **Depth** | Far layers dither with bigger pixels (cell 4) than near ones (cell 3) | Heroes, where a scene has a background and a subject | two stacked `DitherCanvas` boxes |
+
+Slow twinkle (the stars) is the only other motion that runs without input.
+
+## Shared building blocks
+
+Code in `src/lib/shared/ui/` and `src/lib/app/`:
+
+| Piece | Use |
+|---|---|
+| `PageShell` | Wraps every route's page: centred, max 1280 px (`wide`: 1440), side padding `--space-12`. Pages add no horizontal padding of their own. It does not run the page transition (the layout's `ThresholdOverlay` does, because it must outlive the page being left) |
+| `Gloss` | The gold rule under the line that matters (`active` turns it on) |
+| `TopBar` (`lib/app/`) | Brand diamond, Library and Play tabs, an optional status slot on the right (one `.bc-status`) |
+| `DitherCanvas` (`shared/dither/`) | All live imagery; see the dithering guide |
 
 ## Tokens at a glance
 
@@ -43,7 +89,7 @@ copy in the app.
 
 ## Shared classes
 
-`bc-label` (`--gold`), `bc-btn` (`--primary`, `--outline`, `--ghost`,
+`bc-label` (lapis; `--gold` modifier), `bc-btn` (`--primary`, `--outline`, `--ghost`,
 `--inverse`), `bc-tabs` + `bc-tab` (`aria-selected`), `bc-status`
 (`data-state="ok|warn|off"`), `bc-field`, `bc-line` (`--quiet`), `bc-drop`,
 `bc-feature`, `bc-faq`, `bc-reveal`.

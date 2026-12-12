@@ -13,14 +13,18 @@ frontend/
 ├─ docs/                     this file, styling_guidelines.md, modules/<feature>.md
 ├─ src/
 │  ├─ routes/                URLs only: each +page.svelte mounts one module page
-│  │  ├─ +layout.svelte      global CSS + TopBar + ThresholdOverlay
+│  │  ├─ +layout.svelte      global CSS + TopBar + ThresholdOverlay + guardFileDrops
 │  │  ├─ +page.svelte        → library (the Library page)
 │  │  ├─ games/[id]/         → library (the Brief page)
 │  │  └─ play/               → play (placeholder)
 │  └─ lib/
-│     ├─ app/                app shell: TopBar, ThresholdOverlay, fileDrop (and later global stores, status)
+│     ├─ app/                app shell: TopBar (brand, tabs, status slot), ThresholdOverlay
+│     │                      (the page transition), fileDrop (and later global stores, status)
 │     ├─ shared/             business-agnostic: api helpers, styles, dither engine, generic ui
 │     │  ├─ api/             invoke/listen re-exports, errorText
+│     │  ├─ dither/          the live art engine: DitherCanvas, engine (one loop), bayer, palette,
+│     │  │                   cells, scenes/ (book, gem, crest, stars, sky, withoutGold),
+│     │  │                   convert + lightmap (poster covers), threshold (page wipe maths)
 │     │  ├─ ui/              PageShell (page width + padding), Gloss (gold rule)
 │     │  └─ styles/          tokens.css, components.css (bc-*), app.css
 │     └─ modules/<feature>/  one vertical slice per feature
@@ -46,7 +50,10 @@ frontend/
    routes via `pages/index.ts`. This keeps modules from importing each other's
    screens and avoids import cycles.
 5. **Dependency direction:** `routes → modules → shared`, `app → shared`.
-   `shared/` never imports from `modules/` or `app/`.
+   `shared/` never imports from `modules/` or `app/`. The dither engine is in
+   `shared/` so any module can draw art; a feature's own scene (the Cast sky's
+   layout in `widgets/sky.ts`) stays in the module and hands plain data to the
+   shared `skyScene`.
 6. **Talking to Rust:** every command goes through a typed wrapper in the
    module's `api.ts` (`invoke<T>('command_name', args)`). Field names stay
    snake_case, matching the Rust structs. Show errors with `errorText(e)` next
@@ -68,6 +75,8 @@ npm run dev       # Vite alone on :1420 (no Rust; use the root `npm run dev` for
 
 Every route wraps its page in `shared/ui/PageShell` (max 1280 px, 1440 with `wide`,
 side padding `--space-12`); pages themselves add no horizontal page padding.
+`PageShell` owns only width and padding. The page transition is not in it,
+because it has to outlive the page being left (ADR-0024).
 `+layout.svelte` mounts `app/TopBar` (brand, Library, Play, optional status) and
 `app/ThresholdOverlay`, a full-window canvas that wipes between pages through the Bayer
 pattern (`shared/dither/threshold.ts`, `coverAmount`) using SvelteKit's `onNavigate`.
