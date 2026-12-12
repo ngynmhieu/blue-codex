@@ -113,7 +113,10 @@ flowchart TB
   SvelteKit's own scroll reset only knows the window (back and forward do not
   restore the old position), and focuses it (`tabindex="-1"`, no focus ring,
   `preventScroll`), so PageDown, Space and the arrow keys scroll the page at
-  start-up and after a title-bar link was clicked. A full-height layout measures from under the bar:
+  start-up and after a title-bar link was clicked. Because the layout focuses
+  `.content` in its `afterNavigate`, a page that wants to focus one of its own
+  fields on arrival must do it after that (in its own `afterNavigate`, or
+  after `await tick()`); focus set in `onMount` is taken back by the layout. A full-height layout measures from under the bar:
   `calc(100vh - var(--titlebar-h))`.
 - **`shared/ui/easedWheel.ts`** (`easeWheel(el)`, returns a detach function)
   makes a mouse-wheel notch glide: it adds the notch (lines count 40 px) to a

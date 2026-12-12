@@ -31,8 +31,8 @@ export function devIconWriter() {
     name: 'blue-codex-dev-icon-writer',
     apply: 'serve',
     configureServer(server) {
-      // The dev server's own addresses. Host and Origin must both be one of these, so a
-      // web page (even one whose DNS name was rebound to 127.0.0.1) cannot write icons.
+      // The dev server's own addresses. Host, and Origin when sent, must be one of these, so
+      // a web page (even one whose DNS name was rebound to 127.0.0.1) cannot write icons.
       const port = server.config.server.port ?? 1420;
       const own = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
       if (process.env.TAURI_DEV_HOST) own.add(`${process.env.TAURI_DEV_HOST}:${port}`);

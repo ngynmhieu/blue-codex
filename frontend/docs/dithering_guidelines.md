@@ -279,7 +279,9 @@ chrome, exempt from the one-gold-thing rule.
   was blocked, so the look Hieu approved was drawn in Georgia, whose B is
   larger. Cormorant's B at 41 px matches it (about 24 units wide, 26 tall)
   and still clears the cover's edges by at least 4 units (about 8 at the
-  top), which `logo.test.ts` checks from those glyph measurements.
+  top), which `logo.test.ts` checks from those glyph measurements (taken in
+  the app's WebView with `measureText`: the 600 B at 32 px is 18.6 wide with
+  a 20 px ascent, scaled by 41/32).
 - **Parts:** `rasterizeLogoParts(size)` draws the shapes into an offscreen
   canvas 8 times the grid, each part in its own key colour (painted cover,
   page block, ribbon, letter, so later ones lie on top), and gives each cell

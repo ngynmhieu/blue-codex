@@ -17,9 +17,10 @@ picture drawn in the browser.
 ## Decision
 
 1. **Folder picker through the official Tauri dialog plugin.** The app crate
-   depends on `tauri-plugin-dialog`, the frontend on
-   `@tauri-apps/plugin-dialog` (which also brings `tauri-plugin-fs` and the
-   `rfd` dialog crate as its own dependencies). The capability
+   depends on the Rust crate `tauri-plugin-dialog` (which brings
+   `tauri-plugin-fs` and the `rfd` dialog crate as its own dependencies), the
+   frontend on the npm package `@tauri-apps/plugin-dialog` (only the JS
+   bindings). The capability
    `dialog:allow-open` is added to `capabilities/default.json`; nothing else
    of the plugin is allowed. The picker returns a **path**, and only the path
    crosses to Rust.
