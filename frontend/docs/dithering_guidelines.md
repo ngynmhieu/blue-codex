@@ -231,7 +231,7 @@ rest of the picture.
   the right, the second right line the Vietnamese translation of the first,
   in gold. Generic text about the app, never game script.
 - **`rasterizePageText(lines, book)`** draws them: left lines start at
-  u = −0.74, right lines at u = 0.14, baselines at r = 0.10 + row·0.085
+  u = −0.80, right lines at u = 0.14, baselines at r = 0.10 + row·0.085
   (`lineOrigin(line, size)` gives the point in mask pixels), in `700` weight
   Cormorant Garamond (bundled in `app.css` for this). The approved mockup was
   drawn in Georgia 700 because its web font was blocked; Hieu kept Cormorant,
@@ -248,9 +248,11 @@ rest of the picture.
   sharp as the cells can show them; a fixed mask would be blurry when large
   and waste memory when small. So rebuild it (and hand a new
   `codexPage(text, half)` to the canvas) when the book or the hero resizes.
-  At the 960 px minimum window the column is 864 px, so the left page's two
-  longest lines (about 320 px at 28 px) end at the gutter itself, in its
-  shadow; from about 1050 px wide they clear it.
+  The left start is −0.80 (not −0.74) for the smallest window: at the 960 px
+  minimum the column is 864 px, and the left page's two longest lines (about
+  320 px at 28 px) end at u ≈ −0.05, short of the gutter (at −0.74 they ran
+  into it). Being in u, the start stays inside the stacked page edges
+  (|u| > 0.965) at every width.
 - **Fonts must be loaded first:** a canvas does not wait for web fonts, so
   call it after `document.fonts.load(...)` for the 700 face, passing the text
   as the second argument (the face is split into latin and vietnamese files and

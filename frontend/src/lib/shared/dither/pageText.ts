@@ -42,8 +42,13 @@ export const PAGE_LINES: PageLine[] = [
 /** Page space only reaches half way down the page; the text sits in that top half. */
 const RMAX = 0.5;
 
-/** Where a line starts across the spread: the left page's margin, or just past the gutter. */
-const START_U = { left: -0.74, right: 0.14 } as const;
+/**
+ * Where a line starts across the spread: the left page's margin, or just past the
+ * gutter. The left start is far enough out that at the 960 px minimum window (an 864 px
+ * book) the longest left line ends at u ≈ −0.05, short of the gutter, and still inside
+ * the stacked page edges (|u| > 0.965) at any width.
+ */
+const START_U = { left: -0.8, right: 0.14 } as const;
 
 /** Baseline of row 0, and the step between rows, in r. */
 const ROW0_R = 0.1;

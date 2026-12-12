@@ -31,8 +31,12 @@ describe('rasterizePageText', () => {
 
   it('places each line at its page margin and row baseline', () => {
     const size = maskSize({ width: 1120, height: 440 }); // 1120 × 185
-    // Left lines start at u = -0.74, right lines at u = 0.14; baselines at r = 0.10 + row·0.085.
-    expect(lineOrigin({ text: '', side: 'left', row: 0 }, size)).toEqual({ x: 145.6, y: 37 });
+    // Left lines start at u = -0.80, right lines at u = 0.14; baselines at r = 0.10 + row·0.085.
+    const left = lineOrigin({ text: '', side: 'left', row: 0 }, size);
+    expect(left.x).toBeCloseTo(112);
+    expect(left.y).toBe(37);
+    // The left start stays inside the stacked page edges (|u| > 0.965) at any book width.
+    expect(112 / 1120).toBeGreaterThan((1 - 0.965) / 2);
     const right = lineOrigin({ text: '', side: 'right', row: 3 }, size);
     expect(right.x).toBeCloseTo(638.4);
     expect(right.y).toBeCloseTo(131.35);
