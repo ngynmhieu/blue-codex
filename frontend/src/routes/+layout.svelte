@@ -3,13 +3,24 @@
   import TopBar from '$lib/app/TopBar.svelte';
   import ThresholdOverlay from '$lib/app/ThresholdOverlay.svelte';
   import { page } from '$app/state';
+  import { afterNavigate } from '$app/navigation';
   import { onMount } from 'svelte';
   import { guardFileDrops } from '$lib/app/fileDrop';
+  import { easeWheel } from '$lib/shared/ui/easedWheel';
 
   let { children } = $props();
 
+  /** The one scroll area: everything under the title bar. The window itself never scrolls. */
+  let content: HTMLDivElement;
+
   // A file dropped outside a drop box must not replace the app (see lib/app/fileDrop.ts).
   onMount(() => guardFileDrops());
+  // Mouse-wheel notches glide instead of jumping (see lib/shared/ui/easedWheel.ts).
+  onMount(() => easeWheel(content));
+
+  // The window no longer scrolls, so SvelteKit's own scroll handling (reset to the top,
+  // restore on back/forward) misses the content box: every new page starts at its top.
+  afterNavigate(() => content?.scrollTo(0, 0));
 
   const active = $derived.by(() => {
     const p = page.url.pathname;
@@ -18,6 +29,15 @@
   });
 </script>
 
-<TopBar {active} />
-{@render children()}
+<div class="frame">
+  <TopBar {active} />
+  <div class="content" bind:this={content}>
+    {@render children()}
+  </div>
+</div>
 <ThresholdOverlay />
+
+<style>
+  .frame { display: flex; flex-direction: column; height: 100vh; }
+  .content { flex: 1; min-height: 0; overflow-y: auto; }
+</style>

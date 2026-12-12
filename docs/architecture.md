@@ -54,7 +54,9 @@ Tauri to open a window. Everything else hangs off that one process:
   engine without the browser around it). The engine runs in
   `msedgewebview2.exe` helper processes, but they belong to the app and close
   with it. In Phase 2 the window also opens the capture card, as a browser
-  opens a webcam (ADR-0022).
+  opens a webcam (ADR-0022). The window has **no system frame**
+  (`decorations: false`, at least 960 × 600): the app draws its own title
+  bar and window buttons (ADR-0025, "The window frame" below).
 - **The frontend is files, not a server.** The built SvelteKit files
   (`frontend/build`) are packed into the `.exe` at build time, and the
   webview loads them from there: no web server and no port. Only in
@@ -145,8 +147,8 @@ flowchart LR
 | Component | Status | Responsibility | Doc |
 |---|---|---|---|
 | `routes/` | built | URLs only; each page mounts one module page | [frontend_guidelines](../frontend/docs/frontend_guidelines.md) |
-| `lib/app/` | built | Shell: TopBar (brand, Library, Play, status slot), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
-| `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes; `dither/` (the live Canvas 2D art engine, scenes and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `Gloss`) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
+| `lib/app/` | built | Shell: TopBar (the app's own title bar: logo, Library, Play, status slot, drag region, WindowControls for Minimise / Maximise-Restore / Close, ADR-0025), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
+| `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes (and the dithered scroll bar in `app.css`); `dither/` (the live Canvas 2D art engine, scenes and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `Gloss`, `LogoMark`, `easedWheel` for the eased mouse wheel) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
 | `lib/modules/library` | built | Library (`/`): game cards with their covers; Brief (`/games/<id>`): Cast, Glossary, Story with search, and the cover editor (poster → dithered light map, the only thing the UI writes) | [library](../frontend/docs/modules/library.md) |
 | `lib/modules/play` | placeholder | Play (`/play`); planned: capture video, scaling, subtitle overlay, box watcher | — |
 
@@ -174,6 +176,15 @@ command has three pieces:
 3. **A typed wrapper** in `frontend/src/lib/modules/<feature>/api.ts`, such
    as `getBrief(id)`, which calls `invoke('get_brief', { id })`. Components
    only call the wrapper.
+
+Besides the app's own commands, the UI calls a few of Tauri's built-in ones
+(the folder picker, the window buttons). Each needs a permission in
+`backend/crates/blue-codex-app/capabilities/default.json`, which applies to
+the `main` window: `core:default`, `dialog:allow-open` (the folder picker),
+and for the title bar `core:window:allow-minimize`, `-toggle-maximize`,
+`-close`, `-start-dragging` (the drag region) and `-is-maximized`. A call
+without its permission is rejected at run time; the file is checked when
+the app crate builds.
 
 Arguments and results cross as JSON. `Ok(value)` resolves the promise with
 `value`; `Err("message")` rejects it, and the UI shows the message as is with
@@ -212,6 +223,30 @@ the game page, and Play sends each subtitle with its timings to the window.
 | library | `set_cover` | nothing | Validates and stores a cover light map and its settings (atomic) |
 | library | `remove_cover` | nothing | Deletes a game's cover; fine when there is none |
 | library | `import_game` | `string` (the new game id) | Takes `source`, a folder path; copies it into `games/<id>` (temp folder, then rename); an error sentence otherwise |
+
+### The window frame
+
+The window has no system frame (ADR-0025). The layout (`routes/+layout.svelte`)
+is a column the height of the window: the `TopBar` row (44 px,
+`--titlebar-h`, the same `--night-100` surface as the page, no line under
+it), then the `.content` box, the only thing that scrolls (`html` and `body`
+never do). The page transition overlay covers only the content box, so the
+bar stays still while pages change.
+
+```mermaid
+flowchart TB
+  subgraph win["Tauri window (decorations: false)"]
+    subgraph bar["TopBar · data-tauri-drag-region"]
+      direction LR
+      brand["LogoMark + Blue Codex"] --- nav["Library · Play"] --- drag["spacer (drag)"] --- status["status"] --- ctl["WindowControls"]
+    end
+    content[".content · overflow-y: auto<br/>dithered scroll bar, easeWheel"]
+    overlay["ThresholdOverlay · from --titlebar-h down"]
+  end
+  ctl -- "minimize / toggleMaximize / close" --> api["@tauri-apps/api/window"]
+  drag -- "start dragging, double click maximises" --> api
+  api -- "core:window:* permissions" --> rust["Tauri (Rust)"]
+```
 
 ## 4. Key flows
 

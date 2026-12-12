@@ -13,12 +13,14 @@ frontend/
 ├─ docs/                     this file, styling_guidelines.md, modules/<feature>.md
 ├─ src/
 │  ├─ routes/                URLs only: each +page.svelte mounts one module page
-│  │  ├─ +layout.svelte      global CSS + TopBar + ThresholdOverlay + guardFileDrops
+│  │  ├─ +layout.svelte      global CSS; TopBar row + .content scroll box (easeWheel);
+│  │  │                      ThresholdOverlay; guardFileDrops
 │  │  ├─ +page.svelte        → library (the Library page)
 │  │  ├─ games/[id]/         → library (the Brief page)
 │  │  └─ play/               → play (placeholder)
 │  └─ lib/
-│     ├─ app/                app shell: TopBar (brand, tabs, status slot), ThresholdOverlay
+│     ├─ app/                app shell: TopBar (the title bar: logo, tabs, status slot, drag
+│     │                      region), WindowControls (window buttons), ThresholdOverlay
 │     │                      (the page transition), fileDrop (and later global stores, status)
 │     ├─ shared/             business-agnostic: api helpers, styles, dither engine, generic ui
 │     │  ├─ api/             invoke/listen re-exports, errorText
@@ -26,7 +28,8 @@ frontend/
 │     │  │                   cells, scenes/ (book, gem, crest, stars, sky, withoutGold,
 │     │  │                   pageCard, codexPage), pageText (writing on a page),
 │     │  │                   convert + lightmap (poster covers), threshold (page wipe maths)
-│     │  ├─ ui/              PageShell (page width + padding), Gloss (gold rule)
+│     │  ├─ ui/              PageShell (page width + padding), Gloss (gold rule), LogoMark,
+│     │  │                   easedWheel (the eased mouse wheel)
 │     │  └─ styles/          tokens.css, components.css (bc-*), app.css
 │     └─ modules/<feature>/  one vertical slice per feature
 │        ├─ api.ts           typed wrappers over backend/crates/blue-codex-app/src/commands/<feature>.rs
@@ -78,8 +81,46 @@ Every route wraps its page in `shared/ui/PageShell` (max 1280 px, 1440 with `wid
 side padding `--space-12`); pages themselves add no horizontal page padding.
 `PageShell` owns only width and padding. The page transition is not in it,
 because it has to outlive the page being left (ADR-0024).
-`+layout.svelte` mounts `app/TopBar` (brand, Library, Play, optional status) and
-`app/ThresholdOverlay`, a full-window canvas that wipes between pages through the Bayer
+
+The window has no system frame (ADR-0025), so `+layout.svelte` is a column the
+height of the window:
+
+```mermaid
+flowchart TB
+  bar["app/TopBar — title bar, 44 px (--titlebar-h), drag region"]
+  content[".content — flex: 1, overflow-y: auto; easeWheel attached on mount"]
+  page["PageShell → the route's page"]
+  bar --> content --> page
+```
+
+- **`app/TopBar`** is the title bar: `LogoMark size={22}` and "Blue Codex",
+  the Library and Play links, a spacer, the optional status, then
+  `app/WindowControls` (Minimise, Maximise/Restore, Close through
+  `getCurrentWindow()` from `@tauri-apps/api/window`; the middle label follows
+  `isMaximized()` and is read again on every resize; outside Tauri the buttons
+  do nothing). The bar and its spacer carry `data-tauri-drag-region`: dragging
+  them moves the window, a double click maximises it. Put the attribute only
+  on empty areas, never on a link or button. Tests that render the TopBar mock
+  `@tauri-apps/api/window`.
+- **`.content` is the only scroll area.** `html` and `body` never scroll
+  (`app.css`), so `window.scrollY`, `window.scrollTo` and `scroll` listeners on
+  `window` do nothing. Attach scroll listeners to, and scroll, the content box
+  (the nearest scrolling ancestor of your element; `element.scrollIntoView()`
+  still works). After each navigation the layout scrolls it to the top, since
+  SvelteKit's own scroll reset only knows the window (back and forward do not
+  restore the old position). A full-height layout measures from under the bar:
+  `calc(100vh - var(--titlebar-h))`.
+- **`shared/ui/easedWheel.ts`** (`easeWheel(el)`, returns a detach function)
+  makes a mouse-wheel notch glide: it adds the notch (lines count 40 px) to a
+  target clamped to the box, and each frame moves `scrollTop` 0.16 of the way
+  there until it is within 0.5 px. It leaves to the browser trackpads (pixel
+  deltas under 50), Ctrl+wheel (zoom), sideways wheels, reduced motion, and a
+  wheel over an inner scroll box that can still scroll that way (the Brief's
+  panel). When idle it re-reads `scrollTop`, so a scroll made by anything else
+  is where the next notch starts, and a glide stops if the box moves under it.
+
+`+layout.svelte` also mounts
+`app/ThresholdOverlay`, a canvas under the title bar that wipes between pages through the Bayer
 pattern (`shared/dither/threshold.ts`, `coverAmount`) using SvelteKit's `onNavigate`.
 Its cell count is rounded up (`cellLayout(..., 'cover')`), so the cells reach the right
 and bottom edges and the overlay clips the overhang. It lives in the layout so it outlives the page being left; it does nothing with

@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
-   * The page transition (the only one in the app). A full-window canvas of night-coloured
-   * cells covers the screen over 225 ms, lets SvelteKit swap the page underneath, then
-   * uncovers over 225 ms once the navigation is complete. It lives in the layout so it
+   * The page transition (the only one in the app). A canvas of night-coloured cells
+   * covers everything under the title bar (from `--titlebar-h` down; the bar stays put)
+   * over 225 ms, lets SvelteKit swap the page underneath, then uncovers over 225 ms
+   * once the navigation is complete. It lives in the layout so it
    * outlives the page being left. A navigation that starts mid-way jumps to fully covered
    * and only the latest uncover runs. The cell count is rounded up, so the cells reach
    * the right and bottom edges (the overlay clips the overhang). With reduced motion it
@@ -116,7 +117,7 @@
 </div>
 
 <style>
-  .overlay { position: fixed; inset: 0; z-index: 1000; pointer-events: none; overflow: hidden; }
+  .overlay { position: fixed; inset: var(--titlebar-h) 0 0 0; z-index: 1000; pointer-events: none; overflow: hidden; }
   .overlay[data-state='idle'] { visibility: hidden; }
   canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; }
 </style>

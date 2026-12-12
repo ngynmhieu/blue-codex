@@ -44,8 +44,8 @@ copy in the app.
 
 Gold marks the single thing the eye should land on: the hero book on the
 Library, the selected star on the Brief, the current subtitle in Play (later).
-Everything else stays night, lapis and ink. Exemptions: the brand diamond in
-the TopBar and the brand mark (`LogoMark`), and an uploaded cover (artwork Hieu chose; gold is its brightest
+Everything else stays night, lapis and ink. Exemptions: the brand mark (`LogoMark`) in
+the title bar and elsewhere, and an uploaded cover (artwork Hieu chose; gold is its brightest
 part). So:
 
 - On the Library the hero book (its gold gloss line and diamond) is the gold
@@ -84,9 +84,41 @@ Code in `src/lib/shared/ui/` and `src/lib/app/`:
 |---|---|
 | `PageShell` | Wraps every route's page: centred, max 1280 px (`wide`: 1440), side padding `--space-12`. Pages add no horizontal padding of their own. It does not run the page transition (the layout's `ThresholdOverlay` does, because it must outlive the page being left) |
 | `Gloss` | The gold rule under the line that matters (`active` turns it on) |
-| `LogoMark` | The brand mark: the dithered codex logo lit by the Lantern, `size` in CSS pixels (dithering guide, "The logo"). It replaces the gold ◆ as the brand mark; the TopBar still shows the ◆ until it switches to `LogoMark size={22}` |
-| `TopBar` (`lib/app/`) | Brand diamond, Library and Play tabs, an optional status slot on the right (one `.bc-status`) |
+| `LogoMark` | The brand mark: the dithered codex logo lit by the Lantern, `size` in CSS pixels (dithering guide, "The logo"). It replaces the gold ◆ as the brand mark; the title bar shows it at `size={22}` |
+| `TopBar` (`lib/app/`) | The app's own title bar (see "The title bar" below): logo, Library and Play tabs, an optional status slot (one `.bc-status`), the window buttons |
+| `WindowControls` (`lib/app/`) | Minimise, Maximise/Restore and Close, inside the TopBar |
 | `DitherCanvas` (`shared/dither/`) | All live imagery; see the dithering guide |
+
+## The title bar
+
+The window has no system frame (ADR-0025); `TopBar` is the title bar.
+
+- **Same surface, no line.** 44 px high (`--titlebar-h`), background
+  `--night-100`, exactly the page's surface, and no border or shadow under
+  it: the bar and the page read as one object. Nothing scrolls under it (the
+  layout's content box starts below it).
+- **Left:** `LogoMark size={22}`, then "Blue Codex" in Cormorant Garamond
+  600, 19 px; then the Library and Play links (UI font, 75 % width, 12 px,
+  uppercase, `0.12em` tracking, `--ink-muted`; `--ink` on hover and when
+  current). The current link has a 2 px gold underline 8 px above the bar's
+  bottom edge, inset to the text.
+- **Middle:** an empty spacer that, with the bar itself, is the drag region.
+- **Right:** the optional status, then the window buttons: 46 px wide, the
+  full bar height, 10 px line icons in `currentColor` (1 px stroke),
+  `--ink-muted`. Hover: `--night-300` behind, `--ink` icon. **Close** hovers
+  `--warn` with a `--night-000` icon, the only warm colour in the bar.
+- Text in the bar cannot be selected (`user-select: none`).
+
+## The scroll bar
+
+One scroll bar everywhere, in `app.css` (the "5B" dithered bar): a 12 px
+gutter on a transparent ground. The **track** is a 2 px dotted rail down its
+middle in `--line-strong` (2 px on, 4 px off). The **thumb** is 4 px wide: a
+checker of 2 px `--lapis` cells and transparent ones, with 2 px transparent
+borders either side (`background-clip: padding-box`); it turns solid
+`--lapis` under the pointer and while dragged. Do not style scroll bars per
+component. Mouse-wheel scrolling of the content box glides (`easedWheel`,
+frontend guidelines, "App frame").
 
 ## Tokens at a glance
 
@@ -95,6 +127,7 @@ Code in `src/lib/shared/ui/` and `src/lib/app/`:
 - **Text:** `--ink`, `--ink-muted`, `--ink-faint`, `--paper-white`
 - **Accents:** `--lapis`, `--gold`, `--gold-bright`, `--gold-deep`, `--gold-wash`, `--on-gold`
 - **States:** `--ok`, `--warn`
+- **Frame:** `--titlebar-h` (44 px, the title bar's height)
 
 ## Shared classes
 

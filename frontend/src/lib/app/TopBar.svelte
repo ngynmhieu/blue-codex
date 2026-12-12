@@ -1,5 +1,14 @@
 <script lang="ts">
+  /**
+   * The app's own title bar (the window has no system frame). It sits on the same
+   * night surface as the page with no line under it: brand, the two sections, a drag
+   * spacer, the optional status, then the window buttons. The bar and the spacer carry
+   * `data-tauri-drag-region`, so dragging them moves the window and a double click
+   * maximises it; links and buttons stay clickable.
+   */
   import type { Snippet } from 'svelte';
+  import LogoMark from '$lib/shared/ui/LogoMark.svelte';
+  import WindowControls from './WindowControls.svelte';
 
   type Section = 'library' | 'play';
   let {
@@ -20,11 +29,9 @@
   ];
 </script>
 
-<header class="bar">
+<header class="bar" data-tauri-drag-region>
   <a class="brand" href="/">
-    <svg class="mark" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      <path d="M9 1 17 9 9 17 1 9Z" fill="var(--gold)" />
-    </svg>
+    <LogoMark size={22} />
     <span class="wordmark">Blue Codex</span>
   </a>
 
@@ -37,38 +44,61 @@
     {/each}
   </nav>
 
-  <div class="right">
-    {#if status}<div class="status">{@render status()}</div>{/if}
-  </div>
+  <div class="drag" data-tauri-drag-region></div>
+
+  {#if status}<div class="status" data-tauri-drag-region>{@render status()}</div>{/if}
+
+  <WindowControls />
 </header>
 
 <style>
   .bar {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    min-height: 64px;
-    padding: 0 var(--space-6);
-    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: stretch;
+    height: var(--titlebar-h);
+    flex: none;
+    background: var(--night-100);
+    user-select: none;
   }
-  .brand { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink); text-decoration: none; justify-self: start; }
-  .wordmark { font-family: var(--font-display); font-weight: 500; font-size: 24px; line-height: 1; }
-  .sections { display: flex; gap: var(--space-8); }
-  .right { display: flex; align-items: center; gap: var(--space-6); justify-self: end; }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px 0 var(--space-4);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .wordmark { font-family: var(--font-display); font-weight: 600; font-size: 19px; line-height: 1; }
+  .sections { display: flex; align-items: stretch; gap: 2px; margin-left: 22px; }
+  .drag { flex: 1; }
+  .status { display: flex; align-items: center; padding: 0 var(--space-4); }
   .link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-3);
     font-family: var(--font-ui);
     font-stretch: 75%;
     font-weight: 500;
-    font-size: 13px;
-    letter-spacing: 0.1em;
+    font-size: 12px;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--ink-muted);
     text-decoration: none;
-    padding: var(--space-2) 0;
-    border-bottom: 2px solid transparent;
-    transition: color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out);
+    transition: color var(--dur-hover) var(--ease-out);
+  }
+  .link::after {
+    content: '';
+    position: absolute;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: var(--space-2);
+    height: 2px;
+    background: transparent;
+    transition: background var(--dur-hover) var(--ease-out);
   }
   .link:hover { color: var(--ink); }
-  .link[aria-current='page'] { color: var(--ink); border-bottom-color: var(--gold); }
-  .link:focus-visible, .brand:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .link[aria-current='page'] { color: var(--ink); }
+  .link[aria-current='page']::after { background: var(--gold); }
+  .link:focus-visible, .brand:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 </style>

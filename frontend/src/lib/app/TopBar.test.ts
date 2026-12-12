@@ -1,6 +1,17 @@
 import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({
+    minimize: vi.fn(),
+    toggleMaximize: vi.fn(),
+    close: vi.fn(),
+    isMaximized: () => Promise.resolve(false),
+    onResized: () => Promise.resolve(() => {}),
+  }),
+}));
+
 import TopBar from './TopBar.svelte';
 
 describe('TopBar', () => {
@@ -27,5 +38,22 @@ describe('TopBar', () => {
     const status = createRawSnippet(() => ({ render: () => '<span>PC ready</span>' }));
     render(TopBar, { active: 'library', status });
     expect(screen.getByText('PC ready')).toBeInTheDocument();
+  });
+
+  it('the bar is a drag region', () => {
+    render(TopBar, { active: 'library' });
+    expect(screen.getByRole('banner')).toHaveAttribute('data-tauri-drag-region');
+  });
+
+  it('shows the logo', () => {
+    render(TopBar, { active: 'library' });
+    expect(screen.getByRole('img', { name: 'Blue Codex' })).toBeInTheDocument();
+  });
+
+  it('has the window buttons', () => {
+    render(TopBar, { active: 'library' });
+    for (const name of ['Minimise', 'Maximise', 'Close']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
   });
 });

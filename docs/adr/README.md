@@ -44,3 +44,4 @@ boundary between modules, or reverses an earlier record.
 | [0022](0022-capture-card-in-the-app-window.md) | Play shows the capture card in the app window, with subtitles over the picture | Accepted (planned) |
 | [0023](0023-windows-ocr-first.md) | OCR with the Windows built-in engine first, behind a swappable engine | Accepted (planned) |
 | [0024](0024-live-dither-and-poster-covers.md) | Live dither engine, one app frame, covers stored as light maps from uploaded posters | Accepted |
+| [0025](0025-the-apps-own-window-frame.md) | The app draws its own window frame, and only the content box scrolls | Accepted |
