@@ -37,8 +37,11 @@ each sit in a `PageShell` and line up with the page column.
   at most 520 px wide). The text layer has `pointer-events: none`, so the
   pointer anywhere over the hero reaches the canvas's Lantern.
 - **The writing:** `heroScene` (a `$state`) starts as `codexPage(NO_TEXT)`,
-  blank pages. When `document.fonts.load('600 25px "Cormorant Garamond"')`
-  resolves, it becomes `codexPage(rasterizePageText(PAGE_LINES, size))` for
+  blank pages. When `document.fonts.load('600 25px "Cormorant Garamond"',
+  text)` resolves (`text` is all of `PAGE_LINES` joined: the 600 face is split
+  into latin and vietnamese files and the browser loads only those whose
+  unicode-range covers the text, so without it the gold line's ừ, ị, ẵ would
+  be drawn in a fallback face), it becomes `codexPage(rasterizePageText(PAGE_LINES, size))` for
   the art box's size in CSS pixels; a `ResizeObserver` on that box rebuilds
   it 200 ms after the last resize. It is rebuilt only when the size really
   changed (a new scene makes the canvas repaint), never per frame, and never
@@ -55,7 +58,7 @@ each sit in a `PageShell` and line up with the page column.
 ```mermaid
 flowchart LR
   M[LibraryPage mounts] --> N["heroScene = codexPage(NO_TEXT)"]
-  F["document.fonts.load(600 Cormorant)"] -->|resolved| R
+  F["document.fonts.load(600 Cormorant, PAGE_LINES text)"] -->|resolved| R
   RO[ResizeObserver on the art box] -->|debounced 200 ms| R
   R{"font loaded and<br/>size changed?"} -->|yes| T["rasterizePageText(PAGE_LINES, size)"]
   T --> S["heroScene = codexPage(text)"] --> D[DitherCanvas repaints]
@@ -74,6 +77,9 @@ the Lantern lights the page and the + grows. No instructions, no path.
 - **Click:** `pickGameFolder()` opens the system folder picker. Cancel
   (`null`): nothing happens. A path: `importGame(path)`, then `onadded(id)`;
   `LibraryPage` reloads `listGames()`, so the new game appears on the shelf.
+  If that reload fails, the shelf stays as it was and the reason shows above
+  it (`role="alert"`, `--warn`); only a failed first load, with no shelf yet,
+  shows the reason alone.
 - **Busy:** from the click until the import ends the button has
   `aria-busy="true"` (progress cursor) and ignores further clicks.
 - **Refusal:** a rejected pick or import shows its sentence (`errorText`)
@@ -279,7 +285,7 @@ lib/modules/library/
 │  ├─ GlossaryList.svelte terms grouped by kind
 │  └─ StoryOutline.svelte chapters and scenes
 └─ pages/
-   ├─ LibraryPage.svelte  route / (full-width hero, own PageShell for text and shelf) (+ LibraryPage.test.ts)
+   ├─ LibraryPage.svelte  route / (full-width hero, own PageShell for text and shelf) (+ LibraryPage.test.ts: shelf, reload errors, hero writing)
    ├─ BriefPage.svelte    route /games/[id] (+ BriefPage.test.ts)
    └─ index.ts
 routes/games/[id]/+page.svelte   passes page.params.id to BriefPage

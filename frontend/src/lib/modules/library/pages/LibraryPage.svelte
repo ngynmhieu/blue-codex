@@ -48,7 +48,10 @@
       heroScene = codexPage(rasterizePageText(PAGE_LINES, size));
     };
 
-    document.fonts?.load('600 25px "Cormorant Garamond"').then(
+    // The text argument matters: the 600 face is split into latin and vietnamese
+    // files, and only the ones whose unicode-range covers the text are loaded.
+    const sample = PAGE_LINES.map((l) => l.text).join(' ');
+    document.fonts?.load('600 25px "Cormorant Garamond"', sample).then(
       () => {
         fontsReady = true;
         rebuild();
@@ -100,9 +103,11 @@
   </section>
 
   <PageShell>
+    <!-- A failed first load has no shelf to keep; a failed reload keeps the shelf. -->
     {#if error}
       <p class="error" role="alert">{error}</p>
-    {:else if list}
+    {/if}
+    {#if list}
       <section class="shelf">
         {#each list.games as game (game.id)}
           <CoverCard {game} />
@@ -122,5 +127,5 @@
   h1 { margin: 0; max-width: 520px; font-family: var(--font-display); font-weight: 500; font-size: 56px; line-height: 1.02; letter-spacing: -0.015em; }
   .muted { margin: 0; color: var(--ink-muted); }
   .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-8); padding: var(--space-8) 0; align-items: start; }
-  .error { margin: var(--space-8) 0; color: var(--warn); }
+  .error { margin: var(--space-8) 0 0; color: var(--warn); }
 </style>

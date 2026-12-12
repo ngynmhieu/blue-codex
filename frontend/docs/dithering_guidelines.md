@@ -224,8 +224,10 @@ rest of the picture.
   mask would be blurry when large and waste memory when small. So rebuild it
   (and hand a new `codexPage(text)` to the canvas) when the box resizes.
 - **Fonts must be loaded first:** a canvas does not wait for web fonts, so
-  call it after `document.fonts.ready` (or `document.fonts.load(...)` for the
-  600 face), otherwise the words come out in a fallback face. Until then,
+  call it after `document.fonts.load(...)` for the 600 face, passing the text
+  as the second argument (the face is split into latin and vietnamese files and
+  only the files covering the text are loaded), otherwise the words, or just
+  the Vietnamese letters, come out in a fallback face. Until then,
   draw with `NO_TEXT`.
 - **No canvas:** where there is no 2D context (jsdom in tests) or the box is
   empty, it returns `NO_TEXT` and does not throw.

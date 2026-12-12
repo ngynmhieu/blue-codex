@@ -48,7 +48,8 @@ const START_U = { left: -0.74, right: 0.14 } as const;
  * shown in (`box` in CSS pixels), and returns the two coverage masks. The mask is
  * `round(1.12·width)` × `round(0.42·height)` pixels and the font scales with the box
  * height, so the letters stay crisp at any window size: rebuild it when the box
- * resizes. The font must already be loaded (await `document.fonts.ready`), otherwise
+ * resizes. The font must already be loaded (`document.fonts.load(font, text)`, with the
+ * text so the vietnamese subset loads too), otherwise
  * the canvas falls back to another face. Ink is drawn in the red channel and gold in
  * green. Returns `NO_TEXT` when there is no 2D context (jsdom) or the box is empty.
  */
