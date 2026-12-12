@@ -31,6 +31,12 @@ description: Use when building or restyling any Blue Codex screen or component �
    and an uploaded cover; the written Vietnamese line on the Library, the selected star on
    the Brief); status labels stay
    muted, art that must not compete goes through `withoutGold`.
+   The window has no system frame: the TopBar is the app's own 44 px title bar
+   (`--titlebar-h`, same surface as the page, no line, drag region, `WindowControls`
+   for the window buttons, ADR-0025). Only the layout's `.content` box scrolls, with
+   the one dithered scroll bar from `app.css` (never style scroll bars per component)
+   and the eased wheel; full-height layouts use `100vh - var(--titlebar-h)`.
+   The brand mark is `shared/ui/LogoMark` (the dithered codex logo), not a ◆.
 8. Imagery: dithered (8×8 Bayer, three tones: deep blue, lapis, gold), drawn
    live with `DitherCanvas` and a scene from `shared/dither/scenes`, not
    shipped as a PNG. Read `frontend/docs/dithering_guidelines.md` (the engine,

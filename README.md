@@ -59,8 +59,15 @@ The installer lands in `backend/target/release/bundle/`.
 Everything the app reads and writes lives in the app data folder, `%APPDATA%\dev.hieu.bluecodex\`, never in
 the repo:
 
-- `games\<id>\`: one folder per game with its Brief (`game.json`, `knowledge\*.json`). How to write one and
-  copy it in: `tools/brief/README.md`.
+- `games\<id>\`: one folder per game with its Brief (`game.json`, `knowledge\*.json`). How to write one:
+  `tools/brief/README.md`.
+
+## Adding a game
+
+Open the Library and click the **Add a game** card (the last one), then pick the game's folder. The folder
+must contain `game.json` (and normally `knowledge\`), and its name is the game's id: lower-case letters,
+digits, `-` or `_`. The app copies it into `games\<id>\`; if the folder is not a game folder or a game with
+that id exists already, it says so in a sentence and changes nothing.
 
 ## Note
 

@@ -45,3 +45,4 @@ boundary between modules, or reverses an earlier record.
 | [0023](0023-windows-ocr-first.md) | OCR with the Windows built-in engine first, behind a swappable engine | Accepted (planned) |
 | [0024](0024-live-dither-and-poster-covers.md) | Live dither engine, one app frame, covers stored as light maps from uploaded posters | Accepted |
 | [0025](0025-the-apps-own-window-frame.md) | The app draws its own window frame, and only the content box scrolls | Accepted |
+| [0026](0026-importing-a-game-and-the-dev-icon-writer.md) | Games are imported through a folder picker (temp copy, then rename); the app icon is written by a locked-down dev-only endpoint | Accepted |

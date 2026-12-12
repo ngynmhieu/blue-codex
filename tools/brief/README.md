@@ -47,15 +47,24 @@ the story so far (ADR-0020).
 
 ## Put a Brief in the app
 
-Copy the game folder into the app data folder **from a PowerShell opened
-from the Start menu** (a shell inside the Claude app writes into its own
-redirected AppData instead):
+Open the Library and click the **Add a game** card, then pick the game's
+folder (for example `data\games\fft`). The folder needs a `game.json`, and
+its name becomes the game's id (lower-case letters, digits, `-` or `_`). The
+app copies it into `games\<id>\` in the app data folder (ADR-0026) and
+refuses, with a sentence, a folder without `game.json`, a bad name, or an id
+that is already in the library: it never overwrites a game.
+
+To **update** a Brief that is already in the app, the card cannot be used
+(it would refuse the existing id). Replace the files by hand, **from a
+PowerShell opened from the Start menu** (a shell inside the Claude app writes
+into its own redirected AppData instead):
 
 ```
-Copy-Item -Recurse data\games\fft "$env:APPDATA\dev.hieu.bluecodex\games\fft"
+Copy-Item -Recurse -Force data\games\fft\* "$env:APPDATA\dev.hieu.bluecodex\games\fft"
 ```
 
-After editing the Brief, copy it again and reopen the Brief page.
+Then reopen the Brief page. Keep the game's `cover.bin` and `cover.json`:
+the command above does not touch them.
 
 **Covers are not part of the Brief files.** A game's cover is set in the app
 (Brief page, Set cover: drop a poster, crop, adjust, Save), which writes

@@ -183,7 +183,8 @@ Besides the app's own commands, the UI calls a few of Tauri's built-in ones
 the `main` window: `core:default` (Tauri's default set, which already allows
 read-only calls such as `isMaximized`, listening for events such as
 `onResized`, and the double click that maximises from a drag region),
-`dialog:allow-open` (the folder picker), and for the title bar the window
+`dialog:allow-open` (the folder picker, from `tauri-plugin-dialog`
+registered in `lib.rs`, ADR-0026), and for the title bar the window
 actions `core:default` leaves out: `core:window:allow-minimize`,
 `-toggle-maximize`, `-close` and `-start-dragging` (the drag region). A call
 without its permission is rejected at run time; the file is checked when
@@ -255,9 +256,34 @@ flowchart TB
 
 **Brief (built, outside the app).** Claude reads a game's whole script and
 writes its Brief (Cast with forms of address, Glossary, Story) as JSON files
-under `data/games/<id>/` (ADR-0019); Hieu may correct them. Copied into the
-app data folder (`games/<id>/`), the Brief is shown read-only (the cover is the only thing the app writes): Library → Open
-Brief (`list_games`, `get_brief`). The format is in `tools/brief/README.md`.
+under `data/games/<id>/` (ADR-0019); Hieu may correct them. Put into the
+app data folder (`games/<id>/`) with the Add a game card (next flow), the
+Brief is shown read-only (the cover is the only thing besides the import
+that the app writes): Library → Open Brief (`list_games`, `get_brief`). The
+format is in `tools/brief/README.md`.
+
+**Add a game (built, ADR-0026).** The Library's last card opens the system
+folder picker (Tauri's dialog plugin, permission `dialog:allow-open`). Only
+the chosen path goes to Rust: `import_game` copies the folder into a hidden
+`games/.import-<id>` and renames it to `games/<id>`, so a failed copy never
+leaves a half game. A folder with a bad name, without `game.json`, or whose
+id already exists is refused with a sentence; the UI shows it as is and
+reloads the shelf on success.
+
+```mermaid
+sequenceDiagram
+  participant U as Library page
+  participant D as Dialog plugin
+  participant C as import_game
+  participant F as games/ folder
+  U->>D: open (directory)
+  D-->>U: path or cancel
+  U->>C: invoke import_game { source }
+  C->>C: id valid? game.json there? id free?
+  C->>F: copy into .import-id, then rename to id
+  C-->>U: new id, or an error sentence
+  U->>U: reload list_games
+```
 
 **Cover (built).** On the Brief page, Set cover opens the cover editor: Hieu
 drops a poster, crops it to 3:4 and tunes the look with a live dithered
@@ -341,5 +367,8 @@ flowchart LR
 
 Programs started from inside the Claude app write to a private copy of
 `%APPDATA%`, which Blue Codex cannot see. That is why only the app itself
-will write the translation store (ADR-0021). A Brief is copied into the app
-data folder from a PowerShell opened from the Start menu.
+will write the translation store (ADR-0021). The Add a game card writes into
+the app's own data folder, so no PowerShell step is needed (an app started
+from the Claude terminal still sees only that redirected copy). The dev-only icon writer (ADR-0026) is the one
+other thing that writes outside the app data folder: it writes icon files into
+the repo, under `vite dev` only.
