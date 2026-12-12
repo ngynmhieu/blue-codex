@@ -18,7 +18,7 @@ frontend/
 │  │  ├─ games/[id]/         → library (the Brief page)
 │  │  └─ play/               → play (placeholder)
 │  └─ lib/
-│     ├─ app/                app shell: TopBar, ThresholdOverlay (and later global stores, status)
+│     ├─ app/                app shell: TopBar, ThresholdOverlay, fileDrop (and later global stores, status)
 │     ├─ shared/             business-agnostic: api helpers, styles, dither engine, generic ui
 │     │  ├─ api/             invoke/listen re-exports, errorText
 │     │  ├─ ui/              PageShell (page width + padding), Gloss (gold rule)
@@ -72,5 +72,8 @@ side padding `--space-12`); pages themselves add no horizontal page padding.
 `app/ThresholdOverlay`, a full-window canvas that wipes between pages through the Bayer
 pattern (`shared/dither/threshold.ts`, `coverAmount`) using SvelteKit's `onNavigate`.
 It lives in the layout so it outlives the page being left; it does nothing with
-reduced motion. `shared/ui/Gloss` is the gold dithered rule that grows from the centre
+reduced motion. The layout also calls `app/fileDrop.ts` (`guardFileDrops`): a file
+dropped outside a drop box is cancelled at the window, so WebView2 does not open it
+in place of the app (Tauri's own drop handling is off so drop boxes work; see
+`modules/library.md`, cover editor). `shared/ui/Gloss` is the gold dithered rule that grows from the centre
 when `active` turns true.

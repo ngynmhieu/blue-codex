@@ -130,4 +130,12 @@ describe('CoverEditor', () => {
     resolve(bmp);
     await waitFor(() => expect(bmp.close).toHaveBeenCalled());
   });
+
+  it('takes a poster dropped on the box', async () => {
+    setup();
+    const file = new File(['x'], 'poster.png', { type: 'image/png' });
+    await fireEvent.drop(screen.getByRole('group', { name: 'Poster' }), { dataTransfer: { files: [file], types: ['Files'] } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save cover' })).toBeEnabled());
+    expect(createImageBitmap).toHaveBeenCalledWith(file);
+  });
 });

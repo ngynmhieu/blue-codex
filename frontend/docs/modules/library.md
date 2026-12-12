@@ -108,7 +108,12 @@ nothing is written before Save.
     `backend/crates/blue-codex-app/tauri.conf.json`. Tauri 2 takes file drops
     for itself by default (as native drag-drop events), and on Windows the
     page then never receives the HTML5 `drop` event. Blue Codex does not use
-    Tauri's drop events.
+    Tauri's drop events. With that off, a file dropped anywhere else in the
+    window would make WebView2 open it and replace the app, so
+    `+layout.svelte` mounts `lib/app/fileDrop.ts` (`guardFileDrops`): window
+    `dragover` and `drop` listeners that cancel the default when the drag
+    carries files. They run last (bubbling), so the editor's drop box still
+    gets the file first.
   - Crop: the preview is the crop. Drag it (or focus it and use the arrow
     keys) to move the picture; the Zoom slider (×1–×4) tightens it. Pointer
     moves are coalesced with `requestAnimationFrame`, so a drag converts at
