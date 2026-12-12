@@ -108,15 +108,23 @@ flowchart TB
   (the nearest scrolling ancestor of your element; `element.scrollIntoView()`
   still works). After each navigation the layout scrolls it to the top, since
   SvelteKit's own scroll reset only knows the window (back and forward do not
-  restore the old position). A full-height layout measures from under the bar:
+  restore the old position), and focuses it (`tabindex="-1"`, no focus ring,
+  `preventScroll`), so PageDown, Space and the arrow keys scroll the page at
+  start-up and after a title-bar link was clicked. A full-height layout measures from under the bar:
   `calc(100vh - var(--titlebar-h))`.
 - **`shared/ui/easedWheel.ts`** (`easeWheel(el)`, returns a detach function)
   makes a mouse-wheel notch glide: it adds the notch (lines count 40 px) to a
   target clamped to the box, and each frame moves `scrollTop` 0.16 of the way
-  there until it is within 0.5 px. It leaves to the browser trackpads (pixel
-  deltas under 50), Ctrl+wheel (zoom), sideways wheels, reduced motion, and a
-  wheel over an inner scroll box that can still scroll that way (the Brief's
-  panel). When idle it re-reads `scrollTop`, so a scroll made by anything else
+  there until it is within 0.5 px. It eases only a classic mouse notch
+  (`isMouseNotch`): a line-mode wheel (`deltaMode` 1), or a pixel-mode one
+  whose legacy `wheelDeltaY` is a nonzero multiple of 120; where
+  `wheelDeltaY` is missing, a pixel delta of 50 or more. Everything else goes
+  to the browser untouched: touchpads (Windows precision touchpads report
+  other `wheelDeltaY` values, even on fast swipes) and hi-res wheels,
+  Ctrl+wheel (zoom), sideways wheels, reduced motion, a wheel over an open
+  modal `<dialog>` (the cover editor is one, and sits inside the content box
+  in the DOM), and a wheel over an inner scroll box that can still scroll
+  that way (the Brief's panel). When idle it re-reads `scrollTop`, so a scroll made by anything else
   is where the next notch starts, and a glide stops if the box moves under it.
 
 `+layout.svelte` also mounts

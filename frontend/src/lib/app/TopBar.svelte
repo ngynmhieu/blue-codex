@@ -2,7 +2,7 @@
   /**
    * The app's own title bar (the window has no system frame). It sits on the same
    * night surface as the page with no line under it: brand, the two sections, a drag
-   * spacer, the optional status, then the window buttons. The bar and the spacer carry
+   * spacer, the optional status, then the window buttons. Only the bar and the spacer carry
    * `data-tauri-drag-region`, so dragging them moves the window and a double click
    * maximises it; links and buttons stay clickable.
    */
@@ -46,7 +46,7 @@
 
   <div class="drag" data-tauri-drag-region></div>
 
-  {#if status}<div class="status" data-tauri-drag-region>{@render status()}</div>{/if}
+  {#if status}<div class="status">{@render status()}</div>{/if}
 
   <WindowControls />
 </header>

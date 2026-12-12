@@ -113,9 +113,10 @@ The window has no system frame (ADR-0025); `TopBar` is the title bar.
 
 One scroll bar everywhere, in `app.css` (the "5B" dithered bar): a 12 px
 gutter on a transparent ground. The **track** is a 2 px dotted rail down its
-middle in `--line-strong` (2 px on, 4 px off). The **thumb** is 4 px wide: a
-checker of 2 px `--lapis` cells and transparent ones, with 2 px transparent
-borders either side (`background-clip: padding-box`); it turns solid
+middle in `--line-strong` (2 px on, 4 px off). The **thumb** fills the 12 px
+gutter less a 2 px transparent border either side
+(`background-clip: padding-box`), so what shows is an 8 px wide checker:
+2 px `--lapis` cells and transparent ones, from a 4 px pattern tile. It turns solid
 `--lapis` under the pointer and while dragged. Do not style scroll bars per
 component. Mouse-wheel scrolling of the content box glides (`easedWheel`,
 frontend guidelines, "App frame").

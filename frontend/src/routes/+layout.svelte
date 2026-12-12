@@ -20,7 +20,13 @@
 
   // The window no longer scrolls, so SvelteKit's own scroll handling (reset to the top,
   // restore on back/forward) misses the content box: every new page starts at its top.
-  afterNavigate(() => content?.scrollTo(0, 0));
+  // Focus goes to the box too, so PageDown, Space and the arrows scroll the page at
+  // start-up and after a title-bar link was clicked.
+  afterNavigate(() => {
+    if (!content) return;
+    content.scrollTo?.(0, 0);
+    content.focus({ preventScroll: true });
+  });
 
   const active = $derived.by(() => {
     const p = page.url.pathname;
@@ -31,7 +37,7 @@
 
 <div class="frame">
   <TopBar {active} />
-  <div class="content" bind:this={content}>
+  <div class="content" tabindex="-1" bind:this={content}>
     {@render children()}
   </div>
 </div>
@@ -40,4 +46,6 @@
 <style>
   .frame { display: flex; flex-direction: column; height: 100vh; }
   .content { flex: 1; min-height: 0; overflow-y: auto; }
+  /* Focused only from code (tabindex -1, never by Tab), so no ring; controls inside keep theirs. */
+  .content:focus { outline: none; }
 </style>

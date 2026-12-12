@@ -13,8 +13,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--night-100); font-family: var(--font-ui); }
 
 /* The dithered scroll bar ("5B"), everywhere: a 2 px dotted rail (2 px on, 4 px off)
-   down the middle of a 12 px gutter, and a 4 px thumb of lapis checker cells that
-   turns solid lapis under the pointer or while dragged. */
+   down the middle of a 12 px gutter, and a thumb that shows as an 8 px wide checker
+   of 2 px lapis cells (a 4 px tile, inside 2 px transparent side borders), solid
+   lapis under the pointer or while dragged. */
 ::-webkit-scrollbar { width: 12px; background: transparent; }
 ::-webkit-scrollbar-track {
   background: repeating-linear-gradient(to bottom, var(--line-strong) 0 2px, transparent 2px 6px) center / 2px 100% no-repeat;

@@ -9,12 +9,21 @@ const win = vi.hoisted(() => ({
   onResized: vi.fn(() => Promise.resolve(() => {})),
 }));
 
-vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => win }));
+/** Set to make `getCurrentWindow` throw, as it does outside Tauri. */
+const outside = vi.hoisted(() => ({ on: false }));
+
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => {
+    if (outside.on) throw new Error('no Tauri window');
+    return win;
+  },
+}));
 
 import WindowControls from './WindowControls.svelte';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  outside.on = false;
   win.isMaximized.mockImplementation(() => Promise.resolve(false));
 });
 
@@ -34,5 +43,17 @@ describe('WindowControls', () => {
     render(WindowControls);
     expect(await screen.findByRole('button', { name: 'Restore' })).toBeInTheDocument();
     expect(win.onResized).toHaveBeenCalledOnce();
+  });
+
+  it('renders and does nothing outside Tauri', async () => {
+    outside.on = true;
+    render(WindowControls);
+    for (const name of ['Minimise', 'Maximise', 'Close']) {
+      const button = screen.getByRole('button', { name });
+      await fireEvent.click(button);
+    }
+    expect(win.minimize).not.toHaveBeenCalled();
+    expect(win.toggleMaximize).not.toHaveBeenCalled();
+    expect(win.close).not.toHaveBeenCalled();
   });
 });

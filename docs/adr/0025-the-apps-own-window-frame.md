@@ -22,10 +22,12 @@ scrolled away and the system scroll bar (grey, rounded) broke the look.
    `data-tauri-drag-region`: dragging moves the window, a double click
    maximises it. Links and buttons stay ordinary controls.
 3. **The window buttons are the app's** (`app/WindowControls.svelte`):
-   Minimise, Maximise/Restore, Close through `@tauri-apps/api/window`. The
-   capability `default.json` grants exactly what they and the drag need:
-   `core:window:allow-minimize`, `-toggle-maximize`, `-close`,
-   `-start-dragging`, `-is-maximized`.
+   Minimise, Maximise/Restore, Close through `@tauri-apps/api/window`.
+   `core:default` (in the capability `default.json`) already allows reading
+   the window state (`isMaximized`), listening for resizes, and the double
+   click on a drag region (`allow-internal-toggle-maximize`). The capability
+   adds the four window actions it does not: `core:window:allow-minimize`,
+   `-toggle-maximize`, `-close` and `-start-dragging`.
 4. **Only the content box scrolls.** `html` and `body` never scroll; the
    layout's `.content` box under the bar does, with the dithered scroll bar
    (`app.css`) and the eased mouse wheel (`shared/ui/easedWheel.ts`).

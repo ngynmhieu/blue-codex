@@ -27,8 +27,11 @@ function box(scrollHeight: number, clientHeight: number, scrollTop = 0): HTMLEle
   return el;
 }
 
-function wheel(el: Element, init: WheelEventInit): WheelEvent {
-  const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init });
+/** A wheel event; `wheelDeltaY` is the legacy field jsdom does not set itself. */
+function wheel(el: Element, init: WheelEventInit & { wheelDeltaY?: number }): WheelEvent {
+  const { wheelDeltaY, ...rest } = init;
+  const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...rest });
+  if (wheelDeltaY !== undefined) Object.defineProperty(e, 'wheelDeltaY', { value: wheelDeltaY });
   el.dispatchEvent(e);
   return e;
 }
@@ -50,7 +53,7 @@ describe('easedWheel', () => {
   it('glides a mouse notch', () => {
     const el = box(2000, 500);
     const detach = easeWheel(el);
-    const e = wheel(el, { deltaY: 100, deltaMode: 0 });
+    const e = wheel(el, { deltaY: 100, deltaMode: 0, wheelDeltaY: -120 });
     expect(e.defaultPrevented).toBe(true);
     flush(1);
     expect(el.scrollTop).toBeGreaterThan(0);
@@ -66,6 +69,28 @@ describe('easedWheel', () => {
     wheel(el, { deltaY: 3, deltaMode: 1 });
     flush(80);
     expect(el.scrollTop).toBe(120);
+  });
+
+  it('leaves a fast touchpad swipe alone', () => {
+    const el = box(2000, 500);
+    easeWheel(el);
+    const e = wheel(el, { deltaY: 80, deltaMode: 0, wheelDeltaY: -96 });
+    expect(e.defaultPrevented).toBe(false);
+    flush(10);
+    expect(el.scrollTop).toBe(0);
+  });
+
+  it('eases a mouse notch of three when the wheel reports 360 units', () => {
+    const el = box(2000, 500);
+    easeWheel(el);
+    expect(wheel(el, { deltaY: 300, deltaMode: 0, wheelDeltaY: -360 }).defaultPrevented).toBe(true);
+  });
+
+  it('without wheelDeltaY, takes 50 px or more for a notch', () => {
+    const el = box(2000, 500);
+    easeWheel(el);
+    expect(wheel(el, { deltaY: 49, deltaMode: 0 }).defaultPrevented).toBe(false);
+    expect(wheel(el, { deltaY: 50, deltaMode: 0 }).defaultPrevented).toBe(true);
   });
 
   it('leaves trackpads alone', () => {
@@ -130,6 +155,21 @@ describe('easedWheel', () => {
     el.scrollTop = 0; // a navigation resets the box
     flush(60);
     expect(el.scrollTop).toBe(0);
+  });
+
+  it('leaves a wheel over an open modal dialog alone', () => {
+    const el = box(2000, 500);
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    const inside = document.createElement('p');
+    dialog.appendChild(inside);
+    el.appendChild(dialog);
+    easeWheel(el);
+    expect(wheel(inside, { deltaY: 100, deltaMode: 0, wheelDeltaY: -120 }).defaultPrevented).toBe(false);
+    flush(10);
+    expect(el.scrollTop).toBe(0);
+    dialog.removeAttribute('open');
+    expect(wheel(inside, { deltaY: 100, deltaMode: 0, wheelDeltaY: -120 }).defaultPrevented).toBe(true);
   });
 
   it('lets an inner scroll box that can still scroll take the wheel', () => {

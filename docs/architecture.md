@@ -180,9 +180,12 @@ command has three pieces:
 Besides the app's own commands, the UI calls a few of Tauri's built-in ones
 (the folder picker, the window buttons). Each needs a permission in
 `backend/crates/blue-codex-app/capabilities/default.json`, which applies to
-the `main` window: `core:default`, `dialog:allow-open` (the folder picker),
-and for the title bar `core:window:allow-minimize`, `-toggle-maximize`,
-`-close`, `-start-dragging` (the drag region) and `-is-maximized`. A call
+the `main` window: `core:default` (Tauri's default set, which already allows
+read-only calls such as `isMaximized`, listening for events such as
+`onResized`, and the double click that maximises from a drag region),
+`dialog:allow-open` (the folder picker), and for the title bar the window
+actions `core:default` leaves out: `core:window:allow-minimize`,
+`-toggle-maximize`, `-close` and `-start-dragging` (the drag region). A call
 without its permission is rejected at run time; the file is checked when
 the app crate builds.
 
