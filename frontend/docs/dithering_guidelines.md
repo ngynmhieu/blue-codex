@@ -298,6 +298,40 @@ flowchart LR
   S --> D[DitherCanvas<br/>in LogoMark]
 ```
 
+### Making the app icon
+
+The app icon and the favicon are the resting logo, made by a dev-only page, not by
+hand. Run `npm run dev -w frontend`, open `http://localhost:1420/dev/icons` and
+click "Write icon files". Re-run it after any change to the logo (geometry, scene
+tones, the palette tokens).
+
+- **Route:** `src/routes/dev/icons/+page.svelte`. It waits for the Cormorant
+  Garamond 600 font, then for each size (16, 24, 32, 48, 64, 128, 256, 512)
+  rasterises `min(size, 64)` cells, runs `codexLogo` at rest (light in the
+  top-left corner), picks the tone with `tone` and the Bayer 8×8 threshold, and
+  fills each cell `size / grid` pixels wide with no smoothing. Off the book is
+  transparent; colours come from `readPalette('night')`. In a production build
+  the page redirects to `/` and renders nothing.
+- **Writing:** the button POSTs each PNG to `/__dev/icons/<name>`, served by the
+  Vite plugin `frontend/vite-plugins/devIconWriter.js` (`apply: 'serve'`, so it
+  never runs in a build). Only POST and only these names are accepted, anything
+  else is 404, bodies over 2 MB are 413. The paths are fixed in the plugin, never
+  taken from the request.
+- **Allow-list:** `32x32.png` (32 px), `64x64.png` (64), `128x128.png` (128),
+  `128x128@2x.png` (256), `icon.png` (512), `icon.ico` (16, 24, 32, 48, 64 and
+  256 px entries, packed by `encodeIco` in `shared/dither/ico.ts`) into
+  `backend/crates/blue-codex-app/icons/`, and `favicon.png` (64) into
+  `frontend/static/`. `icon.icns` and the `Square*` store logos are not used on
+  Windows and are left alone.
+
+```mermaid
+flowchart LR
+  P[/dev/icons page<br/>logo at rest per size/] -->|PNG bytes, ICO via encodeIco| F[POST /__dev/icons/name]
+  F --> V[devIconWriter plugin<br/>dev server only, allow-list]
+  V --> I[backend/crates/blue-codex-app/icons/]
+  V --> S[frontend/static/favicon.png]
+```
+
 ## 6. Poster covers
 
 A game's cover is the one picture that starts from a real image: a poster
