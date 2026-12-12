@@ -6,7 +6,7 @@
    *
    * Cells are whole device pixels (cells.ts). With `lantern`, the pointer over the
    * parent, and keyboard focus inside the nearest focusable ancestor (a link, button or
-   * [tabindex], else the parent), moves a soft light the scene can use; when the light
+   * [tabindex] other than -1, else the parent), moves a soft light the scene can use; when the light
    * goes off it also drifts back to the centre. The canvas animates only while that
    * light is still easing. Otherwise it is drawn once, and again on resize, unless
    * `animated` asks for the shared loop (engine.ts) to redraw it every frame. A new
@@ -157,8 +157,10 @@
       target.on = 1;
       wake();
     };
-    // Focus lands on the link or button around the art, not on the canvas's parent.
-    const focusHost = canvas.closest('a,button,[tabindex]') ?? parent;
+    // Focus lands on the link or button around the art, not on the canvas's parent. A
+    // tabindex -1 box (the app's scroll area, focused from code after each navigation)
+    // is not the user aiming at the art, so it does not count.
+    const focusHost = canvas.closest('a,button,[tabindex]:not([tabindex="-1"])') ?? parent;
     if (lantern) {
       parent.addEventListener('pointermove', point);
       parent.addEventListener('pointerleave', off);

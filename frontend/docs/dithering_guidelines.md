@@ -122,6 +122,9 @@ still easing (the pointer moved or left, or focus came or went); once it
 settles, the loop stops drawing it. When the light goes off it also drifts
 back to the centre. Focus is watched on the nearest link, button or
 `[tabindex]` around the canvas (the card link, for a cover), else its parent.
+A `tabindex="-1"` box does not count: the app's scroll area is one, and it is
+focused from code after every navigation, which would leave the Library
+hero's Lantern on (and its gold line rewriting itself) with no pointer near.
 A canvas with neither flag is drawn once, again when its box is resized, and
 again whenever its `scene` prop changes (so a new selection shows even under
 reduced motion). `cellPx`, `lantern` and `ground` are read when the canvas
@@ -203,7 +206,8 @@ smears into blobs on this wide canvas.
   by `1 − 0.82·ink`.
 - **Gold:** wherever the gold mask is above 0.45 and
   `u < from + (to − from)·write`, L is 1.08, where `[from, to]` is
-  `text.goldSpan`, the gold line's own extent measured when it was drawn. This is the Library's one gold thing: the Vietnamese line.
+  `text.goldSpan`, the gold line's own extent measured when it was drawn
+  (plus two cells, so its last letter is never cut). This is the Library's one gold thing: the Vietnamese line.
   Gold mask not yet written is drawn as ink.
 - **Motion:** at rest `write = 1` (the line is complete; so it is under
   reduced motion and in a still canvas). While the Lantern is on
@@ -225,29 +229,35 @@ rest of the picture.
   curve and asks the masks for coverage there.
 - **`PageText`** is `{ ink(u, r), gold(u, r), goldSpan }`: the two masks, each
   0..1, and `goldSpan = [from, to]`, where the gold line starts and ends in u
-  (from its page margin, plus its `measureText` width). `NO_TEXT` is all 0 (no
+  (from its page margin, plus its `measureText` width and two mask pixels,
+  that is two cells: `goldEnd`). `NO_TEXT` is all 0 (no
   writing) with `goldSpan` `[0, 0]`.
 - **`PAGE_LINES`** is the copy: four English lines on the left page, four on
   the right, the second right line the Vietnamese translation of the first,
   in gold. Generic text about the app, never game script.
-- **`rasterizePageText(lines, book)`** draws them: left lines start at
+- **`rasterizePageText(lines, book, cell)`** draws them: left lines start at
   u = −0.80, right lines at u = 0.14, baselines at r = 0.10 + row·0.085
   (`lineOrigin(line, size)` gives the point in mask pixels), in `700` weight
   Cormorant Garamond (bundled in `app.css` for this). The approved mockup was
   drawn in Georgia 700 because its web font was blocked; Hieu kept Cormorant,
   and the weight and size here match that look: at 600 its hairlines broke
   up into stray cells. Ink is drawn in the red channel and gold in the green;
-  the masks are the channel times alpha.
-- **Why the mask is rebuilt with the book's size:** `maskSize(book)` makes
-  the mask `round(width)` × `round(0.42·height)` pixels and the font
-  `round(28·height/440)` px, where `width` is the book's width (the whole
-  spread, u −1..1) and `height` the hero's, both in CSS pixels: one mask
-  pixel is about one CSS pixel of the book. LibraryPage passes the content
-  column's width, which is the book's width. Line starts (u) and `goldSpan`
-  stay in u, so they follow the book. Sized for the book, the letters stay as
-  sharp as the cells can show them; a fixed mask would be blurry when large
-  and waste memory when small. So rebuild it (and hand a new
-  `codexPage(text, half)` to the canvas) when the book or the hero resizes.
+  each mask pixel's coverage (the channel times alpha) becomes ink through
+  `coverageToInk(c) = smooth(0.2, 0.6, c)`: a glyph's faint antialiased edge
+  is dropped and a stroke thinner than a cell, which still covers about half
+  of it, keeps one solid cell instead of breaking into dots.
+- **One mask pixel per dither cell:** `maskSize(book, cell)` makes the mask
+  `round(width / cell)` × `round(0.42·height / cell)` pixels and the font
+  `28·height/440 / cell` px, where `width` is the book's width (the whole
+  spread, u −1..1) and `height` the hero's, both in CSS pixels, and `cell` is
+  the hero canvas's cell in CSS pixels (its `cellPx` / `devicePixelRatio`:
+  3 CSS px at 100 % scaling, about 1.71 at 175 %). So each mask pixel is
+  sampled by exactly one cell. A mask at 1 px per CSS px did not match the
+  cell grid at 175 % scaling, and the strokes broke into dots there.
+  LibraryPage passes the content column's width (the book's width) and the
+  cell. Line starts (u), rows (r) and `goldSpan` stay in page space, so they
+  follow the book. Rebuild the mask (and hand a new `codexPage(text, half)`
+  to the canvas) when the book, the hero or the display scaling changes.
   The left start is −0.80 (not −0.74) for the smallest window: at the 960 px
   minimum the column is 864 px, and the left page's two longest lines (about
   320 px at 28 px) end at u ≈ −0.05, short of the gutter (at −0.74 they ran
@@ -264,9 +274,10 @@ rest of the picture.
 
 ```mermaid
 flowchart LR
-  L[PAGE_LINES] --> R[rasterizePageText<br/>after fonts load,<br/>sized for the book]
+  L[PAGE_LINES] --> R[rasterizePageText<br/>after fonts load,<br/>one mask px per cell]
   BOX[book: content column width,<br/>hero height] --> R
-  R -->|offscreen canvas:<br/>red = ink, green = gold| M[PageText<br/>ink u,r · gold u,r · goldSpan]
+  CELL[cell = cellPx / devicePixelRatio] --> R
+  R -->|offscreen canvas:<br/>red = ink, green = gold,<br/>coverage → smooth 0.2..0.6| M[PageText<br/>ink u,r · gold u,r · goldSpan]
   M --> C[codexPage text, half]
   BOX -->|half = column / 2·canvas width| C
   C -->|cell x,y → page u,r<br/>along the curve| D[DitherCanvas]

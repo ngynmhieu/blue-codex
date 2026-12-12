@@ -84,6 +84,9 @@ describe('LibraryPage hero writing', () => {
     for (let i = 0; i < 5; i++) await Promise.resolve();
   };
   const lastHalf = () => scene.mock.calls[scene.mock.calls.length - 1][1];
+  /** The resolution queries the page listens to, and their change listeners. */
+  const queries: { query: string; listeners: (() => void)[] }[] = [];
+  const setDpr = (dpr: number) => Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -93,6 +96,17 @@ describe('LibraryPage hero writing', () => {
       if (this.classList.contains('art')) return rect(layout.width, layout.height);
       if (this.classList.contains('column')) return rect(layout.column, 0);
       return rect(0, 0);
+    });
+    queries.length = 0;
+    setDpr(1);
+    vi.stubGlobal('matchMedia', (query: string) => {
+      const q = { query, listeners: [] as (() => void)[] };
+      queries.push(q);
+      return {
+        matches: false,
+        addEventListener: (_: string, l: () => void) => q.listeners.push(l),
+        removeEventListener: (_: string, l: () => void) => (q.listeners = q.listeners.filter((x) => x !== l)),
+      };
     });
     vi.stubGlobal(
       'ResizeObserver',
@@ -117,6 +131,7 @@ describe('LibraryPage hero writing', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     delete (document as { fonts?: unknown }).fonts;
+    setDpr(1);
   });
 
   it('loads the 700 face for the Vietnamese line too', () => {
@@ -148,6 +163,8 @@ describe('LibraryPage hero writing', () => {
     expect(raster).toHaveBeenCalledTimes(1);
     // The mask is the book's width (the column) by the hero's height.
     expect(raster.mock.calls[0][1]).toEqual({ width: 1184, height: 440 });
+    // One mask pixel per dither cell: the hero's cells are 3 device px, 3 CSS px at 100 %.
+    expect(raster.mock.calls[0][2]).toBe(3);
     expect(scene.mock.calls[scene.mock.calls.length - 1][0]).toBe(raster.mock.results[0].value);
     expect(lastHalf()).toBe(592 / 1280);
 
@@ -175,5 +192,23 @@ describe('LibraryPage hero writing', () => {
     resize(1200, 440, 1104);
     vi.advanceTimersByTime(200);
     expect(raster).toHaveBeenCalledTimes(3);
+  });
+
+  it('redraws the writing at the new cell size when the display scaling changes', async () => {
+    render(LibraryPage);
+    fontsReady();
+    await flush();
+    expect(raster).toHaveBeenCalledTimes(1);
+    const watching = queries.filter((q) => q.listeners.length > 0);
+    expect(watching.map((q) => q.query)).toEqual(['(resolution: 1dppx)']);
+
+    // Windows scaling goes to 175 %: the CSS box is unchanged, the cells shrink.
+    setDpr(1.75);
+    watching[0].listeners[0]();
+    expect(raster).toHaveBeenCalledTimes(2);
+    expect(raster.mock.calls[1][1]).toEqual({ width: 1184, height: 440 });
+    expect(raster.mock.calls[1][2]).toBeCloseTo(3 / 1.75);
+    // It now listens for the next change from 1.75.
+    expect(queries.filter((q) => q.listeners.length > 0).map((q) => q.query)).toEqual(['(resolution: 1.75dppx)']);
   });
 });

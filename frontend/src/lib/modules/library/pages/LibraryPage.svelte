@@ -7,7 +7,8 @@
    * hero's PageShell measures it), so its page edges line up with the shelf. The book is
    * swapped to the column's width on mount and whenever the art or the column changes
    * size (debounced); once the 700 face has loaded its writing is rasterised for the
-   * book's width too.
+   * book's width too, one mask pixel per dither cell (HERO_CELL_PX / devicePixelRatio
+   * CSS px), and again when the display scaling changes.
    */
   import { onMount } from 'svelte';
   import { errorText } from '$lib/shared/api';
@@ -18,6 +19,8 @@
   import AddGameCard from '../widgets/AddGameCard.svelte';
 
   const RESIZE_DEBOUNCE_MS = 200;
+  /** The hero canvas's dither cell, in device pixels. */
+  const HERO_CELL_PX = 3;
 
   let list = $state<GameList | null>(null);
   let error = $state<string | null>(null);
@@ -40,8 +43,8 @@
     load();
 
     let fontsReady = false;
-    /** The art's box and the column's width, in CSS px. */
-    let size = { width: 0, height: 0, column: 0 };
+    /** The art's box and the column's width, in CSS px, and the device pixel ratio. */
+    let size = { width: 0, height: 0, column: 0, dpr: 1 };
     /** What the current scene was built for ('' = nothing yet). */
     let builtFor = '';
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -53,23 +56,44 @@
         width: Math.round(a.width),
         height: Math.round(a.height),
         column: Math.round(column.getBoundingClientRect().width),
+        dpr: window.devicePixelRatio || 1,
       };
     };
 
     const rebuild = () => {
-      const { width, height, column: book } = size;
+      const { width, height, column: book, dpr } = size;
       if (gone || width <= 0 || height <= 0 || book <= 0) return;
-      const key = `${fontsReady ? 'text' : 'none'} ${width}x${height} ${book}`;
+      const key = `${fontsReady ? 'text' : 'none'} ${width}x${height} ${book} @${dpr}`;
       if (key === builtFor) return;
       builtFor = key;
       // The book's half-width in canvas widths; PageShell is centred, and so is the book.
       const half = book / (2 * width);
-      const text = fontsReady ? rasterizePageText(PAGE_LINES, { width: book, height }) : NO_TEXT;
+      // One mask pixel per dither cell, so each stroke lands on the cells that show it.
+      const cell = HERO_CELL_PX / dpr;
+      const text = fontsReady ? rasterizePageText(PAGE_LINES, { width: book, height }, cell) : NO_TEXT;
       heroScene = codexPage(text, half);
     };
 
     measure();
     rebuild();
+
+    // A change of display scaling (Windows scaling, or another monitor) changes the
+    // cell size even when the CSS box stays the same. The query matches only the
+    // current ratio, so it fires once and is set up again for the new one.
+    let resolution: MediaQueryList | null = null;
+    const watchResolution = () => {
+      resolution?.removeEventListener?.('change', onResolution);
+      resolution =
+        typeof matchMedia === 'function' ? matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`) : null;
+      resolution?.addEventListener?.('change', onResolution);
+    };
+    function onResolution() {
+      if (gone) return;
+      watchResolution();
+      measure();
+      rebuild();
+    }
+    watchResolution();
 
     // The text argument matters: the 700 face is split into latin and vietnamese
     // files, and only the ones whose unicode-range covers the text are loaded.
@@ -100,6 +124,7 @@
     return () => {
       gone = true;
       observer?.disconnect();
+      resolution?.removeEventListener?.('change', onResolution);
       clearTimeout(timer);
     };
   });
@@ -116,7 +141,7 @@
 <main>
   <section class="hero">
     <div class="art" bind:this={art}>
-      <DitherCanvas scene={heroScene} cellPx={3} ground="night" lantern animated />
+      <DitherCanvas scene={heroScene} cellPx={HERO_CELL_PX} ground="night" lantern animated />
     </div>
     <div class="text">
       <PageShell>

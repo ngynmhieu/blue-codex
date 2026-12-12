@@ -161,6 +161,20 @@ describe('DitherCanvas', () => {
       link.remove();
     });
 
+    test('focus on a code-only focus target around the art (tabindex -1) does not light it', () => {
+      // The app's scroll box is focused after every navigation; that is not the user aiming at the art.
+      const scroller = document.createElement('div');
+      scroller.tabIndex = -1;
+      const box = document.createElement('div');
+      scroller.appendChild(box);
+      document.body.appendChild(scroller);
+      render(DitherCanvas, { target: box, props: { scene: () => 0.5, lantern: true } });
+      const d = drawable();
+      scroller.focus();
+      expect(d.animated).toBe(false);
+      scroller.remove();
+    });
+
     test('a canvas with neither lantern nor animated is drawn once by the loop', () => {
       render(DitherCanvas, { scene: () => 0.5 });
       expect(drawable().animated).toBe(false);
