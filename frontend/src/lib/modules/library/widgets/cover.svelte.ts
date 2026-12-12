@@ -13,33 +13,39 @@ export interface CoverView {
  * Loads a game's cover for a card or header. Call it while a component initialises,
  * with getters for the game id and its cover settings. It fetches the light map with
  * `getCover` only when the settings are set, and again only when the id or the
- * settings object changes (not on every render). Until it loads, with no cover, or
- * when `getCover` fails, it shows `fallback()` (the crest by default). DitherCanvas reads
+ * settings object changes (not on every render). New settings for the same game keep
+ * the old cover on screen until the new map arrives. Until the first load, with no
+ * cover, or when `getCover` fails, it shows `fallback()` (the crest by default). DitherCanvas reads
  * `cellPx` and `lantern` when it mounts, so key the canvas on `scene`.
  */
 export function useCover(id: () => string, cover: () => CoverSettings | null, fallback: () => Scene = () => crest): CoverView {
-  let scene = $state.raw<Scene | null>(null);
-  let cellPx = $state<3 | 4>(4);
+  /** The loaded cover; scene and cell size change together. */
+  let shown = $state.raw<{ scene: Scene; cellPx: 3 | 4 } | null>(null);
 
   // Deriveds compare by identity, so a re-render with the same id and settings object
   // does not run the effect (and fetch) again.
   const wantId = $derived(id());
   const wantCover = $derived(cover());
+  /** The id the shown cover belongs to (not reactive: only the effect reads it). */
+  let shownId: string | null = null;
 
   $effect(() => {
     const want = wantId;
     const settings = wantCover;
-    scene = null;
+    // A new game, or no cover any more: drop the old picture now. New settings for the
+    // same game (a reloaded Brief) keep it until the new map arrives, so nothing flashes.
+    if (want !== shownId || !settings) shown = null;
     if (!settings) return;
     let live = true;
     getCover(want).then(
       (map) => {
         if (!live) return;
-        scene = lightMapScene(map, settings.gold);
-        cellPx = coverCellPx(settings.pixel);
+        shown = { scene: lightMapScene(map, settings.gold), cellPx: coverCellPx(settings.pixel) };
+        shownId = want;
       },
       () => {
-        // A missing or unreadable cover file: keep the crest.
+        // A missing or unreadable cover file: show the fallback.
+        if (live) shown = null;
       },
     );
     return () => {
@@ -49,13 +55,13 @@ export function useCover(id: () => string, cover: () => CoverSettings | null, fa
 
   return {
     get scene() {
-      return scene ?? fallback();
+      return shown?.scene ?? fallback();
     },
     get cellPx() {
-      return scene ? cellPx : 4;
+      return shown?.cellPx ?? 4;
     },
     get own() {
-      return scene !== null;
+      return shown !== null;
     },
   };
 }

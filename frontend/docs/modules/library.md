@@ -101,9 +101,18 @@ nothing is written before Save.
   `onsaved`, `oncancel`): a modal `<dialog>` opened from the Brief header.
   - Drop a poster on the box or click to choose one. It is decoded with
     `createImageBitmap` and kept in memory only while the editor is open; a
-    file that is not a picture shows a message.
+    file that is not a picture shows a message. Each load has a token: a
+    poster that finishes decoding after a newer one was chosen, or after the
+    editor closed, is closed and dropped.
+  - Dropping needs `"dragDropEnabled": false` on the window in
+    `backend/crates/blue-codex-app/tauri.conf.json`. Tauri 2 takes file drops
+    for itself by default (as native drag-drop events), and on Windows the
+    page then never receives the HTML5 `drop` event. Blue Codex does not use
+    Tauri's drop events.
   - Crop: the preview is the crop. Drag it (or focus it and use the arrow
-    keys) to move the picture; the Zoom slider (×1–×4) tightens it. The
+    keys) to move the picture; the Zoom slider (×1–×4) tightens it. Pointer
+    moves are coalesced with `requestAnimationFrame`, so a drag converts at
+    most once per frame. The
     crop box always stays inside the poster; ×1 is the largest 3:4 box that
     fits.
   - Settings: Pixel size Fine/Bold (3 or 4 screen px per cell), Gold amount
@@ -115,7 +124,9 @@ nothing is written before Save.
     not kept.
   - Save calls `setCover(id, map, settings)` and then `onsaved`; the Brief
     page closes the editor and reloads the Brief, which reloads the header
-    cover. An error stays in the dialog (`errorText`, `role="alert"`).
+    cover, and focuses the cover button once the reloaded Brief shows it
+    (Set cover has become Change cover). Remove cover reloads the same way
+    and focuses Set cover. An error stays in the dialog (`errorText`, `role="alert"`).
     Escape or Cancel closes without writing anything. Tab and Shift+Tab wrap
     inside the dialog.
 - **Loading a cover** (`widgets/cover.svelte.ts`, `useCover(id, cover,
@@ -123,7 +134,9 @@ nothing is written before Save.
   game id and its `cover` settings. When the settings are set it calls
   `getCover` once, and again only when the id or the settings object
   changes (a reloaded Brief brings a new object, so a saved cover shows at
-  once). It gives the `scene` (`lightMapScene(map, gold)`), the `cellPx` from
+  once). New settings for the same game keep the old cover on screen until
+  the new map arrives, so the header does not flash the crest; the cover is
+  dropped at once only when the id changes or the cover is removed. It gives the `scene` (`lightMapScene(map, gold)`), the `cellPx` from
   the pixel setting, and `own` (true once the cover loaded, which turns the
   lantern on). With no cover, while loading, or when `getCover` fails it
   gives the fallback: `crest` on the shelf, `withoutGold(crest)` in the

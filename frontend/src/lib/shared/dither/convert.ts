@@ -58,14 +58,21 @@ export function cropBox(iw: number, ih: number, crop: Crop): { sx: number; sy: n
   return { sx: clamp(crop.cx * iw - sw / 2, iw - sw), sy: clamp(crop.cy * ih - sh / 2, ih - sh), sw, sh };
 }
 
+/** The one 240×320 canvas cropTo draws into, made on first use (a crop drag calls it often). */
+let cropCanvas: HTMLCanvasElement | null = null;
+
 /** Draws the crop box of `img` (iw × ih) into a 240×320 canvas and returns its pixels. */
 export function cropTo(img: CanvasImageSource, iw: number, ih: number, crop: Crop): ImageData {
   const { sx, sy, sw, sh } = cropBox(iw, ih, crop);
-  const canvas = document.createElement('canvas');
-  canvas.width = COVER_W;
-  canvas.height = COVER_H;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!cropCanvas) {
+    cropCanvas = document.createElement('canvas');
+    cropCanvas.width = COVER_W;
+    cropCanvas.height = COVER_H;
+  }
+  // The same canvas gives the same context; asking each time is cheap.
+  const ctx = cropCanvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('This window cannot draw pictures (no 2D canvas).');
+  ctx.clearRect?.(0, 0, COVER_W, COVER_H);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, COVER_W, COVER_H);
@@ -80,7 +87,7 @@ const percentile = (sorted: Float32Array, p: number) =>
  * 240×320 RGBA in, 76,800 light bytes out (0..255, row by row):
  * 1. greyscale, Rec. 709;
  * 2. 3×3 unsharp mask, `g + detail·(g − mean3x3)` (edge cells average their in-image neighbours);
- * 3. auto levels from the 2nd and 98th percentiles;
+ * 3. auto levels from the 2nd and 98th percentiles (a flat picture, range < 0.001, gets q = 0.5);
  * 4. `(q − 0.5)·contrast + 0.5 + brightness`, clamped to 0..1.
  * Gold is not applied here: it is the cover tone map, at draw time (lightmap.ts).
  */
@@ -112,12 +119,13 @@ export function toLightMap(rgba: Uint8ClampedArray | Uint8Array, s: CoverSetting
   const sorted = Float32Array.from(sharp).sort();
   const lo = percentile(sorted, 0.02);
   const hi = percentile(sorted, 0.98);
-  // A flat picture has no range: the 0.01 floor keeps it finite (no NaN).
-  const range = Math.max(0.01, hi - lo);
+  const range = hi - lo;
+  // A flat picture has no range: it becomes a mid tone (q = 0.5), not black, and no NaN.
+  const flat = range < 1e-3;
 
   const out = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
-    const q = (sharp[i] - lo) / range;
+    const q = flat ? 0.5 : (sharp[i] - lo) / range;
     const v = (q - 0.5) * s.contrast + 0.5 + s.brightness;
     out[i] = Math.round(Math.min(1, Math.max(0, v)) * 255);
   }

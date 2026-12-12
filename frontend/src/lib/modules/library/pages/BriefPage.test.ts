@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Brief } from '../api';
 
@@ -165,5 +165,41 @@ describe('BriefPage', () => {
     render(BriefPage, { id: 'fft' });
     await fireEvent.click(await screen.findByRole('button', { name: 'Remove cover' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The cover file is locked');
+  });
+
+  it('saving from the editor reloads the Brief and focuses Change cover', async () => {
+    const cover = { version: 1 as const, pixel: 'fine' as const, gold: 0.05, brightness: 0, contrast: 1.2, detail: 0.6 };
+    let current: Brief = brief;
+    invokeMock.mockImplementation(async (cmd: string) => {
+      if (cmd === 'get_brief') return current;
+      if (cmd === 'get_cover') return Array.from({ length: 76_800 }, () => 90);
+      if (cmd === 'set_cover') {
+        current = { ...brief, cover };
+        return undefined;
+      }
+      throw new Error(cmd);
+    });
+    // jsdom cannot decode pictures: a fake bitmap and a 2D context with grey pixels.
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 600, height: 800, close: vi.fn() })));
+    HTMLCanvasElement.prototype.getContext = (() => ({
+      drawImage: vi.fn(),
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(120) }),
+    })) as never;
+    try {
+      render(BriefPage, { id: 'fft' });
+      await fireEvent.click(await screen.findByRole('button', { name: 'Set cover' }));
+      await fireEvent.change(screen.getByLabelText(/choose a poster/i), { target: { files: [new File(['x'], 'p.png', { type: 'image/png' })] } });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save cover' })).toBeEnabled());
+      await fireEvent.click(screen.getByRole('button', { name: 'Save cover' }));
+      const change = await screen.findByRole('button', { name: 'Change cover' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(invokeMock.mock.calls.filter((c) => c[0] === 'get_brief').length).toBe(2);
+      expect(invokeMock).toHaveBeenCalledWith('set_cover', expect.objectContaining({ id: 'fft', settings: expect.objectContaining({ version: 1 }) }));
+      await waitFor(() => expect(change).toHaveFocus());
+    } finally {
+      HTMLCanvasElement.prototype.getContext = getContext;
+      vi.unstubAllGlobals();
+    }
   });
 });

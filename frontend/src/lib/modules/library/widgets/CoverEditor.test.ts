@@ -103,4 +103,31 @@ describe('CoverEditor', () => {
     await fireEvent.change(input, { target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] } });
     expect(await screen.findByRole('alert')).toHaveTextContent(/not a picture/i);
   });
+
+  it('drops a poster that finishes decoding after a newer one, and closes it', async () => {
+    const resolvers: ((b: unknown) => void)[] = [];
+    vi.stubGlobal('createImageBitmap', vi.fn(() => new Promise((r) => resolvers.push(r))));
+    setup();
+    const input = screen.getByLabelText(/choose a poster/i);
+    await fireEvent.change(input, { target: { files: [new File(['a'], 'a.png', { type: 'image/png' })] } });
+    await fireEvent.change(input, { target: { files: [new File(['b'], 'b.png', { type: 'image/png' })] } });
+    const older = { width: 100, height: 100, close: vi.fn() };
+    const newer = { width: 1000, height: 200, close: vi.fn() };
+    resolvers[1](newer);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save cover' })).toBeEnabled());
+    resolvers[0](older);
+    await waitFor(() => expect(older.close).toHaveBeenCalled());
+    expect(newer.close).not.toHaveBeenCalled();
+  });
+
+  it('closes a poster that finishes decoding after the editor closed', async () => {
+    let resolve: (b: unknown) => void = () => {};
+    vi.stubGlobal('createImageBitmap', vi.fn(() => new Promise((r) => (resolve = r))));
+    const { unmount } = render(CoverEditor, { id: 'fft', initial: null, onsaved: vi.fn(), oncancel: vi.fn() });
+    await fireEvent.change(screen.getByLabelText(/choose a poster/i), { target: { files: [new File(['a'], 'a.png', { type: 'image/png' })] } });
+    unmount();
+    const bmp = { width: 100, height: 100, close: vi.fn() };
+    resolve(bmp);
+    await waitFor(() => expect(bmp.close).toHaveBeenCalled());
+  });
 });

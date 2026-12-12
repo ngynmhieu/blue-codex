@@ -33,6 +33,19 @@
   /** Why the cover could not be removed. */
   let coverError = $state<string | null>(null);
   let removing = $state(false);
+  /** The first cover button (Set cover, or Change cover), focused again after a save or removal. */
+  let coverButton = $state<HTMLButtonElement>();
+  /**
+   * After a save (true) or a removal (false): focus the cover button once the reloaded
+   * Brief has that cover state (Set cover becomes Change cover, or back). Null = nothing to do.
+   */
+  let refocusWhen = $state<boolean | null>(null);
+
+  $effect(() => {
+    if (refocusWhen === null || !brief || !!brief.cover !== refocusWhen || !coverButton) return;
+    coverButton.focus();
+    refocusWhen = null;
+  });
 
   /** Fetches the Brief of `want`; a reply for an id no longer shown is dropped. */
   function load(want: string) {
@@ -49,6 +62,7 @@
     selected = 0;
     editing = false;
     coverError = null;
+    refocusWhen = null;
     load(want);
   });
 
@@ -62,6 +76,7 @@
   function coverSaved() {
     editing = false;
     coverError = null;
+    refocusWhen = true;
     load(id);
   }
 
@@ -70,6 +85,7 @@
     coverError = null;
     try {
       await removeCover(id);
+      refocusWhen = false;
       load(id);
     } catch (e) {
       coverError = errorText(e);
@@ -133,10 +149,10 @@
         </div>
         <div class="cover-actions">
           {#if brief.cover}
-            <button type="button" class="bc-btn bc-btn--ghost" onclick={() => (editing = true)}>Change cover</button>
+            <button type="button" class="bc-btn bc-btn--ghost" bind:this={coverButton} onclick={() => (editing = true)}>Change cover</button>
             <button type="button" class="bc-btn bc-btn--ghost" disabled={removing} onclick={dropCover}>Remove cover</button>
           {:else}
-            <button type="button" class="bc-btn bc-btn--ghost" onclick={() => (editing = true)}>Set cover</button>
+            <button type="button" class="bc-btn bc-btn--ghost" bind:this={coverButton} onclick={() => (editing = true)}>Set cover</button>
           {/if}
         </div>
         {#if coverError}<p class="error" role="alert">{coverError}</p>{/if}

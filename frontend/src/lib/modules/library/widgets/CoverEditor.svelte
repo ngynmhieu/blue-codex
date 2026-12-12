@@ -58,11 +58,20 @@
   const preview = $derived(map ? lightMapScene(map, settings.gold) : null);
   const shownError = $derived(error ?? pixels?.error ?? null);
 
+  /** False once the editor has closed: a poster still decoding is then dropped. */
+  let alive = true;
+  /** The latest load; an earlier one that finishes later is dropped. */
+  let loadToken = 0;
+  /** The pending crop-drag frame (at most one conversion per frame). */
+  let frame: number | null = null;
+
   onMount(() => {
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
     focusables()[0]?.focus();
     return () => {
+      alive = false;
+      if (frame !== null) cancelAnimationFrame(frame);
       if (dialog.open && typeof dialog.close === 'function') dialog.close();
       source?.img.close?.();
     };
@@ -91,14 +100,20 @@
 
   async function load(file: File | undefined) {
     if (!file) return;
+    const token = ++loadToken;
     error = null;
     try {
       const bmp = await createImageBitmap(file);
+      if (!alive || token !== loadToken) {
+        // The editor closed, or a newer poster was chosen meanwhile.
+        bmp.close?.();
+        return;
+      }
       source?.img.close?.();
       source = { img: bmp, w: bmp.width, h: bmp.height };
       crop = { cx: 0.5, cy: 0.5, zoom: 1 };
     } catch {
-      error = 'This file is not a picture Blue Codex can read. Try a PNG, JPEG or WebP.';
+      if (alive && token === loadToken) error = 'This file is not a picture Blue Codex can read. Try a PNG, JPEG or WebP.';
     }
   }
 
@@ -121,15 +136,31 @@
     box?.setPointerCapture?.(e.pointerId);
     drag = { x: e.clientX, y: e.clientY, cx: crop.cx, cy: crop.cy };
   }
+  /** The latest pointer position of a drag, applied once per frame. */
+  let pending: { x: number; y: number } | null = null;
   function move(e: PointerEvent) {
-    if (!drag || !source || !box) return;
+    if (!drag) return;
+    pending = { x: e.clientX, y: e.clientY };
+    if (frame === null) frame = requestAnimationFrame(applyDrag);
+  }
+  function applyDrag() {
+    frame = null;
+    const p = pending;
+    pending = null;
+    if (!p || !drag || !source || !box) return;
     const r = box.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
     const { sw, sh } = cropBox(source.w, source.h, crop);
     // Dragging the picture right shows more of its left side: the crop centre moves left.
-    moveTo(drag.cx - ((e.clientX - drag.x) / r.width) * (sw / source.w), drag.cy - ((e.clientY - drag.y) / r.height) * (sh / source.h));
+    moveTo(drag.cx - ((p.x - drag.x) / r.width) * (sw / source.w), drag.cy - ((p.y - drag.y) / r.height) * (sh / source.h));
   }
-  const up = () => (drag = null);
+  function up() {
+    if (frame !== null) {
+      cancelAnimationFrame(frame);
+      applyDrag();
+    }
+    drag = null;
+  }
 
   function arrows(e: KeyboardEvent) {
     const step = 0.02;

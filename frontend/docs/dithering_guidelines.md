@@ -89,17 +89,18 @@ brightness `0`, contrast `1.2`, detail `0.6`. The poster is never stored.
 **Crop** (`cropBox`, `cropTo(img, iw, ih, { cx, cy, zoom })`): the crop
 centre `cx`, `cy` in 0..1 of the poster and `zoom ≥ 1`. Zoom 1 is the
 largest 3:4 box that fits; zoom z is z times smaller; the box is moved to
-stay inside the poster. It is drawn into a 240×320 canvas with high-quality
-smoothing, which always gives 240×320 RGBA.
+stay inside the poster. It is drawn with high-quality smoothing into one
+240×320 canvas, made on first use and reused (a crop drag calls it often),
+which always gives 240×320 RGBA.
 
 **Conversion** (`toLightMap(rgba, settings)`), in order:
 
 1. Greyscale, Rec. 709: `g = (0.2126 R + 0.7152 G + 0.0722 B) / 255`.
 2. Edge detail, a 3×3 unsharp mask: `g + detail·(g − mean3x3)` (at the edges
    the mean is over the neighbours inside the image).
-3. Auto levels from the 2nd and 98th percentiles: `q = (v − p2) / (p98 − p2)`
-   (the range is at least 0.01, so a flat picture gives no NaN), so dark and
-   faded posters both read.
+3. Auto levels from the 2nd and 98th percentiles: `q = (v − p2) / (p98 − p2)`,
+   so dark and faded posters both read. A flat picture (range below 0.001)
+   gets `q = 0.5`, a mid tone, and never NaN.
 4. `(q − 0.5)·contrast + 0.5 + brightness`, clamped to 0..1, stored as
    `round(v·255)`.
 
@@ -111,10 +112,16 @@ L = v < cut ? 0.49·v : 0.82 + 0.2·min(1, (v − cut) / (1 − cut))
 ```
 
 So everything below the cut stays dark and lapis (L ≤ 0.49) and only the
-brightest `gold` share of the cover turns gold (L ≥ 0.82): a bright poster
-never becomes a gold block. With gold 0 nothing reaches gold. The cut is
-never below one step above black, so a mostly black poster cannot turn its
-black gold. The map is read with nearest sampling. The **lantern** adds
+brightest part turns gold (L ≥ 0.82). The cut is taken on a 256-bin
+histogram of the map. Equal values at the cut would all turn gold together:
+auto levels and contrast often flatten the top of a poster into a plateau
+at 255 (a white background, a sky), which would make 10–30% of the cover
+gold. So gold never covers more than **1.5× the gold share**: while the
+share at or above the cut is over that, the cut steps up to the next bin.
+A poster whose top is one big plateau therefore gets less gold than asked,
+or none; that is accepted (a bright poster never becomes a gold block).
+With gold 0 nothing reaches gold. The cut is never below one step above
+black, so a mostly black poster cannot turn its black gold. The map is read with nearest sampling. The **lantern** adds
 `0.16·light.on·exp(−d²/0.03)` (d measured with the aspect, so the light is
 round) where `L < 0.82`: it lifts the dark and lapis parts and never touches
 the gold.

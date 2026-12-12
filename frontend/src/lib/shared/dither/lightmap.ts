@@ -5,26 +5,39 @@ import type { Scene } from './scenes';
 const LOW = 0.49;
 const GOLD = 0.82;
 
+/** Gold may cover at most this many times the gold share (ties at the cut). */
+const MAX_OVERSHOOT = 1.5;
+
 /**
  * The value at the (1 − gold) percentile of the map, in 0..1: positions at or above it
- * turn gold. gold 0 gives a cut above every value. The cut is never below one step
- * above black, so pure black never turns gold even when it fills most of the map.
+ * turn gold. gold 0 gives a cut above every value. Many equal values at the cut (a
+ * plateau, often 255 after auto levels and contrast) would turn far more than the gold
+ * share gold, so while the share at or above the cut is over 1.5× gold, the cut steps
+ * up to the next bin; a map whose top is one big plateau may get less gold, or none.
+ * The cut is never below one step above black, so pure black never turns gold.
  */
 function goldCut(map: Uint8Array, gold: number): number {
   if (gold <= 0) return Infinity;
   const hist = new Uint32Array(256);
   for (let i = 0; i < map.length; i++) hist[map[i]]++;
   const k = Math.min(map.length - 1, Math.floor(map.length * (1 - gold)));
-  let seen = 0;
+  let below = 0;
   let v = 255;
   for (let b = 0; b < 256; b++) {
-    seen += hist[b];
-    if (seen > k) {
+    if (below + hist[b] > k) {
       v = b;
       break;
     }
+    below += hist[b];
   }
-  return Math.max(1, v) / 255;
+  v = Math.max(1, v);
+  let atOrAbove = 0;
+  for (let b = v; b < 256; b++) atOrAbove += hist[b];
+  while (v < 256 && atOrAbove > MAX_OVERSHOOT * gold * map.length) {
+    atOrAbove -= hist[v];
+    v++;
+  }
+  return v > 255 ? Infinity : v / 255;
 }
 
 /**

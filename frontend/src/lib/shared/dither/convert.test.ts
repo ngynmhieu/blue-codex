@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COVER_H, COVER_W, DEFAULT_COVER, coverCellPx, cropBox, cropTo, toLightMap } from './convert';
+import { lightMapScene } from './lightmap';
 
 const N = COVER_W * COVER_H;
 
@@ -51,6 +52,28 @@ describe('toLightMap', () => {
     const base = mean(toLightMap(src, DEFAULT_COVER));
     const brighter = mean(toLightMap(src, { ...DEFAULT_COVER, brightness: 0.2 }));
     expect(brighter).toBeGreaterThan(base + 10);
+  });
+
+  it('turns a flat picture into a mid tone, not black (and not gold when drawn)', () => {
+    const m = toLightMap(image(() => 200), DEFAULT_COVER);
+    expect(m.every((v) => v === m[0])).toBe(true);
+    expect(m[0]).toBeGreaterThan(64);
+    expect(m[0]).toBeLessThan(192);
+    const s = lightMapScene(m, 0.05);
+    const L = s(0.5, 0.5, 0, { x: 0.5, y: 0.5, on: 0 }, 0.75);
+    expect(L).toBeGreaterThan(0);
+    expect(L).toBeLessThan(0.82);
+  });
+
+  it('a smooth gradient through the whole pipeline turns about 5% gold', () => {
+    const m = toLightMap(image((x, y) => Math.round(((x + y) / (COVER_W + COVER_H - 2)) * 255)), DEFAULT_COVER);
+    const s = lightMapScene(m, 0.05);
+    let gold = 0;
+    for (let y = 0; y < COVER_H; y++)
+      for (let x = 0; x < COVER_W; x++) if (s((x + 0.5) / COVER_W, (y + 0.5) / COVER_H, 0, { x: 0, y: 0, on: 0 }, 0.75) >= 0.82) gold++;
+    const share = gold / N;
+    expect(share).toBeGreaterThan(0.035);
+    expect(share).toBeLessThanOrEqual(0.075);
   });
 
   it('accepts a Uint8Array too', () => {

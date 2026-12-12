@@ -67,7 +67,7 @@ backend/
    │     └─ library/             GameLibrary: the games folder, each game's Brief (read-only)
    └─ blue-codex-app/            binary — the Tauri app
       ├─ Cargo.toml  build.rs    tauri-build runs at compile time
-      ├─ tauri.conf.json         window and installer settings
+      ├─ tauri.conf.json         window and installer settings (dragDropEnabled: false, so file drops reach the page)
       ├─ capabilities/ icons/    Tauri permissions, app icons
       └─ src/
          ├─ main.rs              calls lib::run()
