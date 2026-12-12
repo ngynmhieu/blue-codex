@@ -308,7 +308,7 @@ tones, the palette tokens).
 - **Route:** `src/routes/dev/icons/+page.svelte`. It waits for the Cormorant
   Garamond 600 font, then for each size (16, 24, 32, 48, 64, 128, 256, 512)
   rasterises `min(size, 64)` cells, runs `codexLogo` at rest (light in the
-  top-left corner), picks the tone with `tone` and the Bayer 8×8 threshold, and
+  top-left corner), picks the tone with `tone` and the Bayer 8Ã—8 threshold, and
   fills each cell `size / grid` pixels wide with no smoothing. Off the book is
   transparent; colours come from `readPalette('night')`. In a production build
   the page redirects to `/` and renders nothing.

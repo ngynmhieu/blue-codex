@@ -33,11 +33,18 @@ export function devIconWriter() {
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? '';
         if (!url.startsWith(PREFIX)) return next();
-        const name = decodeURIComponent(url.slice(PREFIX.length).split('?')[0]);
-        const target = ALLOWED.get(name);
+        // The raw name is looked up as is: an encoded or malformed name is simply not in the list.
+        const target = ALLOWED.get(url.slice(PREFIX.length).split('?')[0]);
         if (req.method !== 'POST' || !target) {
           res.statusCode = 404;
           res.end('Not found');
+          return;
+        }
+        // Same-origin only, so a web page cannot overwrite the icons while the dev server runs.
+        const origin = req.headers.origin;
+        if (origin && origin !== `http://${req.headers.host}`) {
+          res.statusCode = 403;
+          res.end('Forbidden');
           return;
         }
         /** @type {Buffer[]} */
