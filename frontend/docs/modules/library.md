@@ -2,7 +2,8 @@
 
 ## Overview
 
-- **Library** (`/`): the hero, then the **shelf**: one `CoverCard` per game in
+- **Library** (`/`): the opening image (the hero), then the **shelf**: one
+  `CoverCard` per game in
   the games folder (3:4 dithered cover, status, title, a progress meter at 0%
   and the size of its Brief as "N characters · N terms · N scenes"). The whole
   card is one link to the Brief and lifts 6px on hover or focus. The status
@@ -13,19 +14,74 @@
     scenes) are zero, i.e. the game folder exists but has no Brief;
   - **Brief ready** (a lapis diamond, then the label in muted ink, never
     gold: the screen's gold is not spent on status): anything else.
-  The last tile is a
-  dashed "Add a game" card naming the folder to copy a game into (with a
-  headline when the shelf is empty). It is a hint, not a drop target, so it
-  uses `bc-drop bc-drop--still` and does not turn gold on hover.
-  - The hero art is two stacked `DitherCanvas` boxes (depth motion): a far
-    `withoutGold(stars)` layer (cell 4, slow twinkle, ignores the pointer) and
-    a near `bookCutout` layer (cell 3, lantern). Each canvas listens on its own
-    parent box, so only the near box receives the pointer. The hero book (its
-    gold gloss line, complete at rest, and its diamond) is the Library's one
-    gold thing.
+  The last tile is always the **Add a game** card (below).
   - A card draws the game's own cover when it has one (see **Covers** below),
     otherwise `withoutGold(crest)` (the optional `scene` prop sets that
     fallback).
+
+### The opening image (hero)
+
+`LibraryPage` is the one page that places its own `PageShell`: the route
+(`routes/+page.svelte`) renders it bare, so the hero can span the full width
+of the content box under the title bar, while the hero's text and the shelf
+each sit in a `PageShell` and line up with the page column.
+
+- **The art:** one `DitherCanvas` in a full-width box 440 px high (cell 3,
+  `ground="night"`, `lantern`, `animated`) drawing `heroScene`, a
+  `codexPage(text)` scene: a huge open book seen up close, its pages running
+  off the bottom into the shelf, stars in the sky above (see
+  [dithering_guidelines.md, Page scenes](../dithering_guidelines.md#page-scenes)).
+- **The text** ("Your library" label, the h1 "The codex that knows the
+  story", and the count "N games · N with a Brief" or "No games yet") lies
+  over the sky, top-left in the column (62 px from the top, h1 56 px,
+  at most 520 px wide). The text layer has `pointer-events: none`, so the
+  pointer anywhere over the hero reaches the canvas's Lantern.
+- **The writing:** `heroScene` (a `$state`) starts as `codexPage(NO_TEXT)`,
+  blank pages. When `document.fonts.load('600 25px "Cormorant Garamond"')`
+  resolves, it becomes `codexPage(rasterizePageText(PAGE_LINES, size))` for
+  the art box's size in CSS pixels; a `ResizeObserver` on that box rebuilds
+  it 200 ms after the last resize. It is rebuilt only when the size really
+  changed (a new scene makes the canvas repaint), never per frame, and never
+  before the font has loaded (the letters would come out in a fallback face).
+  A failed font load is ignored: the pages stay blank. On unmount the
+  observer is disconnected and the timer cleared. Under jsdom there is no
+  `document.fonts` and `rasterizePageText` returns `NO_TEXT`.
+- **Gold:** the Vietnamese line on the right page is the Library's one gold
+  thing. While the pointer is over the hero it writes itself left to right
+  and starts again; at rest (and under reduced motion) it is complete. The
+  old `stars` + `bookCutout` layers are gone (the scenes are still exported
+  by `shared/dither`).
+
+```mermaid
+flowchart LR
+  M[LibraryPage mounts] --> N["heroScene = codexPage(NO_TEXT)"]
+  F["document.fonts.load(600 Cormorant)"] -->|resolved| R
+  RO[ResizeObserver on the art box] -->|debounced 200 ms| R
+  R{"font loaded and<br/>size changed?"} -->|yes| T["rasterizePageText(PAGE_LINES, size)"]
+  T --> S["heroScene = codexPage(text)"] --> D[DitherCanvas repaints]
+```
+
+### Add a game card
+
+`widgets/AddGameCard.svelte` (prop `onadded(id)`) is pure art: a `<button>`
+whose accessible name is "Add a game", holding a 3:4 box with
+`DitherCanvas scene={pageCard} cellPx={2} lantern` (one upright blank page,
+folded corner, a bold + in ink; no gold) and only the title "Add a game"
+under it, in the cover-title style (display face, 24 px), `--ink-muted`,
+`--ink` on hover or focus. Like a cover card it lifts 6 px on hover or focus;
+the Lantern lights the page and the + grows. No instructions, no path.
+
+- **Click:** `pickGameFolder()` opens the system folder picker. Cancel
+  (`null`): nothing happens. A path: `importGame(path)`, then `onadded(id)`;
+  `LibraryPage` reloads `listGames()`, so the new game appears on the shelf.
+- **Busy:** from the click until the import ends the button has
+  `aria-busy="true"` (progress cursor) and ignores further clicks.
+- **Refusal:** a rejected pick or import shows its sentence (`errorText`)
+  under the card in `--warn` with `role="alert"` (for example 'A game called
+  "fft" is already in your library.'). A later successful import clears it.
+- The copy itself (checks, temp folder, rename) is in the backend doc:
+  [backend/docs/modules/library.md, Importing a game](../../../backend/docs/modules/library.md#importing-a-game).
+
 - **Brief** (`/games/<id>`): read-only view of one game's Brief (ADR-0019).
   - Header: a 3:4 cover on the left: the game's own cover (with its gold and
     the lantern), or else the `crest` scene drawn through `withoutGold`, so it
@@ -169,9 +225,8 @@ nothing is written before Save.
   lantern on). With no cover, while loading, or when `getCover` fails it
   gives the fallback: `withoutGold(crest)` on the shelf (a module-level
   value in `CoverCard`, so its identity is stable for the key) and in the
-  header. On the Library the hero book is the one gold thing, so neither the
-  shelf crests nor the hero's far star layer (`withoutGold(stars)`) reach
-  gold. The canvas is keyed on the scene, since `DitherCanvas` reads
+  header. On the Library the hero's Vietnamese line is the one gold thing, so the
+  shelf crests do not reach gold. The canvas is keyed on the scene, since `DitherCanvas` reads
   `cellPx` and `lantern` when it mounts.
 - An uploaded cover keeps its gold wherever it is drawn, on the shelf and in
   the Brief header: it is the game's picture, and its gold amount is set by
@@ -210,10 +265,11 @@ agent server switch (ADR-0021).
 
 ```
 lib/modules/library/
-├─ api.ts                 listGames, getBrief, getCover/setCover/removeCover + the types (snake_case, as in Rust)
+├─ api.ts                 listGames, getBrief, getCover/setCover/removeCover, pickGameFolder, importGame + the types (snake_case, as in Rust)
 ├─ index.ts               export * from './api'
 ├─ widgets/
 │  ├─ CoverCard.svelte    a game on the Library shelf, with its cover (+ CoverCard.test.ts)
+│  ├─ AddGameCard.svelte  the last shelf tile: pageCard art, folder picker → import (+ AddGameCard.test.ts)
 │  ├─ CoverEditor.svelte  poster → cover dialog: crop, settings, live preview, Save (+ CoverEditor.test.ts)
 │  ├─ cover.svelte.ts     useCover: fetch a game's cover once, fall back to the crest
 │  ├─ CastSky.svelte      the Cast as a sky: canvas, names, keyboard (+ CastSky.test.ts)
@@ -223,11 +279,11 @@ lib/modules/library/
 │  ├─ GlossaryList.svelte terms grouped by kind
 │  └─ StoryOutline.svelte chapters and scenes
 └─ pages/
-   ├─ LibraryPage.svelte  route /
+   ├─ LibraryPage.svelte  route / (full-width hero, own PageShell for text and shelf) (+ LibraryPage.test.ts)
    ├─ BriefPage.svelte    route /games/[id] (+ BriefPage.test.ts)
    └─ index.ts
 routes/games/[id]/+page.svelte   passes page.params.id to BriefPage
-(art is live: the hero draws `withoutGold(stars)` and `bookCutout`, the cards and the Brief header draw the game's cover (`lightMapScene`) or `withoutGold(crest)`, the Cast sky draws `skyScene`, all with DitherCanvas, see dithering_guidelines.md)
+(art is live: the hero draws `codexPage`, the Add card `pageCard`, the cards and the Brief header draw the game's cover (`lightMapScene`) or `withoutGold(crest)`, the Cast sky draws `skyScene`, all with DitherCanvas, see dithering_guidelines.md)
 ```
 
 ## Notes

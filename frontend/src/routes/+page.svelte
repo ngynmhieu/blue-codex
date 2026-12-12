@@ -1,8 +1,6 @@
 <script lang="ts">
-  import PageShell from '$lib/shared/ui/PageShell.svelte';
   import { LibraryPage } from '$lib/modules/library/pages';
 </script>
 
-<PageShell>
-  <LibraryPage />
-</PageShell>
+<!-- The Library places its own PageShell: its opening image spans the full width. -->
+<LibraryPage />

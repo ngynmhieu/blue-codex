@@ -78,7 +78,10 @@ npm run dev       # Vite alone on :1420 (no Rust; use the root `npm run dev` for
 ## App frame
 
 Every route wraps its page in `shared/ui/PageShell` (max 1280 px, 1440 with `wide`,
-side padding `--space-12`); pages themselves add no horizontal page padding.
+side padding `--space-12`); pages themselves add no horizontal page padding. The
+one exception is the Library: its route renders `LibraryPage` bare, and the page
+uses `PageShell` itself around its title text and its shelf, so its opening image
+can span the full content width while the text lines up with the column.
 `PageShell` owns only width and padding. The page transition is not in it,
 because it has to outlive the page being left (ADR-0024).
 

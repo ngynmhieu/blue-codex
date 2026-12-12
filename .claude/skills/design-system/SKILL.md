@@ -26,9 +26,9 @@ description: Use when building or restyling any Blue Codex screen or component â
    Never particle effects. Visible gold focus outline on everything
    interactive. Respect `prefers-reduced-motion`.
 7. Frame: every route wraps its page in `shared/ui/PageShell` (`wide` for the
-   Brief); the TopBar is in the layout. **One gold thing per screen**
+   Brief; the Library places its own, so its opening image spans the full width); the TopBar is in the layout. **One gold thing per screen**
    (exempt: the brand diamond, the active-tab underline and focus outline,
-   and an uploaded cover; the hero book on the Library, the selected star on
+   and an uploaded cover; the written Vietnamese line on the Library, the selected star on
    the Brief); status labels stay
    muted, art that must not compete goes through `withoutGold`.
 8. Imagery: dithered (8Ã—8 Bayer, three tones: deep blue, lapis, gold), drawn

@@ -37,26 +37,27 @@ copy in the app.
    or shadows inside the app. Dithered art and UI are never mixed: text is
    never dithered.
 8. **One gold thing per screen** (see below).
-9. **Every page sits in `PageShell`** and starts from the shared classes and
+9. **Every page sits in `PageShell`** (the Library places it itself, so its
+   opening image can span the full width while its text and shelf keep the
+   column) and starts from the shared classes and
    the dither engine; a new screen should not need anything invented.
 
 ## One gold thing per screen
 
-Gold marks the single thing the eye should land on: the hero book on the
-Library, the selected star on the Brief, the current subtitle in Play (later).
+Gold marks the single thing the eye should land on: the Vietnamese line
+written on the Library's opening page, the selected star on the Brief, the current subtitle in Play (later).
 Everything else stays night, lapis and ink. Exemptions: the brand mark (`LogoMark`) in
 the title bar and elsewhere, and an uploaded cover (artwork Hieu chose; gold is its brightest
 part). So:
 
-- On the Library the hero book (its gold gloss line and diamond) is the gold
-  thing. The hero's far star layer is drawn with `withoutGold(stars)` (a
-  twinkle peaks above 1), and a game without its own cover shows
+- On the Library the gold thing is the Vietnamese line on the opening page
+  (`codexPage`); its stars and paper stay below gold, the "Add a game" card
+  (`pageCard`) has no gold, and a game without its own cover shows
   `withoutGold(crest)` on the shelf.
 - Card status labels are muted ink with a lapis diamond, never gold.
 - The fallback crest in the Brief header is drawn with `withoutGold(crest)`.
-- Controls do not borrow gold: sliders use `accent-color: var(--lapis)`, and a
-  dashed hint box that is not a drop target uses `bc-drop bc-drop--still` (no
-  gold on hover; only a real drop box such as the cover editor's turns gold).
+- Controls do not borrow gold: sliders use `accent-color: var(--lapis)`; only
+  a real drop box (`bc-drop`, the cover editor's) turns gold on hover.
 - On the Brief the selected star is the gold thing; it keeps its gold when
   Find dims it. The Cast panel's Gloss belongs to that same selection.
 - The TopBar's active-tab underline and the gold focus outline are chrome and
@@ -134,5 +135,5 @@ frontend guidelines, "App frame").
 
 `bc-label` (lapis; `--gold` modifier), `bc-btn` (`--primary`, `--outline`, `--ghost`,
 `--inverse`), `bc-tabs` + `bc-tab` (`aria-selected`), `bc-status`
-(`data-state="ok|warn|off"`), `bc-field`, `bc-line` (`--quiet`), `bc-drop` (`--still`: no hover gold, for a hint that is not a drop target),
+(`data-state="ok|warn|off"`), `bc-field`, `bc-line` (`--quiet`), `bc-drop` (a drop box: dashed, gold on hover or `data-over="true"`),
 `bc-feature`, `bc-faq`, `bc-reveal`.

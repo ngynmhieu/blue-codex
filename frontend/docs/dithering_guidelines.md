@@ -83,7 +83,7 @@ flowchart LR
     C[cells.ts<br/>whole device px per cell] --> D
     E[engine.ts<br/>one loop, 30 fps,<br/>skips off screen, idles when<br/>nothing needs a draw,<br/>still when reduced motion] <--> D
   end
-  D --> LIB[Library: hero book and stars,<br/>CoverCard]
+  D --> LIB[Library: codexPage hero,<br/>pageCard, CoverCard]
   D --> BRIEF[Brief: header cover, CastSky]
   T[threshold.ts<br/>coverAmount] --> TO[app/ThresholdOverlay.svelte<br/>in the layout] --> ALL[every route change]
   G[ui/Gloss.svelte<br/>uses bayer, cells, palette] --> BRIEF
@@ -113,8 +113,8 @@ fifth (`horizon(y) = 0.12·smooth(0.8, 1, y)` in `scenes/math.ts`). Stars stay
 small dots, a halo is a small soft ring (in the Cast sky: 0.12 with
 σ² = 0.0008) and lines are thin (solid to 0.0015, gone by 0.004). Time-driven
 detail in a canvas that is not `animated` freezes at a random moment, so
-draw it complete at rest: the hero book's gold gloss line is complete unless
-the lantern is on, and then rewrites itself blended in by `light.on`.
+draw it complete at rest: the Library's gold Vietnamese line (`codexPage`) is
+complete unless the lantern is on, and then writes itself again and again.
 
 **When a canvas redraws:** the engine redraws a canvas every frame only while
 it is `animated`. A `lantern` canvas counts as animated only while its light is

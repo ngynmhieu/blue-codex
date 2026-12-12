@@ -1,29 +1,77 @@
-<script lang="ts" module>
-  import { stars, withoutGold } from '$lib/shared/dither';
-
-  /**
-   * The hero's far layer, kept out of gold: a star's twinkle peaks above 1, and the
-   * hero book (near layer) is the Library's one gold thing.
-   */
-  const quietStars = withoutGold(stars);
-</script>
-
 <script lang="ts">
+  /**
+   * The Library (`/`): a full-width opening image (the written codex page) with the
+   * title over its sky, then the shelf: one CoverCard per game and the Add a game card.
+   * The hero spans the whole content width; its text and the shelf sit in PageShell's
+   * column. The page's writing is rasterised once the 600 face has loaded and again
+   * when the hero's box changes size (debounced).
+   */
   import { onMount } from 'svelte';
   import { errorText } from '$lib/shared/api';
+  import { DitherCanvas, NO_TEXT, PAGE_LINES, codexPage, rasterizePageText } from '$lib/shared/dither';
+  import PageShell from '$lib/shared/ui/PageShell.svelte';
   import { listGames, type GameList } from '../api';
-  import { DitherCanvas, bookCutout } from '$lib/shared/dither';
   import CoverCard from '../widgets/CoverCard.svelte';
+  import AddGameCard from '../widgets/AddGameCard.svelte';
+
+  const RESIZE_DEBOUNCE_MS = 200;
 
   let list = $state<GameList | null>(null);
   let error = $state<string | null>(null);
+  let heroScene = $state(codexPage(NO_TEXT));
+  let art: HTMLDivElement;
 
-  onMount(async () => {
+  async function load() {
     try {
       list = await listGames();
+      error = null;
     } catch (e) {
       error = errorText(e);
     }
+  }
+
+  onMount(() => {
+    load();
+
+    let fontsReady = false;
+    let size = { width: art.clientWidth, height: art.clientHeight };
+    /** The box size the current writing was drawn for ('' = none yet). */
+    let builtFor = '';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let gone = false;
+
+    const rebuild = () => {
+      if (gone || !fontsReady || size.width <= 0 || size.height <= 0) return;
+      const key = `${size.width}x${size.height}`;
+      if (key === builtFor) return;
+      builtFor = key;
+      heroScene = codexPage(rasterizePageText(PAGE_LINES, size));
+    };
+
+    document.fonts?.load('600 25px "Cormorant Garamond"').then(
+      () => {
+        fontsReady = true;
+        rebuild();
+      },
+      () => {},
+    );
+
+    const observer =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver((entries) => {
+            const r = entries[0].contentRect;
+            size = { width: Math.round(r.width), height: Math.round(r.height) };
+            clearTimeout(timer);
+            timer = setTimeout(rebuild, RESIZE_DEBOUNCE_MS);
+          })
+        : null;
+    observer?.observe(art);
+
+    return () => {
+      gone = true;
+      observer?.disconnect();
+      clearTimeout(timer);
+    };
   });
 
   const summary = $derived.by(() => {
@@ -37,50 +85,42 @@
 
 <main>
   <section class="hero">
-    <div class="intro">
-      <span class="bc-label">Your library</span>
-      <h1>The codex that<br />knows the story</h1>
-      {#if summary}<p class="muted">{summary}</p>{/if}
+    <div class="art" bind:this={art}>
+      <DitherCanvas scene={heroScene} cellPx={3} ground="night" lantern animated />
     </div>
-    <div class="hero-art">
-      <div class="layer far"><DitherCanvas scene={quietStars} cellPx={4} ground="night" animated /></div>
-      <div class="layer near"><DitherCanvas scene={bookCutout} cellPx={3} ground="night" lantern /></div>
+    <div class="text">
+      <PageShell>
+        <div class="intro">
+          <span class="bc-label">Your library</span>
+          <h1>The codex that knows the story</h1>
+          {#if summary}<p class="muted">{summary}</p>{/if}
+        </div>
+      </PageShell>
     </div>
   </section>
 
-  {#if error}
-    <p class="error" role="alert">{error}</p>
-  {:else if list}
-    <section class="shelf">
-      {#each list.games as game (game.id)}
-        <CoverCard {game} />
-      {/each}
-      <div class="add bc-drop bc-drop--still">
-        <span class="bc-label">Add a game</span>
-        {#if list.games.length === 0}<span class="add-title">Put a game folder here</span>{/if}
-        <span>Copy a game's folder (its <b>game.json</b> and <b>knowledge/</b>) into</span>
-        <code>{list.dir}</code>
-      </div>
-    </section>
-  {/if}
+  <PageShell>
+    {#if error}
+      <p class="error" role="alert">{error}</p>
+    {:else if list}
+      <section class="shelf">
+        {#each list.games as game (game.id)}
+          <CoverCard {game} />
+        {/each}
+        <AddGameCard onadded={load} />
+      </section>
+    {/if}
+  </PageShell>
 </main>
 
 <style>
-  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 520px; min-height: 280px; border-bottom: 1px solid var(--line); }
-  .intro { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-3); padding: var(--space-12) 0; }
-  h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 56px; line-height: 1; letter-spacing: -0.015em; }
+  .hero { position: relative; height: 440px; background: var(--night-100); }
+  .art { position: absolute; inset: 0; overflow: hidden; background: var(--night-100); }
+  /* The text lies over the sky; it lets the pointer through to the art's Lantern. */
+  .text { position: absolute; inset: 0; pointer-events: none; }
+  .intro { display: flex; flex-direction: column; gap: var(--space-3); padding-top: 62px; }
+  h1 { margin: 0; max-width: 520px; font-family: var(--font-display); font-weight: 500; font-size: 56px; line-height: 1.02; letter-spacing: -0.015em; }
   .muted { margin: 0; color: var(--ink-muted); }
-  .hero-art { position: relative; overflow: hidden; border-left: 1px solid var(--line); background: var(--night-100); }
-  .layer { position: absolute; inset: 0; }
-  .far { pointer-events: none; }
   .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-8); padding: var(--space-8) 0; align-items: start; }
-  .add { aspect-ratio: 3 / 4; }
-  .add-title { font-family: var(--font-display); font-size: 24px; color: var(--ink); line-height: 1.1; }
-  .add b { color: var(--ink); font-weight: 500; }
-  code { font-family: var(--font-code); font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
   .error { margin: var(--space-8) 0; color: var(--warn); }
-  @media (max-width: 900px) {
-    .hero { grid-template-columns: 1fr; }
-    .hero-art { display: none; }
-  }
 </style>

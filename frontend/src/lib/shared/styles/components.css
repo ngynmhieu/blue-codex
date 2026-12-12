@@ -56,9 +56,7 @@ body { margin: 0; background: var(--night-100); color: var(--ink); font-family: 
 .bc-field__control:hover { border-color: var(--lapis); }
 .bc-field__control:focus-visible { outline: none; border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .bc-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); text-align: center; color: var(--ink-muted); transition: border-color var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out); }
-.bc-drop:not(.bc-drop--still):hover, .bc-drop[data-over="true"] { border-color: var(--gold); background: var(--gold-wash); }
-/* The same dashed box for a hint that is not a drop target: no gold on hover. */
-.bc-drop--still { cursor: default; }
+.bc-drop:hover, .bc-drop[data-over="true"] { border-color: var(--gold); background: var(--gold-wash); }
 
 .bc-faq { border-top: 1px solid var(--line); }
 .bc-faq details { border-bottom: 1px solid var(--line); }
