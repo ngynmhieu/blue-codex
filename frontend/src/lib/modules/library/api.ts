@@ -1,6 +1,16 @@
 // Typed wrappers over backend/crates/blue-codex-app/src/commands/library.rs.
 import { invoke } from '$lib/shared/api';
 
+/** How a game's cover light map was made (see backend library/cover.rs). */
+export interface CoverSettings {
+  version: 1;
+  pixel: 'fine' | 'bold';
+  gold: number;
+  brightness: number;
+  contrast: number;
+  detail: number;
+}
+
 export interface GameSummary {
   id: string;
   title: string;
@@ -9,6 +19,8 @@ export interface GameSummary {
   scenes: number;
   /** Set when the game's files could not be read; the counts are then 0. */
   error: string | null;
+  /** Null when the game has no valid cover. */
+  cover: CoverSettings | null;
 }
 
 export interface GameList {
@@ -75,7 +87,14 @@ export interface Brief {
   characters: Character[];
   terms: Term[];
   chapters: Chapter[];
+  cover: CoverSettings | null;
 }
 
 export const listGames = () => invoke<GameList>('list_games');
 export const getBrief = (id: string) => invoke<Brief>('get_brief', { id });
+
+/** The cover's light map: 240×320 bytes, row by row. */
+export const getCover = async (id: string) => new Uint8Array(await invoke<number[]>('get_cover', { id }));
+export const setCover = (id: string, data: Uint8Array, settings: CoverSettings) =>
+  invoke<void>('set_cover', { id, data: Array.from(data), settings });
+export const removeCover = (id: string) => invoke<void>('remove_cover', { id });

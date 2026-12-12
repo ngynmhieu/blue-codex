@@ -20,6 +20,8 @@ games/<id>/
    ├─ terms.json             { terms: [ { en, vi, kind?, note? } ] }
    ├─ summaries.json         { chapters: [ { id, title, story_so_far, scenes[ {id, title, summary} ] } ] }
    └─ examples.json          optional style examples { examples: [ { en, vi, note? } ] }
+├─ cover.bin                 optional: the cover light map, 240×320 bytes, one per pixel, row by row
+└─ cover.json                optional: the settings it was made with (CoverSettings)
 ```
 
 `examples.json` is optional style examples written with the Brief. The
@@ -47,21 +49,69 @@ sequenceDiagram
   G-->>B: Brief { game, characters, terms, chapters } or an error sentence
 ```
 
+## The cover
+
+A game may have a cover: a 240×320 light map (76,800 bytes) that the frontend
+dithers into the cover card and Brief header. The frontend makes the map; the
+backend only checks and stores it (`cover.rs`). `cover.json` holds the
+settings so the editor can reopen the cover as it was left:
+
+| Field | Allowed |
+|---|---|
+| `version` | `1` |
+| `pixel` | `"fine"` or `"bold"` |
+| `gold` | 0 to 0.2 |
+| `brightness` | -0.5 to 0.5 |
+| `contrast` | 0.5 to 2.5 |
+| `detail` | 0 to 2 |
+
+`set_cover` refuses a map of the wrong size or settings out of range with a
+sentence, and writes nothing. It writes `cover.bin.tmp` and `cover.json.tmp`,
+then renames both over the old files, so a crash leaves the old cover or none.
+`list()` and `brief()` fill `cover` with the settings only when both files are
+there, the JSON is valid and `cover.bin` is exactly 76,800 bytes; otherwise
+`cover` is `null` and the game still lists normally.
+
+```mermaid
+sequenceDiagram
+  participant U as frontend (library api.ts)
+  participant C as app: commands/library.rs
+  participant G as core: GameLibrary
+  participant F as game folder
+  U->>C: invoke("set_cover", { id, data, settings })
+  C->>G: set_cover(id, data, settings)
+  G->>G: check id, size 76800, settings ranges
+  G->>F: write cover.bin.tmp, cover.json.tmp
+  G->>F: rename both over cover.bin, cover.json
+  G-->>U: Ok, or an error sentence (nothing written)
+  Note over U,F: on load
+  U->>C: invoke("list_games" / "get_brief") → cover settings or null
+  U->>C: invoke("get_cover", { id }) when cover is not null
+  C->>G: get_cover(id)
+  G->>F: read cover.bin
+  G-->>U: 76,800 bytes
+```
+
 ## Structure
 
 ```
 blue-codex-core/src/library/         (logic, no Tauri)
 ├─ mod.rs        games_dir(app_data_dir), is_game_id, GameLibrary { list, brief }
+├─ cover.rs      CoverSettings, COVER_W/COVER_H, GameLibrary { cover_settings,
+│                get_cover, set_cover, remove_cover }: validation + atomic files
 └─ brief.rs      the file shapes: GameInfo, Character, ArcNote, Address, Term,
-                 Chapter, Scene, Brief, GameSummary (serde, unknown keys ignored)
+                 Chapter, Scene, Brief, GameSummary (serde, unknown keys ignored;
+                 Brief and GameSummary carry `cover`)
 
 blue-codex-app/src/commands/library.rs   (Tauri layer)
-                 list_games → GameList { dir, games }, get_brief(id) → Brief
+                 list_games → GameList { dir, games }, get_brief(id) → Brief,
+                 get_cover(id) → bytes, set_cover(id, data, settings),
+                 remove_cover(id)
 ```
 
 ## Notes
 
-- **Read-only.** Editing the Vietnamese choices from the app is the next step;
+- **The Brief is read-only; the cover is not.** Editing the Vietnamese choices from the app is the next step;
   until then Hieu edits the JSON files and reopens the page.
 - **Missing vs broken.** A missing knowledge file is an empty part (a game can
   exist before its Brief). A file that does not parse is an error naming the

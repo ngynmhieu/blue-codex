@@ -207,7 +207,10 @@ the game page, and Play sends each subtitle with its timings to the window.
 | Module | Command | Returns | What it does |
 |---|---|---|---|
 | library | `list_games` | `GameList` | The games folder path and each game with its Brief's counts (or the error reading it) |
-| library | `get_brief` | `Brief` | One game's card, cast, glossary and story |
+| library | `get_brief` | `Brief` | One game's card, cast, glossary and story, plus the cover's settings (or none) |
+| library | `get_cover` | `number[]` (76,800 bytes) | A game's cover light map, 240×320, one byte per pixel |
+| library | `set_cover` | nothing | Validates and stores a cover light map and its settings (atomic) |
+| library | `remove_cover` | nothing | Deletes a game's cover; fine when there is none |
 
 ## 4. Key flows
 
@@ -284,7 +287,7 @@ flowchart LR
 | Data | Location | In git? |
 |---|---|---|
 | Code, docs | repo | yes |
-| Games and their Briefs (`games/<id>/`); the translation store (planned) | `%APPDATA%\dev.hieu.bluecodex\` | no |
+| Games, their Briefs and covers (`games/<id>/`, cover in `cover.bin` + `cover.json`); the translation store (planned) | `%APPDATA%\dev.hieu.bluecodex\` | no |
 | A game's Brief, working copy (cast, glossary, story) and its script | `data/games/<game>/`, `data/source/` | no (gitignored) |
 | Specs, plans, handoff, proposal slides | `docs/superpowers/` | no (local only) |
 

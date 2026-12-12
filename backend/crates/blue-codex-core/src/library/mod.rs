@@ -1,9 +1,12 @@
 //! The user's games: one folder per game under the app data dir
 //! (`games/<id>/`, ADR-0016), each holding its Brief (ADR-0019). Read-only
-//! for now: the Library lists the games and the Brief page shows one.
+//! for now: the Library lists the games and the Brief page shows one. A
+//! game may also carry a cover light map (`cover.rs`).
 
 pub mod brief;
+pub mod cover;
 
+pub use cover::{CoverSettings, COVER_H, COVER_W};
 pub use brief::{Address, ArcNote, Brief, Chapter, Character, GameInfo, GameSummary, Scene, Term};
 
 use brief::{CharactersFile, SummariesFile, TermsFile};
@@ -46,15 +49,19 @@ impl GameLibrary {
             .filter_map(|e| e.file_name().into_string().ok())
             .filter(|id| is_game_id(id))
             .map(|id| match self.brief(&id) {
-                Ok(b) => GameSummary {
+                Ok(b) => {
+                let cover = b.cover.clone();
+                GameSummary {
                     id,
                     title: b.game.title,
                     characters: b.characters.len(),
                     terms: b.terms.len(),
                     scenes: b.chapters.iter().map(|c| c.scenes.len()).sum(),
                     error: None,
-                },
-                Err(error) => GameSummary { title: id.clone(), id, characters: 0, terms: 0, scenes: 0, error: Some(error) },
+                    cover,
+                }
+            }
+                Err(error) => GameSummary { title: id.clone(), id, characters: 0, terms: 0, scenes: 0, error: Some(error), cover: None },
             })
             .collect();
         games.sort_by(|a, b| a.title.cmp(&b.title));
@@ -77,7 +84,7 @@ impl GameLibrary {
         let characters = read_json::<CharactersFile>(&knowledge.join("characters.json"))?.map_or_else(Vec::new, |f| f.characters);
         let terms = read_json::<TermsFile>(&knowledge.join("terms.json"))?.map_or_else(Vec::new, |f| f.terms);
         let chapters = read_json::<SummariesFile>(&knowledge.join("summaries.json"))?.map_or_else(Vec::new, |f| f.chapters);
-        Ok(Brief { game, characters, terms, chapters })
+        Ok(Brief { game, characters, terms, chapters, cover: self.cover_settings(id) })
     }
 }
 

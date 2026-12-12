@@ -22,6 +22,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::library::list_games,
             commands::library::get_brief,
+            commands::library::get_cover,
+            commands::library::set_cover,
+            commands::library::remove_cover,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

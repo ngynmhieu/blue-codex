@@ -3,6 +3,7 @@
 //! `_about`) are ignored, and optional fields may be left out, so a Brief
 //! written by hand or by a model loads as long as the required fields exist.
 
+use super::cover::CoverSettings;
 use serde::{Deserialize, Serialize};
 
 /// `game.json`: what the game is and how to translate it.
@@ -96,16 +97,18 @@ pub struct Scene {
 }
 
 /// A whole Brief as the UI shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Brief {
     pub game: GameInfo,
     pub characters: Vec<Character>,
     pub terms: Vec<Term>,
     pub chapters: Vec<Chapter>,
+    /// The cover's settings; `None` when the game has no valid cover.
+    pub cover: Option<CoverSettings>,
 }
 
 /// A game as the Library lists it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameSummary {
     pub id: String,
     pub title: String,
@@ -114,6 +117,8 @@ pub struct GameSummary {
     pub scenes: usize,
     /// Set when the game's files could not be read; the counts are then 0.
     pub error: Option<String>,
+    /// The cover's settings; `None` when the game has no valid cover.
+    pub cover: Option<CoverSettings>,
 }
 
 // The files wrap their lists in an object, which leaves room for `_about`.

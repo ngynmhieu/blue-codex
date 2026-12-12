@@ -32,6 +32,7 @@ const brief: Brief = {
   chapters: [
     { id: 'c1', title: 'Chapter 1', story_so_far: 'After the war.', scenes: [{ id: 'c1-partings', title: 'Partings', summary: 'Tietra dies.' }] },
   ],
+  cover: null,
 };
 
 beforeEach(() => {

@@ -1,8 +1,8 @@
 //! Tauri commands for the Library: the user's games and their Briefs.
-//! Read-only for now (ADR-0019). Errors are sentences the UI shows as is.
+//! The Brief is read-only (ADR-0019); a game's cover can be set and removed. Errors are sentences the UI shows as is.
 
 use crate::state::AppState;
-use blue_codex_core::library::{Brief, GameSummary};
+use blue_codex_core::library::{Brief, CoverSettings, GameSummary};
 use serde::Serialize;
 use tauri::State;
 
@@ -24,4 +24,22 @@ pub fn list_games(state: State<'_, AppState>) -> GameList {
 #[tauri::command]
 pub fn get_brief(state: State<'_, AppState>, id: String) -> Result<Brief, String> {
     state.library.brief(&id)
+}
+
+/// A game's cover light map: 240×320 bytes, row by row.
+#[tauri::command]
+pub fn get_cover(state: State<'_, AppState>, id: String) -> Result<Vec<u8>, String> {
+    state.library.get_cover(&id)
+}
+
+/// Stores a cover light map and the settings it was made with.
+#[tauri::command]
+pub fn set_cover(state: State<'_, AppState>, id: String, data: Vec<u8>, settings: CoverSettings) -> Result<(), String> {
+    state.library.set_cover(&id, &data, &settings)
+}
+
+/// Deletes a game's cover; fine when it has none.
+#[tauri::command]
+pub fn remove_cover(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    state.library.remove_cover(&id)
 }

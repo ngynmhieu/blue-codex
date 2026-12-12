@@ -10,6 +10,7 @@ const game = (over: Partial<GameSummary> = {}): GameSummary => ({
   terms: 84,
   scenes: 136,
   error: null,
+  cover: null,
   ...over,
 });
 
