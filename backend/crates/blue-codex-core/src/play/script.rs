@@ -70,8 +70,19 @@ pub(super) fn rows(text: &str) -> impl Iterator<Item = (usize, &str)> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+
+    /// A script of `(speaker, sentences)` lines, with ids `l0.0`, `l0.1`, ...
+    pub fn script_of(lines: &[(&str, &[&str])]) -> Script {
+        let line = |(i, (speaker, sentences)): (usize, &(&str, &[&str]))| Line {
+            id: format!("l{i}"),
+            speaker: speaker.to_string(),
+            scene: String::new(),
+            sentences: sentences.iter().enumerate().map(|(n, en)| Sentence { id: format!("l{i}.{n}"), en: en.to_string() }).collect(),
+        };
+        Script { lines: lines.iter().enumerate().map(line).collect() }
+    }
 
     const TWO: &str = r#"{"id":"l0001","speaker":"Guard (1)","scene":"The Gate","sentences":[{"id":"l0001.1","en":"Halt!"},{"id":"l0001.2","en":"Who goes there?"}]}
 {"id":"l0002","speaker":"Cook","sentences":[{"id":"l0002.1","en":"Soup is ready."}]}

@@ -1,0 +1,355 @@
+//! Finds a bubble's text in the script. Every search covers the whole script
+//! (ADR-0027). The answer is one place, "not sure" with the candidates, or
+//! nothing; it is never a guess.
+
+use super::key::{key, speaker_key};
+use super::script::Script;
+use std::ops::Range;
+
+/// How many lines after the last match still count as "just after it".
+const NEAR_LINES: usize = 5;
+/// Shorter keys must equal whole sentences: "no" is inside too many words.
+const SHORT_KEY: usize = 12;
+
+/// How many letters may differ, for a key of this length.
+fn allowed(len: usize) -> usize {
+    match len {
+        0..6 => 0,
+        6..SHORT_KEY => 1,
+        _ => len / 10,
+    }
+}
+
+/// What was read from one speech bubble.
+pub struct Bubble<'a> {
+    pub text: &'a str,
+    pub speaker: Option<&'a str>,
+    /// `Match::line` of the last bubble that was found.
+    pub last_line: Option<usize>,
+}
+
+/// A place in the script: neighbouring sentences of one line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Match {
+    /// Index into `Script::lines`.
+    pub line: usize,
+    pub sentences: Range<usize>,
+    /// Letters that had to change to make the text fit.
+    pub differences: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Answer {
+    Found(Match),
+    Unsure(Vec<Match>),
+    NotFound,
+}
+
+/// One script line, ready to search: its letters, and where each sentence
+/// starts in them (with the end as the last entry).
+struct Row {
+    speaker: String,
+    letters: Vec<char>,
+    starts: Vec<usize>,
+}
+
+/// A stretch of a row's letters that fits the bubble's text.
+struct Place {
+    letters: Range<usize>,
+    differences: usize,
+}
+
+pub struct Finder {
+    rows: Vec<Row>,
+}
+
+impl Finder {
+    pub fn new(script: &Script) -> Finder {
+        let rows = script.lines.iter().map(|line| {
+            let mut letters = Vec::new();
+            let mut starts = vec![0];
+            for s in &line.sentences {
+                letters.extend(key(&s.en).chars());
+                starts.push(letters.len());
+            }
+            Row { speaker: speaker_key(&line.speaker), letters, starts }
+        });
+        Finder { rows: rows.collect() }
+    }
+
+    pub fn find(&self, bubble: &Bubble) -> Answer {
+        let text: Vec<char> = key(bubble.text).chars().collect();
+        if text.is_empty() {
+            return Answer::NotFound;
+        }
+        let mut candidates = self.exact(&text);
+        if candidates.is_empty() {
+            candidates = self.close(&text);
+        }
+        self.choose(candidates, bubble)
+    }
+
+    /// Places with exactly this text; whole sentences win over parts.
+    fn exact(&self, text: &[char]) -> Vec<Match> {
+        let mut whole = Vec::new();
+        let mut parts = Vec::new();
+        for (line, row) in self.rows.iter().enumerate() {
+            let places = row.letters.windows(text.len()).enumerate().filter(|(_, w)| *w == text);
+            let (mut w, mut p) = (Vec::new(), Vec::new());
+            for (at, _) in places {
+                let place = Place { letters: at..at + text.len(), differences: 0 };
+                if row.is_whole(&place.letters) { w.push(place) } else { p.push(place) }
+            }
+            whole.extend(row.matches(line, w));
+            parts.extend(row.matches(line, p));
+        }
+        if !whole.is_empty() {
+            whole
+        } else if text.len() >= SHORT_KEY {
+            parts
+        } else {
+            vec![]
+        }
+    }
+
+    /// The places that fit best with a few letters changed, and any that fit
+    /// only one letter worse: those could be what the game really shows.
+    fn close(&self, text: &[char]) -> Vec<Match> {
+        let allowed = allowed(text.len());
+        if allowed == 0 {
+            return vec![];
+        }
+        let mut found = Vec::new();
+        for (line, row) in self.rows.iter().enumerate() {
+            let places = if text.len() < SHORT_KEY {
+                row.close_sentences(text, allowed + 1)
+            } else {
+                close_places(&row.letters, text, allowed + 1)
+            };
+            found.extend(row.matches(line, places));
+        }
+        let Some(best) = found.iter().map(|m| m.differences).min().filter(|b| *b <= allowed) else { return vec![] };
+        found.retain(|m| m.differences <= best + 1);
+        found
+    }
+
+    /// The speaker, then nearness to the last match, choose between several
+    /// candidates. Neither ever rejects the only one.
+    fn choose(&self, mut candidates: Vec<Match>, bubble: &Bubble) -> Answer {
+        if candidates.len() > 1
+            && let Some(name) = bubble.speaker.map(speaker_key)
+            && candidates.iter().any(|m| self.rows[m.line].speaker == name)
+        {
+            candidates.retain(|m| self.rows[m.line].speaker == name);
+        }
+        if candidates.len() > 1
+            && let Some(last) = bubble.last_line
+        {
+            let near = |m: &Match| (last..=last + NEAR_LINES).contains(&m.line);
+            if candidates.iter().any(near) {
+                candidates.retain(near);
+            }
+        }
+        match candidates.len() {
+            0 => Answer::NotFound,
+            1 => Answer::Found(candidates.remove(0)),
+            _ => Answer::Unsure(candidates),
+        }
+    }
+}
+
+impl Row {
+    fn is_whole(&self, letters: &Range<usize>) -> bool {
+        self.starts.contains(&letters.start) && self.starts.contains(&letters.end)
+    }
+
+    /// Runs of whole sentences within `limit` differences of the text.
+    fn close_sentences(&self, text: &[char], limit: usize) -> Vec<Place> {
+        let mut places = Vec::new();
+        for (i, &start) in self.starts.iter().enumerate() {
+            for &end in &self.starts[i + 1..] {
+                if (end - start).abs_diff(text.len()) <= limit {
+                    let differences = distance(&self.letters[start..end], text);
+                    if differences <= limit {
+                        places.push(Place { letters: start..end, differences });
+                    }
+                }
+            }
+        }
+        places
+    }
+
+    /// Turns places into matches. Places that share a sentence are the same
+    /// spot seen twice, so only the best fitting one stays.
+    fn matches(&self, line: usize, mut places: Vec<Place>) -> Vec<Match> {
+        places.sort_by_key(|p| (p.differences, !self.is_whole(&p.letters), self.sentences(&p.letters).len()));
+        let mut kept: Vec<Match> = Vec::new();
+        for p in places {
+            let s = self.sentences(&p.letters);
+            if kept.iter().all(|k| s.end <= k.sentences.start || k.sentences.end <= s.start) {
+                kept.push(Match { line, sentences: s, differences: p.differences });
+            }
+        }
+        kept
+    }
+
+    /// The sentences a stretch of letters covers: those it shares at least
+    /// half of the shorter side with, or else the one it shares most with.
+    fn sentences(&self, letters: &Range<usize>) -> Range<usize> {
+        let shared = |i: usize| self.starts[i + 1].min(letters.end).saturating_sub(self.starts[i].max(letters.start));
+        let count = self.starts.len() - 1;
+        let covered = |i: &usize| shared(*i) > 0 && shared(*i) * 2 >= (self.starts[i + 1] - self.starts[*i]).min(letters.len());
+        let first = (0..count).find(covered);
+        let last = (0..count).rfind(covered);
+        match (first, last) {
+            (Some(a), Some(b)) => a..b + 1,
+            _ => {
+                let most = (0..count).max_by_key(|i| shared(*i)).unwrap_or(0);
+                most..most + 1
+            }
+        }
+    }
+}
+
+/// Edit distance between two whole texts.
+fn distance(a: &[char], b: &[char]) -> usize {
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let changed = diagonal + usize::from(ca != cb);
+            diagonal = row[j + 1];
+            row[j + 1] = changed.min(diagonal + 1).min(row[j] + 1);
+        }
+    }
+    row[b.len()]
+}
+
+/// Every stretch of `letters` within `limit` differences of `text` (Sellers'
+/// algorithm: edit distance where the match may start anywhere). Each cell
+/// holds the differences so far and where that stretch started.
+fn close_places(letters: &[char], text: &[char], limit: usize) -> Vec<Place> {
+    let mut places = Vec::new();
+    let mut row: Vec<(usize, usize)> = (0..=text.len()).map(|d| (d, 0)).collect();
+    for (at, c) in letters.iter().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = (0, at + 1);
+        for (j, t) in text.iter().enumerate() {
+            let changed = (diagonal.0 + usize::from(c != t), diagonal.1);
+            diagonal = row[j + 1];
+            let skipped = (diagonal.0 + 1, diagonal.1);
+            let added = (row[j].0 + 1, row[j].1);
+            row[j + 1] = [skipped, added].into_iter().fold(changed, |best, x| if x.0 < best.0 { x } else { best });
+        }
+        let (differences, start) = row[text.len()];
+        if differences <= limit {
+            places.push(Place { letters: start..at + 1, differences });
+        }
+    }
+    places
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::play::script::tests::script_of;
+
+    fn finder() -> Finder {
+        Finder::new(&script_of(&[
+            ("Guard", &["Halt!", "Who goes there?", "Speak, or I shall ring the bell."]),
+            ("Cook", &["The soup is ready.", "I will now open the kitchen door."]),
+            ("Cook", &["What?"]),
+            ("Guard", &["What?", "I will not open the kitchen door."]),
+            ("Cook", &["The bread is burnt."]),
+            ("Cook", &["What?"]),
+        ]))
+    }
+
+    fn find(text: &str, speaker: Option<&str>, last_line: Option<usize>) -> Answer {
+        finder().find(&Bubble { text, speaker, last_line })
+    }
+
+    fn found(line: usize, sentences: Range<usize>, differences: usize) -> Answer {
+        Answer::Found(Match { line, sentences, differences })
+    }
+
+    /// The lines of an `Unsure` answer.
+    fn unsure(a: Answer) -> Vec<usize> {
+        match a {
+            Answer::Unsure(m) => m.iter().map(|m| m.line).collect(),
+            other => panic!("expected Unsure, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn one_sentence_of_a_long_line() {
+        assert_eq!(find("Who goes there?", None, None), found(0, 1..2, 0));
+    }
+
+    #[test]
+    fn two_neighbouring_sentences() {
+        assert_eq!(find("Halt! Who goes there?", None, None), found(0, 0..2, 0));
+    }
+
+    #[test]
+    fn ocr_slips() {
+        assert_eq!(find("Speak,or I shaII ring the bell,", None, None), found(0, 2..3, 2));
+    }
+
+    #[test]
+    fn part_of_a_sentence() {
+        assert_eq!(find("Speak, or I shall ri", None, None), found(0, 2..3, 0));
+    }
+
+    #[test]
+    fn middle_of_a_sentence() {
+        assert_eq!(find("shall ring the bell.", None, None), found(0, 2..3, 0));
+    }
+
+    #[test]
+    fn speaker_decides() {
+        assert_eq!(find("What?", Some("Guard"), None), found(3, 0..1, 0));
+    }
+
+    #[test]
+    fn nearness_decides() {
+        assert_eq!(find("What?", Some("Cook"), Some(4)), found(5, 0..1, 0));
+    }
+
+    #[test]
+    fn unsure_without_help() {
+        assert_eq!(unsure(find("What?", None, None)), [2, 3, 5]);
+    }
+
+    #[test]
+    fn far_last_line_does_not_help() {
+        assert_eq!(unsure(find("What?", Some("Cook"), Some(0))), [2, 5]);
+    }
+
+    #[test]
+    fn one_slip_apart_is_unsure() {
+        assert_eq!(unsure(find("I will nox open the kitchen door.", None, None)), [1, 3]);
+    }
+
+    #[test]
+    fn wrong_speaker_never_blocks() {
+        assert_eq!(find("The soup is ready.", Some("Guard"), None), found(1, 0..1, 0));
+    }
+
+    #[test]
+    fn short_words_are_not_searched_inside() {
+        assert_eq!(find("ring", None, None), Answer::NotFound);
+    }
+
+    #[test]
+    fn nothing_to_read() {
+        assert_eq!(find("...", None, None), Answer::NotFound);
+        assert_eq!(find("", None, None), Answer::NotFound);
+    }
+
+    #[test]
+    fn not_in_the_script() {
+        assert_eq!(find("Press the button to continue the lesson.", None, None), Answer::NotFound);
+    }
+}

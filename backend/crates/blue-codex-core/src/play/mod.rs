@@ -2,7 +2,9 @@
 //! module holds the script and the search; it knows nothing about the capture
 //! card, OCR or the window. See backend/docs/modules/play.md.
 
+pub mod find;
 pub mod key;
 pub mod script;
 
+pub use find::{Answer, Bubble, Finder, Match};
 pub use script::{Line, Script, Sentence};
