@@ -102,7 +102,7 @@ flowchart TB
 | Backend | Rust, Tauri 2, serde | built | Owns the files; reads each game's Brief |
 | Capture in the window | WebView2 `getUserMedia`, WebGL scaling | planned | The capture card's picture and sound, subtitles drawn over it (ADR-0022) |
 | Agent server + relay | MCP, localhost + token; `--mcp` relay mode | planned | How Claude Code asks for batches and submits translations (ADR-0021) |
-| App data | JSON files per game; SQLite translation store planned | built (partly) | `games/<id>/` with the Brief; `translations.db` planned (ADR-0016) |
+| App data | Plain files per game; SQLite planned with the agent server | built (partly) | `games/<id>/` with the Brief, `script/lines.jsonl` and `translations/sentences.jsonl` (ADR-0016, ADR-0027) |
 
 ## 3. Components
 
@@ -126,6 +126,7 @@ flowchart LR
   end
   subgraph core["blue-codex-core — all logic, no Tauri"]
     library
+    play["play (no command yet)"]
   end
   lib --> state & cl
   cl --> library
@@ -137,10 +138,10 @@ flowchart LR
 | `lib.rs`, `state.rs` | app | built | Tauri builder, window, `AppState`, `AppPaths`, command registration | [backend_guidelines](../backend/docs/backend_guidelines.md) |
 | `commands/library.rs` | app | built | The Library's commands (thin) | [library](../backend/docs/modules/library.md) |
 | `library` | core | built | The games folder and each game's Brief (read-only): list games, read one Brief; plus each game's cover light map, the one thing the app writes (ADR-0016, ADR-0019, ADR-0024) | [library](../backend/docs/modules/library.md) |
-| translation store | core | planned | Each script line with its Vietnamese and status, missed lines; SQLite per game (ADR-0016, ADR-0020) | — |
+| translation store | core | planned | Writing translations and missed lines, with the agent server; reading them is in `play` (ADR-0020, ADR-0027) | — |
 | `agent` | core + app | planned | The agent server: batches with context, checks on submit, progress; the `--mcp` relay (ADR-0021) | — |
 | `ocr` | core | planned | Read the dialogue-box cut-out; Windows OCR behind a swappable engine (ADR-0023) | — |
-| `play` | core + app | planned | Match the OCR text to the script near the last line, look up the translation, queue missed lines, timings (ADR-0022) | — |
+| `play` | core | built (search only) | Load the script and translations, find a bubble's text in the whole script, return its Vietnamese or why there is none (ADR-0027). Planned: the reader, missed lines, timings and commands (ADR-0022) | [play](../backend/docs/modules/play.md) |
 
 ### Frontend (`frontend/src/`)
 
@@ -339,8 +340,8 @@ sequenceDiagram
 2. It watches the dialogue-box area several times a second.
 3. When the box stops changing, it sends that cut-out to Rust.
 4. Windows OCR reads it.
-5. The text is matched against the script near the last matched line, and
-   the stored Vietnamese comes back as a subtitle.
+5. The text is matched against the whole script, sentence by sentence, and
+   the stored Vietnamese comes back as a subtitle (built, ADR-0027).
 
 A line with no match shows the English with a mark and is queued for the
 agent. Expected: about 0.3 s from the line finishing to the subtitle, mostly
@@ -351,7 +352,7 @@ checked in real play.
 flowchart LR
   card[[capture card]] --> win["window: video + box watcher"]
   win -- "cut-out, once per settled line" --> ocr["ocr: Windows OCR"]
-  ocr --> match["play: fuzzy match near the last line"]
+  ocr --> match["play: search the whole script"]
   match -- found --> sub["subtitle: stored Vietnamese"]
   match -- "not found" --> miss["English, marked + queued for the agent"]
   sub --> win
@@ -363,8 +364,8 @@ flowchart LR
 | Data | Location | In git? |
 |---|---|---|
 | Code, docs | repo | yes |
-| Games, their Briefs and covers (`games/<id>/`, cover in `cover.bin` + `cover.json`); the translation store (planned) | `%APPDATA%\dev.hieu.bluecodex\` | no |
-| A game's Brief, working copy (cast, glossary, story) and its script | `data/games/<game>/`, `data/source/` | no (gitignored) |
+| Games, their Briefs and covers (`games/<id>/`, cover in `cover.bin` + `cover.json`), their script and translations by sentence; missed lines (planned) | `%APPDATA%\dev.hieu.bluecodex\` | no |
+| A game's Brief, working copy (cast, glossary, story), its script and its translations | `data/games/<game>/`, `data/source/` | no (gitignored) |
 | Specs, plans, handoff, proposal slides | `docs/superpowers/` | no (local only) |
 
 Programs started from inside the Claude app write to a private copy of

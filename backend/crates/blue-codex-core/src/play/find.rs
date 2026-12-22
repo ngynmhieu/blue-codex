@@ -236,23 +236,33 @@ fn distance(a: &[char], b: &[char]) -> usize {
 
 /// Every stretch of `letters` within `limit` differences of `text` (Sellers'
 /// algorithm: edit distance where the match may start anywhere). Each cell
-/// holds the differences so far and where that stretch started.
+/// holds the differences so far and where that stretch started. Cells after
+/// `last` are over the limit and stay so until the one before them is not, so
+/// they are skipped; this is what keeps long texts fast.
 fn close_places(letters: &[char], text: &[char], limit: usize) -> Vec<Place> {
     let mut places = Vec::new();
     let mut row: Vec<(usize, usize)> = (0..=text.len()).map(|d| (d, 0)).collect();
+    let mut last = limit.min(text.len());
     for (at, c) in letters.iter().enumerate() {
         let mut diagonal = row[0];
         row[0] = (0, at + 1);
-        for (j, t) in text.iter().enumerate() {
+        let end = (last + 1).min(text.len());
+        for (j, t) in text[..end].iter().enumerate() {
             let changed = (diagonal.0 + usize::from(c != t), diagonal.1);
             diagonal = row[j + 1];
             let skipped = (diagonal.0 + 1, diagonal.1);
             let added = (row[j].0 + 1, row[j].1);
             row[j + 1] = [skipped, added].into_iter().fold(changed, |best, x| if x.0 < best.0 { x } else { best });
         }
-        let (differences, start) = row[text.len()];
-        if differences <= limit {
+        last = end;
+        while row[last].0 > limit {
+            last -= 1; // stops at row[0], which is always 0
+        }
+        if last == text.len() {
+            let (differences, start) = row[last];
             places.push(Place { letters: start..at + 1, differences });
+        } else {
+            row[last + 1] = (limit + 1, at + 1);
         }
     }
     places

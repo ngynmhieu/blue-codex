@@ -126,3 +126,30 @@ the player's name in place of the script's, as whole words: in the English
 before searching (`Finder::with_hero`), and in the speaker and the Vietnamese
 when shown. `script` comes from `hero_name` in the game's `game.json`; asking
 the player for `yours` comes with the Play page.
+
+## How well it works
+
+`tests/whole_script.rs` looks up **every** possible bubble of the real script:
+each sentence, and each run of two or three neighbours. "Damaged" text has the
+slips OCR makes (lost spaces, swapped marks, look-alike letters), the same on
+every run. Final Fantasy Tactics, 2026-12-22:
+
+| Situation | Text | Speaker | Last match | Right | Unsure | Not found | Wrong |
+|---|---|---|---|---|---|---|---|
+| clean | as written | known | the line before | 99.5 % | 57 | 0 | 0 |
+| ocr | damaged | known | the line before | 99.1 % | 60 | 43 | 0 |
+| cold | damaged | unknown | none | 91.8 % | 941 | 43 | 0 |
+| jump | damaged | known | far away, as after loading a save | 94.7 % | 586 | 43 | 1 |
+
+11,936 bubbles each. A search took 2 ms on average and 21 ms at most (release
+build). The damage is made up, not measured from the capture card, so real play
+may differ.
+
+The test fails if clean, ocr or cold ever match a wrong place, if clean or ocr
+fall under 99 % right, or if a search takes 50 ms. `jump` is only reported. It
+needs the personal script, so it is ignored by default, and it prints **counts
+and sentence ids only**. It takes about half a minute:
+
+```
+cargo test --release --manifest-path backend/Cargo.toml -p blue-codex-core --test whole_script -- --ignored --nocapture
+```
