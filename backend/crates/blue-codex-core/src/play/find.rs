@@ -4,6 +4,7 @@
 
 use super::key::{key, speaker_key};
 use super::script::Script;
+use super::translations::HeroName;
 use std::ops::Range;
 
 /// How many lines after the last match still count as "just after it".
@@ -65,14 +66,21 @@ pub struct Finder {
 
 impl Finder {
     pub fn new(script: &Script) -> Finder {
+        Finder::with_hero(script, None)
+    }
+
+    /// Searches the script as the game shows it when the player has renamed
+    /// the hero.
+    pub fn with_hero(script: &Script, hero: Option<&HeroName>) -> Finder {
+        let shown = |text: &str| hero.map_or_else(|| text.to_string(), |h| h.apply(text));
         let rows = script.lines.iter().map(|line| {
             let mut letters = Vec::new();
             let mut starts = vec![0];
             for s in &line.sentences {
-                letters.extend(key(&s.en).chars());
+                letters.extend(key(&shown(&s.en)).chars());
                 starts.push(letters.len());
             }
-            Row { speaker: speaker_key(&line.speaker), letters, starts }
+            Row { speaker: speaker_key(&shown(&line.speaker)), letters, starts }
         });
         Finder { rows: rows.collect() }
     }

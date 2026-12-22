@@ -112,7 +112,7 @@ mod tests {
     }
 
     fn sample(dir: &Path) {
-        write(dir, "fft/game.json", r#"{"id":"ignored","title":"Final Fantasy Tactics","card":"A war story.","register":"cổ trang"}"#);
+        write(dir, "fft/game.json", r#"{"id":"ignored","title":"Final Fantasy Tactics","card":"A war story.","register":"cổ trang","hero_name":"Ramza"}"#);
         write(
             dir,
             "fft/knowledge/characters.json",
@@ -153,6 +153,7 @@ mod tests {
         assert_eq!(b.game.id, "fft");
         assert_eq!(b.game.title, "Final Fantasy Tactics");
         assert_eq!(b.game.register.as_deref(), Some("cổ trang"));
+        assert_eq!(b.game.hero_name.as_deref(), Some("Ramza"));
         assert_eq!(b.characters[0].arc[0].since, "c1-partings");
         assert_eq!(b.characters[0].addresses[1].since.as_deref(), Some("c1-partings"));
         assert_eq!(b.characters[0].addresses[0].since, None);

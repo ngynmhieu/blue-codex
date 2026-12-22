@@ -11,7 +11,8 @@ so it lives under `data/games/<game>/` (gitignored) and is never committed.
 
 ```
 data/games/<game>/
-├─ game.json                 card (what the game is) + register (pronoun and tone rules)
+├─ game.json                 card (what the game is) + register (pronoun and tone rules);
+│                            optional hero_name: the hero's name in the script, if players can change it
 └─ knowledge/
    ├─ characters.json        Cast: description, arc notes, forms of address
    ├─ terms.json             Glossary: { en, vi, kind, note? }

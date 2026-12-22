@@ -5,6 +5,8 @@
 pub mod find;
 pub mod key;
 pub mod script;
+pub mod translations;
 
 pub use find::{Answer, Bubble, Finder, Match};
 pub use script::{Line, Script, Sentence};
+pub use translations::{HeroName, LoadReport, Subtitle, Translations, subtitle};

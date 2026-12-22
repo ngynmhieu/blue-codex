@@ -37,6 +37,8 @@ export interface GameInfo {
   register: string | null;
   created: string | null;
   source_document: string | null;
+  /** The hero's name in the script, for games that let the player change it. */
+  hero_name: string | null;
   brief_by: string | null;
 }
 

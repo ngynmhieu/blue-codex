@@ -23,6 +23,9 @@ pub struct GameInfo {
     pub created: Option<String>,
     #[serde(default)]
     pub source_document: Option<String>,
+    /// The hero's name in the script, for games that let the player change it.
+    #[serde(default)]
+    pub hero_name: Option<String>,
     /// Who wrote the Brief (a model or a person).
     #[serde(default)]
     pub brief_by: Option<String>,

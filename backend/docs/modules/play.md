@@ -3,7 +3,7 @@
 ## Overview
 
 Given the English text read from a speech bubble, this module finds it in the
-game's script. It knows nothing about the capture card, OCR or the window:
+game's script and returns the stored Vietnamese. It knows nothing about the capture card, OCR or the window:
 those are later steps of Play (ADR-0022, ADR-0023). Nothing in the app calls
 it yet.
 
@@ -14,6 +14,10 @@ flowchart LR
   script --> finder["play::Finder"]
   bubble["bubble text, speaker,<br/>last line found"] --> finder
   finder --> answer["Found, Unsure or NotFound"]
+  vi["translations/sentences.jsonl"] --> tr["play::Translations"]
+  answer --> sub["subtitle()"]
+  tr --> sub
+  sub --> out["speaker + Vietnamese,<br/>or the reason for a mark"]
 ```
 
 ## Structure
@@ -23,7 +27,8 @@ backend/crates/blue-codex-core/src/play/
 ├─ mod.rs       module doc and public names
 ├─ script.rs    Script → Line → Sentence; loads script/lines.jsonl
 ├─ key.rs       text as the search compares it
-└─ find.rs      Finder: a bubble's text → its place in the script
+├─ find.rs      Finder: a bubble's text → its place in the script
+└─ translations.rs   Translations, LoadReport, HeroName, subtitle()
 ```
 
 ## The script file
@@ -81,3 +86,43 @@ flowchart TD
 - **The speaker and the last match only choose between several candidates.**
   They never reject the only one, because the game may show another name than
   the script.
+
+## The Vietnamese
+
+`games/<id>/translations/sentences.jsonl` holds one row per translated
+sentence, in any order:
+
+```
+{"id":"l0001.1","en":"Halt!","vi":"Đứng lại!"}
+```
+
+`en` repeats the script's English so a shifted file is caught.
+`Translations::load` returns the translations and a `LoadReport`, which holds
+counts and ids only, never text:
+
+| Report | Meaning |
+|---|---|
+| `translated`, `missing` | sentences with and without Vietnamese |
+| `refused` | entries left out: unknown or repeated id, blank Vietnamese, or English that is not the script's |
+| `too_long` | loaded, but over 180 characters, about two subtitle rows |
+
+No file yet is not an error: everything is missing. A damaged row is an error
+that names the row.
+
+`subtitle()` turns a search answer into what to show:
+
+| Search answer | Subtitle |
+|---|---|
+| Found, all sentences translated | `Show`: the speaker (without a script number such as "(1)") and the Vietnamese, joined in order |
+| Found, some sentence missing | `NotTranslated` with the missing ids. Half a bubble is never shown |
+| Unsure, but every candidate gives the same speaker and Vietnamese | `Show`: the choice makes no difference |
+| Unsure otherwise | `Unsure` with the candidate ids |
+| NotFound | `NotFound` |
+
+## The hero's name
+
+Some games let the player rename the hero. `HeroName { script, yours }` puts
+the player's name in place of the script's, as whole words: in the English
+before searching (`Finder::with_hero`), and in the speaker and the Vietnamese
+when shown. `script` comes from `hero_name` in the game's `game.json`; asking
+the player for `yours` comes with the Play page.

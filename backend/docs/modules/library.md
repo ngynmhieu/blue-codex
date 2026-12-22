@@ -15,7 +15,7 @@ A game is a folder `games/<id>/` under `%APPDATA%\dev.hieu.bluecodex\`
 
 ```
 games/<id>/
-├─ game.json                 title, card, register, created, source_document, brief_by
+├─ game.json                 title, card, register, created, source_document, hero_name, brief_by
 ├─ knowledge/
 │  ├─ characters.json        { characters: [ { name, aliases, description, arc[], addresses[] } ] }
 │  ├─ terms.json             { terms: [ { en, vi, kind?, note? } ] }

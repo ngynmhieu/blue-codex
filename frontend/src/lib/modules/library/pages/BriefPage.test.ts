@@ -11,7 +11,7 @@ import BriefPage from './BriefPage.svelte';
 const invokeMock = vi.mocked(invoke);
 
 const brief: Brief = {
-  game: { id: 'fft', title: 'Final Fantasy Tactics', card: 'A war story.', register: 'Light cổ trang.', created: '2026-12-09', source_document: null, brief_by: 'Claude' },
+  game: { id: 'fft', title: 'Final Fantasy Tactics', card: 'A war story.', register: 'Light cổ trang.', created: '2026-12-09', source_document: null, hero_name: null, brief_by: 'Claude' },
   characters: [
     {
       name: 'Delita',

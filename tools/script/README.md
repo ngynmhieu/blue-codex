@@ -48,7 +48,7 @@ do the same in the translations. Never change or reuse another id.
 
 It is personal data, like the Brief: never commit it. Copy the game's folder
 with the PowerShell step in [`tools/brief/README.md`](../brief/README.md),
-which copies `script/` too.
+which copies `script/` and `translations/` too.
 
 ## Tests
 
