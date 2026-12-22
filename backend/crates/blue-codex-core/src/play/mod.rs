@@ -7,10 +7,12 @@ pub mod find;
 pub mod key;
 pub mod reader;
 pub mod script;
+pub mod session;
 pub mod translations;
 
 pub use bubbles::{SeenBubble, group};
 pub use find::{Answer, Bubble, Finder, Match};
 pub use reader::{Mark, Reader, Reason, Shown, View};
 pub use script::{Line, Script, Sentence};
+pub use session::{MakeEngine, Reading, Session};
 pub use translations::{HeroName, LoadReport, Subtitle, Translations, subtitle};

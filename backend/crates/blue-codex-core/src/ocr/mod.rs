@@ -6,7 +6,7 @@ use serde::Serialize;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use windows::WindowsOcr;
+pub use windows::{NO_ENGLISH, WindowsOcr};
 
 /// A grey picture, one byte per pixel, row by row.
 pub struct Picture {

@@ -1,16 +1,25 @@
 //! App state shared by the commands, and where its files live on disk.
 
 use blue_codex_core::library::{games_dir, GameLibrary};
+use blue_codex_core::play::Session;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Everything the commands share. Lives in Tauri's managed state.
 pub struct AppState {
     pub library: GameLibrary,
+    /// The open Play session, if any.
+    play: Mutex<Option<Session>>,
 }
 
 impl AppState {
     pub fn new(paths: AppPaths) -> Self {
-        Self { library: GameLibrary::new(paths.games_dir) }
+        Self { library: GameLibrary::new(paths.games_dir), play: Mutex::new(None) }
+    }
+
+    /// Held for the whole read, so reads and closing take turns.
+    pub fn play(&self) -> MutexGuard<'_, Option<Session>> {
+        self.play.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

@@ -29,6 +29,7 @@ backend/crates/blue-codex-core/src/play/
 ├─ mod.rs       module doc and public names
 ├─ bubbles.rs   group(): words in a picture → speech bubbles
 ├─ reader.rs    Reader: follows bubbles over time → View (subtitles, marks)
+├─ session.rs   Session: a worker thread with a time limit, restarted when it fails
 ├─ script.rs    Script → Line → Sentence; loads script/lines.jsonl
 ├─ key.rs       text as the search compares it
 ├─ find.rs      Finder: a bubble's text → its place in the script
@@ -105,6 +106,56 @@ stateDiagram-v2
 | `not_found` | not in the script |
 | `unsure` | several places fit, with different Vietnamese |
 | `not_translated` | found, but some sentence has no Vietnamese yet |
+
+## A session, and what happens when reading fails
+
+`Session` is one sitting of Play. `read(picture)` hands the picture to a worker
+thread that owns the OCR engine, waits for the words, and lets the `Reader` say
+what to show. **It always answers within one second.**
+
+```mermaid
+sequenceDiagram
+  participant W as window
+  participant C as read_picture (command)
+  participant S as Session
+  participant T as worker thread (OCR)
+  W->>C: grey bytes + width, height
+  C->>S: read(picture)
+  S->>T: picture
+  alt an answer within 1 s
+    T-->>S: bubbles
+    S->>S: Reader::step
+    S-->>W: Reading: view, ocr_ms
+  else no answer, or an error
+    S->>S: drop this worker, count a restart
+    S-->>W: Reading: last view once, then nothing
+    Note over T: a late answer has nowhere to go
+  end
+  W->>C: the next picture, copied only now
+```
+
+- **A new engine starts with the next picture.** After 3 failures in a row the
+  user is told ("Reading the text stopped. Trying again.") and tries are 5
+  seconds apart, because a hung thread cannot be stopped.
+- **The subtitle survives one failure.** From the second one nothing is shown:
+  nobody knows what is on the screen.
+- **No English in Windows** is found when the session opens, before playing.
+- A panic inside the engine is caught in development builds only. The release
+  build ends the program on any panic, so this code must return errors.
+
+**Commands** (`commands/play.rs`):
+
+| Command | Sends | Returns |
+|---|---|---|
+| `read_picture` | raw grey bytes; headers `width`, `height` | `Reading` |
+| `close_play` | nothing | nothing |
+| `open_fake_game` | `fault`: null, `no_english`, `slow`, `hang` or `error` | the fake game's lines |
+
+`open_fake_game` exists in development builds only. It opens a session on
+invented lines (`crates/blue-codex-core/fixtures/fake-game/`) with real Windows
+OCR and one fault on purpose: `slow` adds 600 ms to every read; `hang` and
+`error` strike once, on the tenth read. Opening the real game comes with the Play
+page.
 
 ## The script file
 

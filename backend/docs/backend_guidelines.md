@@ -26,18 +26,21 @@ flowchart LR
     subgraph app["crate: blue-codex-app (bin)"]
       lib["lib.rs<br/>run(): window, setup, register commands"]
       state["state.rs<br/>AppState, AppPaths"]
-      cmds["commands/<br/>library.rs"]
+      cmds["commands/<br/>library.rs, play.rs"]
     end
     subgraph core["crate: blue-codex-core (lib) — no Tauri"]
       library["library"]
+      play["play"]
+      ocr["ocr"]
+      play --> ocr
     end
   end
   ui -- "invoke / listen" --> cmds
   lib --> state
   lib --> cmds
   cmds --> state
-  cmds --> library
-  state --> library
+  cmds --> library & play
+  state --> library & play
 ```
 
 **Why two crates:** the rule "logic never touches Tauri" is enforced by the
@@ -66,7 +69,7 @@ backend/
    │     ├─ lib.rs               declares the modules: library, ocr, play
    │     ├─ library/             GameLibrary: the games folder, each game's Brief (read-only) and its cover (`cover.rs`, written by the app)
    │     ├─ ocr/                 the words in a picture, with Windows OCR
-   │     └─ play/                a speech bubble's English → its place in the script (no caller yet)
+   │     └─ play/                a speech bubble's English → its Vietnamese (`Session` is what the commands use)
    └─ blue-codex-app/            binary — the Tauri app
       ├─ Cargo.toml  build.rs    tauri-build runs at compile time
       ├─ tauri.conf.json         window and installer settings (dragDropEnabled: false, so file drops reach the page;
@@ -78,7 +81,8 @@ backend/
          ├─ lib.rs               run(): setup (AppState), generate_handler!
          ├─ state.rs             AppState (shared by all commands), AppPaths, app_paths()
          └─ commands/            one file per feature: #[tauri::command] fns + event payloads
-            └─ library.rs
+            ├─ library.rs
+            └─ play.rs           a picture in, what to show out
 ```
 
 A feature has one folder in the core (`src/<feature>/`) and, if the UI needs

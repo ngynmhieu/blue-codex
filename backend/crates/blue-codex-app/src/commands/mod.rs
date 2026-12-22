@@ -3,3 +3,4 @@
 //! shows, emit events. Register every command in `lib.rs`.
 
 pub mod library;
+pub mod play;

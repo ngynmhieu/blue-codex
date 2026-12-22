@@ -7,7 +7,8 @@ use windows::Media::Ocr::OcrEngine as Engine;
 use windows::Storage::Streams::DataWriter;
 use windows::core::h;
 
-const NO_ENGLISH: &str = "Windows cannot read English text yet. In Windows Settings, open Time & language, \
+/// What to do about it, as the UI shows it.
+pub const NO_ENGLISH: &str = "Windows cannot read English text yet. In Windows Settings, open Time & language, \
     Language & region, add English (United States), then try again.";
 
 pub struct WindowsOcr {

@@ -27,6 +27,10 @@ pub fn run() {
             commands::library::set_cover,
             commands::library::remove_cover,
             commands::library::import_game,
+            commands::play::read_picture,
+            commands::play::close_play,
+            #[cfg(debug_assertions)]
+            commands::play::open_fake_game,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

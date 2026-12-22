@@ -123,25 +123,30 @@ flowchart LR
     lib["lib.rs: run()"]
     state["state.rs: AppState"]
     cl["commands/library.rs"]
+    cp["commands/play.rs"]
   end
   subgraph core["blue-codex-core — all logic, no Tauri"]
     library
-    play["play (no command yet)"]
+    play
+    ocr
+    play --> ocr
   end
-  lib --> state & cl
+  lib --> state & cl & cp
   cl --> library
-  state --> library
+  cp --> play
+  state --> library & play
 ```
 
 | Component | Crate | Status | Responsibility | Doc |
 |---|---|---|---|---|
 | `lib.rs`, `state.rs` | app | built | Tauri builder, window, `AppState`, `AppPaths`, command registration | [backend_guidelines](../backend/docs/backend_guidelines.md) |
 | `commands/library.rs` | app | built | The Library's commands (thin) | [library](../backend/docs/modules/library.md) |
+| `commands/play.rs` | app | built (no command for the real game yet) | Play's commands (thin), and the fake game with its faults in development builds | [play](../backend/docs/modules/play.md) |
 | `library` | core | built | The games folder and each game's Brief (read-only): list games, read one Brief; plus each game's cover light map, the one thing the app writes (ADR-0016, ADR-0019, ADR-0024) | [library](../backend/docs/modules/library.md) |
 | translation store | core | planned | Writing translations and missed lines, with the agent server; reading them is in `play` (ADR-0020, ADR-0027) | — |
 | `agent` | core + app | planned | The agent server: batches with context, checks on submit, progress; the `--mcp` relay (ADR-0021) | — |
 | `ocr` | core | built | Read the words in a whole picture; Windows OCR behind a swappable engine (ADR-0023, ADR-0028) | [ocr](../backend/docs/modules/ocr.md) |
-| `play` | core | built (search only) | Load the script and translations, find a bubble's text in the whole script, return its Vietnamese or why there is none (ADR-0027). Planned: the reader, missed lines, timings and commands (ADR-0022) | [play](../backend/docs/modules/play.md) |
+| `play` | core | built (no Play page yet) | Group the words into bubbles, follow them until a line is finished, find it in the whole script, return its Vietnamese or why there is none; restart the OCR when it fails (ADR-0027, ADR-0028). Planned: missed lines and a log | [play](../backend/docs/modules/play.md) |
 
 ### Frontend (`frontend/src/`)
 
@@ -227,6 +232,9 @@ the game page, and Play sends each subtitle with its timings to the window.
 | library | `get_cover` | `number[]` (76,800 bytes) | A game's cover light map, 240×320, one byte per pixel |
 | library | `set_cover` | nothing | Validates and stores a cover light map and its settings (atomic) |
 | library | `remove_cover` | nothing | Deletes a game's cover; fine when there is none |
+| play | `read_picture` | `Reading` | Takes grey bytes as the raw body and the size in the headers `width` and `height`; returns the subtitles and marks to show now, the OCR time, restarts, and a problem sentence |
+| play | `close_play` | nothing | Ends the session |
+| play | `open_fake_game` | `FakeLine[]` | Development builds only: opens a session on invented lines, with one `fault` if asked |
 | library | `import_game` | `string` (the new game id) | Takes `source`, a folder path; copies it into `games/<id>` (temp folder, then rename), off the main thread (async); an error sentence otherwise |
 
 ### The window frame
@@ -333,28 +341,30 @@ sequenceDiagram
   end
 ```
 
-**Play (planned, ADR-0022, ADR-0023).**
+**Play (the reader is built, the page is planned; ADR-0022, ADR-0023, ADR-0027, ADR-0028).**
 
 1. The window shows the capture card's picture and sound, scaled for the
    monitor.
-2. It watches the dialogue-box area several times a second.
-3. When the box stops changing, it sends that cut-out to Rust.
-4. Windows OCR reads it.
-5. The text is matched against the whole script, sentence by sentence, and
+2. About four times a second it copies the whole picture as grey bytes and sends
+   it to Rust. It sends the next one only after the answer (built).
+3. Windows OCR reads the words, and they are grouped into speech bubbles (built).
+4. A bubble whose text is the same in two reads is finished (built).
+5. Its text is matched against the whole script, sentence by sentence, and
    the stored Vietnamese comes back as a subtitle (built, ADR-0027).
 
-A line with no match shows the English with a mark and is queued for the
-agent. Expected: about 0.3 s from the line finishing to the subtitle, mostly
-waiting for the text to stop typing. Play shows its own timings so this is
-checked in real play.
+A finished line with no Vietnamese gets a small mark after one second; the
+English is still in the picture. Saving such lines for the agent is planned.
+Expected: a quarter to half a second from the line finishing to the subtitle,
+plus the reading time.
 
 ```mermaid
 flowchart LR
-  card[[capture card]] --> win["window: video + box watcher"]
-  win -- "cut-out, once per settled line" --> ocr["ocr: Windows OCR"]
-  ocr --> match["play: search the whole script"]
+  card[[capture card]] --> win["window: video"]
+  win -- "whole grey picture,<br/>one at a time" --> ocr["ocr: Windows OCR"]
+  ocr --> read["play: bubbles, finished lines"]
+  read --> match["play: search the whole script"]
   match -- found --> sub["subtitle: stored Vietnamese"]
-  match -- "not found" --> miss["English, marked + queued for the agent"]
+  match -- "not found" --> miss["a small mark"]
   sub --> win
   miss --> win
 ```

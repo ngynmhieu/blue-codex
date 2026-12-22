@@ -346,7 +346,7 @@ impl Open {
     fn mark(&self, now: Duration) -> Option<Mark> {
         let (reason, ids) = self.problem.clone()?;
         let due = self.settled.is_some_and(|at| now >= at + MARK_AFTER);
-        (due && self.seen.on_paper).then(|| Mark { bubble: self.number, area: self.seen.area, reason, ids })
+        (due && self.seen.on_paper).then_some(Mark { bubble: self.number, area: self.seen.area, reason, ids })
     }
 }
 
