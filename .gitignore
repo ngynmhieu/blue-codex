@@ -16,3 +16,6 @@ backend/target
 # Local only: superpowers specs, plans, handoff and workspace
 docs/superpowers/
 .superpowers/
+
+# Python tools
+__pycache__/

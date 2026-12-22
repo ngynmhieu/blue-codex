@@ -59,6 +59,7 @@ decided.
 | `backend/docs/backend_guidelines.md` | Any change under `backend/` |
 | `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`) |
 | `tools/brief/README.md` | Writing or changing a game's Brief, and putting it in the app |
+| `tools/script/README.md` | Preparing a game's script for Play: the sentence file and its ids |
 | `docs/superpowers/slides/` | The Phase 2 proposal deck (local only) |
 
 ## Repository layout
@@ -71,6 +72,7 @@ blue-codex/
 │                      + crates/blue-codex-app (Tauri window, state, commands)
 ├─ tools/dither/       dithered-image generators + reference images
 ├─ tools/brief/        the Brief's file format and how to put it in the app (ADR-0019)
+├─ tools/script/       splits a game's script into sentences for Play (ADR-0027)
 ├─ docs/               architecture.md + adr/ (decision records)
 │  └─ superpowers/     spec, plans, handoff, proposal slides (local only, gitignored)
 └─ data/               personal data, gitignored, never committed
