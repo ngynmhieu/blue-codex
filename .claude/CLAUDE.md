@@ -55,7 +55,7 @@ decided.
 | `frontend/docs/frontend_guidelines.md` | Any change under `frontend/` |
 | `frontend/docs/styling_guidelines.md` | Any markup or CSS change |
 | `frontend/docs/dithering_guidelines.md` | Making or changing any image or illustration (generators in `tools/dither/`) |
-| `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`library`) |
+| `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`library`, `play`) |
 | `backend/docs/backend_guidelines.md` | Any change under `backend/` |
 | `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`, `ocr`, `play`) |
 | `tools/brief/README.md` | Writing or changing a game's Brief, and putting it in the app |
