@@ -5,6 +5,8 @@ import { finished, type Check } from './scenario';
 export interface Run {
   /** When each answer arrived. */
   readings: { t: number; reading: Reading }[];
+  /** Reads that failed. */
+  errors: string[];
   /** Why the reader would not open, if it did not. */
   openError: string | null;
 }
@@ -21,7 +23,7 @@ const at = (t: number) => `at ${(t / 1000).toFixed(1)} s`;
 
 export function judge(check: Check, run: Run): Result {
   const { want, talks } = check;
-  const { readings, openError } = run;
+  const { readings, errors, openError } = run;
   const wrong: string[] = [];
   const delays_ms: number[] = [];
 
@@ -32,11 +34,16 @@ export function judge(check: Check, run: Run): Result {
   if (openError) return { pass: false, why: openError, delays_ms };
   if (!readings.length) return { pass: false, why: 'Nothing was read.', delays_ms };
 
+  wrong.push(...errors);
+  const { restarts } = readings.at(-1)!.reading;
+  if (restarts !== want.restarts) wrong.push(`The reader restarted ${restarts} times, not ${want.restarts}.`);
+
   for (const { t, reading } of readings) {
+    if (reading.problem) wrong.push(reading.problem);
     const { subtitles, marks, wrong_script } = reading.view;
     // A subtitle may be the first sentences of a line that is still typing.
     const talkOf = (text: string) =>
-      talks.filter((k) => k.line?.vi.startsWith(text) && t >= k.start && t <= k.close + want.grace).at(-1);
+      talks.filter((k) => text && k.line?.vi.startsWith(text) && t >= k.start && t <= k.close + want.grace).at(-1);
     const shown = subtitles.map((s) => ({ s, talk: talkOf(s.text) }));
     if (shown.some((x) => !x.talk)) wrong.push(`A wrong or old subtitle ${at(t)}.`);
     const newest = Math.max(...shown.map((x) => x.talk?.start ?? 0));

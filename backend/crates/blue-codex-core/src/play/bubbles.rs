@@ -89,23 +89,28 @@ fn split(line: TextLine) -> Vec<Block> {
 
 /// The row is the next row of the block: just under it, at the same left edge.
 /// Not when the paper only starts with this row: then the one above is a name.
+/// Two rows on paper are never a name and its text, so there the left edges may
+/// differ by the letter or two that OCR sometimes loses.
 fn continues(block: &Block, row: &Block) -> bool {
     let height = block.height.max(row.height);
     let gap = row.area.top - block.area.bottom;
     let after_name = row.on_paper && !block.on_paper;
-    !after_name && gap > -0.5 * height && gap < 0.8 * height && (row.area.left - block.area.left).abs() < 0.3 * height
+    let shift = if row.on_paper && block.on_paper { 1.5 } else { 0.3 };
+    !after_name && gap > -0.5 * height && gap < 0.8 * height && (row.area.left - block.area.left).abs() < shift * height
 }
 
 /// The name stands on the bubble's top edge, further left than the text: a
 /// little, or a lot when there is a portrait between them. When OCR loses its
-/// first letter it starts right over the text, and only the paper tells.
+/// first letter it starts right over the text, and only the paper tells. Its
+/// light letters and dark outline are never on paper themselves.
 fn names(name: &Block, block: &Block) -> bool {
     // A name has a capital; a row of only small letters is lower than its font.
     let height = block.height.max(name.height);
     let left = (block.area.left - name.area.left) / height;
     let gap = (block.area.top - name.area.bottom) / height;
     let least = if block.on_paper && !name.on_paper { -0.5 } else { 0.3 };
-    name.rows == 1 && (least..=5.5).contains(&left) && (-1.0..=1.0).contains(&gap) && name.area.top < block.area.top
+    let both_text = name.on_paper && block.on_paper;
+    !both_text && name.rows == 1 && (least..=5.5).contains(&left) && (-1.0..=1.0).contains(&gap) && name.area.top < block.area.top
 }
 
 fn around(a: Area, b: Area) -> Area {
@@ -196,6 +201,20 @@ mod tests {
     fn a_second_row_of_only_small_letters_still_joins() {
         let rows = vec![row(285.0, 744.0, 1471.0, 790.0, "Bring me"), row(286.0, 811.0, 400.0, 831.0, "one more")];
         assert_eq!(group(&picture(&[LOW_PAPER]), rows).len(), 1);
+    }
+
+    /// OCR can lose the first letter or two of a row, as it does with names.
+    #[test]
+    fn a_row_that_lost_its_start_is_still_text() {
+        for (first, second) in [(286.0, 330.0), (330.0, 286.0)] {
+            let mut rows = low();
+            rows[1] = row(first, 744.0, 1471.0, 790.0, "The soup is ready, so call everyone");
+            rows[2] = row(second, 798.0, 1353.0, 842.0, "to the long table.");
+            let seen = group(&picture(&[LOW_PAPER]), rows);
+            assert_eq!(seen.len(), 1);
+            assert_eq!(seen[0].speaker.as_deref(), Some("Cook"));
+            assert_eq!(seen[0].text, "The soup is ready, so call everyone to the long table.");
+        }
     }
 
     #[test]

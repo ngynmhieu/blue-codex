@@ -45,20 +45,22 @@ speech bubbles. It goes by position, so bubbles may move and several may be open
 ```mermaid
 flowchart TD
   words["rows of words from OCR"] --> split["split a row at a gap<br/>wider than 1.5 heights"]
-  split --> join["join a row to the one above:<br/>close under it, same left edge"]
-  join --> name{"one row on the top edge of<br/>a block, further left?"}
+  split --> join["join a row to the one above:<br/>close under it, same left edge,<br/>unless the paper starts here"]
+  join --> name{"one row off the paper, on the<br/>top edge of a block?"}
   name -- yes --> speaker["it is that block's speaker"]
   name -- no --> bubble["it is a bubble"]
   bubble --> paper{"bright and even<br/>behind the words?"}
   paper --> out["SeenBubble: area, speaker,<br/>text, on_paper"]
 ```
 
-- **A name can lose its big first letter in OCR** ("amza" for "Ramza"), and what is
+- **A name can lose its big first letter in OCR** ("ook" for "Cook"), and what is
   left starts right over the text. The paper tells them apart: when the paper
   only starts with the lower row, the row above is a name.
-- **Rows of one bubble** start at the same left edge. A speaker's name never
-  does: it starts 0.3 to 5.5 heights further left, more when a portrait stands
-  between them.
+- **Rows of one bubble** start at the same left edge. On paper they may differ by
+  up to 1.5 heights, because OCR can lose the first letters of a row. Two rows
+  that are both on paper are never a name and its text.
+- **A speaker's name** normally starts 0.3 to 5.5 heights further left than the
+  text, more when a portrait stands between them.
 - **`on_paper`** looks at the brightness behind the words: the middle value is at
   least 120 and the brightest tenth is at most 30 above it. On the saved
   pictures, bubble text has 143 to 204, names 82 to 99 and button hints 17 to 28.
@@ -80,7 +82,7 @@ stateDiagram-v2
   Finished --> Shown: found and translated
   Finished --> Marked: nothing to show after 1 s
   Marked --> Shown: a later read matches
-  Shown --> Typing: the text grew,<br/>the subtitle stays meanwhile
+  Shown --> Typing: the text grew,<br/>the subtitle stays 1 s, or longer<br/>if it is the same script line
   Marked --> Typing: the text grew
   Shown --> Leaving: missing in 2 reads
   Marked --> [*]: missing in 2 reads
@@ -99,8 +101,10 @@ stateDiagram-v2
 - **Text that is not on paper** (menus, button hints, damage numbers) shows
   something only when it is a sure match of 12 letters or more. It never gets a
   mark.
-- **The one second after closing** counts from the last read that saw the bubble,
-  so the subtitle never outstays it by more than a second and one read.
+- **No subtitle stays more than a second after its English was last seen**, whether
+  the bubble closed, reading failed for a while, or another text grew in its
+  place ("No." and then "No, not before..."). While the rest of the *same script
+  line* is being typed, the first part's subtitle stays.
 - **`wrong_script`** turns on after 8 finished lines in a row that are not in the
   script: probably the game's other text mode. One match turns it off.
 

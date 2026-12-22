@@ -13,9 +13,9 @@ use std::time::Duration;
 
 /// How long the reader keeps trying before it marks a finished line.
 const MARK_AFTER: Duration = Duration::from_secs(1);
-/// How long a subtitle may stay after its bubble was last seen, when no other
+/// How long a subtitle may stay after its English was last seen, when no other
 /// line is ready.
-const KEEP_AFTER_CLOSE: Duration = Duration::from_secs(1);
+const KEEP_UNSEEN: Duration = Duration::from_secs(1);
 /// Reads in a row without a bubble before it counts as closed.
 const MISSES_TO_CLOSE: usize = 2;
 /// Unknown lines in a row before the script itself is in doubt.
@@ -76,7 +76,6 @@ struct Open {
     problem: Option<(Reason, Vec<String>)>,
     /// Already counted as an unknown line.
     counted: bool,
-    last_seen: Duration,
     misses: usize,
     /// The first of those misses.
     missed: Option<Duration>,
@@ -88,13 +87,18 @@ struct Vietnamese {
     speaker: String,
     text: String,
     since: Duration,
+    /// When its English was last on the screen.
+    fits: Duration,
+    /// The letters from its first sentence to the end of its script line: what
+    /// may still be typed after it. Empty when the place is not certain.
+    line: Vec<char>,
 }
 
 /// A subtitle whose bubble has closed.
 struct Leaving {
     shown: Shown,
     closed: Duration,
-    last_seen: Duration,
+    fits: Duration,
 }
 
 pub struct Reader {
@@ -166,25 +170,25 @@ impl Reader {
             }
             if let Some(other) = other {
                 // The new text may have been there at the last read already.
-                let next = match open.other.take().map(|before| self.new_bubble(now, before)) {
+                let next = match open.other.take().map(|before| self.new_bubble(before)) {
                     Some(mut next) if next.goes_on_as(&other) => {
                         next.read_again(now, other);
                         next
                     }
-                    _ => self.new_bubble(now, other),
+                    _ => self.new_bubble(other),
                 };
                 self.open.push(next);
             }
             self.close(now, open);
         }
         for s in seen {
-            let next = self.new_bubble(now, s);
+            let next = self.new_bubble(s);
             self.open.push(next);
         }
         self.open.sort_by_key(|o| o.number);
     }
 
-    fn new_bubble(&mut self, now: Duration, seen: SeenBubble) -> Open {
+    fn new_bubble(&mut self, seen: SeenBubble) -> Open {
         self.next_number += 1;
         Open {
             number: self.next_number - 1,
@@ -196,7 +200,6 @@ impl Reader {
             subtitle: None,
             problem: None,
             counted: false,
-            last_seen: now,
             misses: 0,
             missed: None,
             other: None,
@@ -232,7 +235,15 @@ impl Reader {
                 let problem = match subtitle(&self.script, &self.translations, &answer, self.hero.as_ref()) {
                     Subtitle::Show { speaker, vi } => {
                         let since = open.subtitle.as_ref().map_or(now, |s| s.since);
-                        open.subtitle = Some(Vietnamese { speaker, text: vi, since });
+                        let line = match &answer {
+                            Answer::Found(m) => {
+                                let shown = |en: &str| self.hero.as_ref().map_or_else(|| key(en), |h| key(&h.apply(en)));
+                                let rest = &self.script.lines[m.line].sentences[m.sentences.start..];
+                                rest.iter().map(|s| shown(&s.en)).collect::<String>().chars().collect()
+                            }
+                            _ => vec![],
+                        };
+                        open.subtitle = Some(Vietnamese { speaker, text: vi, since, fits: now, line });
                         None
                     }
                     Subtitle::NotTranslated { ids } => Some((Reason::NotTranslated, ids)),
@@ -266,8 +277,8 @@ impl Reader {
             self.unknown_in_a_row += 1;
         }
         let closed = open.missed.unwrap_or(now);
-        if let Some(shown) = open.shown() {
-            self.leaving.push(Leaving { shown, closed, last_seen: open.last_seen });
+        if let (Some(shown), Some(s)) = (open.shown(), &open.subtitle) {
+            self.leaving.push(Leaving { shown, closed, fits: s.fits });
         }
     }
 
@@ -275,10 +286,11 @@ impl Reader {
         let open = &self.open;
         self.leaving.retain(|l| {
             let replaced = open.iter().filter_map(|o| o.subtitle.as_ref()).any(|s| s.since >= l.closed);
-            now < l.last_seen + KEEP_AFTER_CLOSE && !replaced
+            now < l.fits + KEEP_UNSEEN && !replaced
         });
         let mut subtitles: Vec<Shown> = self.leaving.iter().map(|l| l.shown.clone()).collect();
-        subtitles.extend(self.open.iter().filter_map(Open::shown));
+        let fits = |o: &&Open| o.subtitle.as_ref().is_some_and(|s| now < s.fits + KEEP_UNSEEN);
+        subtitles.extend(self.open.iter().filter(fits).filter_map(Open::shown));
         subtitles.sort_by_key(|s| s.bubble);
         let newest = subtitles.last().map(|s| s.bubble);
         for s in &mut subtitles {
@@ -316,7 +328,14 @@ impl Open {
 
     fn read_again(&mut self, now: Duration, mut seen: SeenBubble) {
         let new: Vec<char> = key(&seen.text).chars().collect();
-        if same_text(&self.key, &new) {
+        let same = same_text(&self.key, &new);
+        // Either the text it was found for, or more of the same script line.
+        if let Some(s) = &mut self.subtitle
+            && ((same && self.settled.is_some()) || same_text(&new, &s.line[..new.len().min(s.line.len())]))
+        {
+            s.fits = now;
+        }
+        if same {
             self.equal += 1;
         } else {
             self.equal = 1;
@@ -328,7 +347,6 @@ impl Open {
         seen.speaker = seen.speaker.or(self.seen.speaker.take());
         seen.on_paper |= self.seen.on_paper;
         self.seen = seen;
-        self.last_seen = now;
         self.misses = 0;
         self.missed = None;
         self.other = None;
@@ -502,6 +520,39 @@ mod tests {
         let (old, new) = ([(LOW, "Cook", "No.")], [(LOW, "Cook", "No, wait for the soup.")]);
         assert_eq!(texts(&play(&mut r, 0, &[&old, &old, &old])), ["Không."]);
         assert_eq!(texts(&play(&mut r, 750, &[&new, &new])), ["Không, đợi súp đã."]);
+    }
+
+    #[test]
+    fn a_short_line_does_not_stay_under_a_long_one_with_the_same_start() {
+        let mut r = reader();
+        let no = [(LOW, "Cook", "No.")];
+        assert_eq!(texts(&play(&mut r, 0, &[&no, &no, &no])), ["Không."]);
+        let long = "No, purple elephants dance on every roof in town tonight.";
+        for (ms, end, stays) in [(750, 10, true), (1000, 17, true), (1250, 24, true), (1500, 31, false), (1750, 38, false)] {
+            let view = step(&mut r, ms, &[(LOW, "Cook", &long[..end])]);
+            assert_eq!(!view.subtitles.is_empty(), stays, "at {ms}");
+        }
+    }
+
+    #[test]
+    fn the_first_half_of_a_line_stays_while_the_rest_is_typed() {
+        let mut r = reader();
+        let half = [(LOW, "Guard", LEAVES)];
+        play(&mut r, 0, &[&half, &half]);
+        for (n, end) in [38, 42, 46, 50, 54, 58, 62].into_iter().enumerate() {
+            assert_eq!(texts(&step(&mut r, 500 + 250 * n as u64, &[(LOW, "Guard", &BOTH[..end])])), [LEAVES_VI]);
+        }
+    }
+
+    #[test]
+    fn an_old_subtitle_does_not_return_after_a_long_gap() {
+        let mut r = reader();
+        let line = [(LOW, "Guard", LEAVES)];
+        assert_eq!(texts(&play(&mut r, 0, &[&line, &line])), [LEAVES_VI]);
+        assert!(step(&mut r, 9000, &[]).subtitles.is_empty());
+        let mut r = reader();
+        play(&mut r, 0, &[&line, &line]);
+        assert_eq!(texts(&step(&mut r, 9000, &line)), [LEAVES_VI], "still there, so still right");
     }
 
     #[test]

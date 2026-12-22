@@ -214,7 +214,7 @@ mod tests {
     fn the_fake_game_loads() {
         let script = Script::parse(SCRIPT).unwrap();
         let (_, report) = Translations::parse(VI, &script).unwrap();
-        assert_eq!((script.lines.len(), report.missing), (14, 1));
+        assert_eq!((script.lines.len(), report.missing), (15, 1));
         assert_eq!((report.refused.len(), report.too_long.len()), (0, 0));
     }
 

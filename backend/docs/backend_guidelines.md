@@ -15,7 +15,7 @@ two crates (Rust packages), built together, sharing one `Cargo.lock` and one
 
 | Crate | Kind | What it is | Depends on |
 |---|---|---|---|
-| `blue-codex-core` | library | **All the logic**: today the games library and their Briefs. Plain Rust. | serde, serde_json, windows (OCR)… **never Tauri** |
+| `blue-codex-core` | library | **All the logic**: the games library and their Briefs, reading the picture (`ocr`) and Play's reader (`play`). Plain Rust. | serde, serde_json, windows (OCR)… **never Tauri** |
 | `blue-codex-app` | binary (+ lib) | **The desktop app**: opens the window, holds `AppState`, defines the Tauri commands and events. A thin layer. | `blue-codex-core`, `tauri` |
 
 ```mermaid

@@ -8,15 +8,15 @@ const area = { left: 0, top: 0, right: 1, bottom: 1 };
 const get = (id: string) => checks(lines).find((c) => c.id === id)!;
 
 /** Readings every 250 ms; `shows` says what is on screen at each time. */
-function run(ms: number, shows: (t: number) => string[], more: (t: number) => Partial<Reading['view']> = () => ({})) {
+function run(ms: number, shows: (t: number) => string[], more: (t: number) => Partial<Reading['view']> = () => ({}), reading: Partial<Reading> = {}) {
   const readings = [];
   for (let t = 0; t <= ms; t += 250) {
     const texts = shows(t);
     const subtitles: Shown[] = texts.map((text, n) => ({ bubble: n, speaker: '', text, area, older: n < texts.length - 1 }));
     const view = { subtitles, marks: [] as Mark[], wrong_script: false, ...more(t) };
-    readings.push({ t, reading: { view, ocr_ms: 30, restarts: 0, problem: null } });
+    readings.push({ t, reading: { view, ocr_ms: 30, restarts: 0, problem: null, ...reading } });
   }
-  return { readings, openError: null };
+  return { readings, errors: [] as string[], openError: null };
 }
 
 describe('judge', () => {
@@ -66,6 +66,37 @@ describe('judge', () => {
     expect(judge(plain, run(plain.ms, good, () => ({ wrong_script: true }))).pass).toBe(false);
   });
 
+  it('wants the reader to restart exactly where a fault is made', () => {
+    for (const [id, restarts] of [['hang', 1], ['error', 1], ['plain', 0]] as const) {
+      const check = get(id);
+      const shows = (t: number) => check.talks.filter((k) => t >= finished(k) + 300 && t < k.close).map((k) => k.line!.vi);
+      for (const n of [0, 1, 2]) {
+        expect(judge(check, run(check.ms, shows, () => ({}), { restarts: n })).pass, `${id} ${n}`).toBe(n === restarts);
+      }
+    }
+  });
+
+  it('fails a failed read, a problem, and an empty subtitle', () => {
+    const fine = run(plain.ms, good);
+    expect(judge(plain, { ...fine, errors: ['Play is not open.'] }).why).toMatch(/Play is not open/);
+    expect(judge(plain, run(plain.ms, good, () => ({}), { problem: 'Reading stopped.' })).pass).toBe(false);
+    expect(judge(plain, run(plain.ms, (t) => (good(t).length ? good(t) : ['']))).pass).toBe(false);
+  });
+
+  it('fails when nothing at all was read, also with menus', () => {
+    const menu = get('menu');
+    expect(judge(menu, run(menu.ms, () => [])).pass).toBe(false);
+  });
+
+  it('fails a short line that stays under a longer one', () => {
+    const check = get('same_start');
+    const [no, long] = check.talks;
+    const until = (ms: number) => (t: number) =>
+      t >= finished(long) + 300 && t < long.close ? [long.line!.vi] : t >= finished(no) + 600 && t < no.close + ms ? [no.line!.vi] : [];
+    expect(judge(check, run(check.ms, until(1000))).pass).toBe(true);
+    expect(judge(check, run(check.ms, until(3000))).why).toMatch(/wrong or old/);
+  });
+
   it('wants the older of two subtitles dimmed', () => {
     const two = get('two');
     const [a, b] = two.talks;
@@ -77,8 +108,8 @@ describe('judge', () => {
 
   it('wants the sentence about English when Windows has none', () => {
     const none = get('no_english');
-    expect(judge(none, { readings: [], openError: 'Windows cannot read English text yet. ... add English ...' }).pass).toBe(true);
-    expect(judge(none, { readings: [], openError: null }).pass).toBe(false);
-    expect(judge(plain, { readings: [], openError: 'broken' }).pass).toBe(false);
+    expect(judge(none, { readings: [], errors: [], openError: 'Windows cannot read English text yet. ... add English ...' }).pass).toBe(true);
+    expect(judge(none, { readings: [], errors: [], openError: null }).pass).toBe(false);
+    expect(judge(plain, { readings: [], errors: [], openError: 'broken' }).pass).toBe(false);
   });
 });

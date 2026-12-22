@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn the_fake_game_has_its_vietnamese() {
         let lines = fake::open(None).unwrap().1;
-        assert_eq!(lines.len(), 14);
+        assert_eq!(lines.len(), 15);
         assert!(lines[1].en.ends_with("silver spoon.") && lines[1].vi.ends_with("thìa bạc."));
         assert_eq!(lines.iter().filter(|l| l.vi.is_empty()).count(), 1);
     }

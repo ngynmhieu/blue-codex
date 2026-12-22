@@ -47,6 +47,8 @@ export interface Want {
   message?: boolean;
   /** Opening must fail with a sentence that has these words. */
   openError?: string;
+  /** Times the reader must start its OCR again: once per hang or error. */
+  restarts: number;
   /** How long after its bubble a subtitle may still be there. */
   grace: number;
 }
@@ -128,7 +130,7 @@ export function checks(lines: FakeLine[]): Check[] {
     return {
       id, item, title, fault, talks,
       ms: more.ms ?? Math.max(...talks.map((k) => k.close)) + 2000,
-      want: { shows: [], grace: 1400, ...want },
+      want: { shows: [], restarts: fault === 'hang' || fault === 'error' ? 1 : 0, grace: 1400, ...want },
       frame: (t) => ({
         bubbles: talks.filter((k) => t >= k.start && t < k.close).map((k) => bubble(k, t)),
         menu,
@@ -140,6 +142,8 @@ export function checks(lines: FakeLine[]): Check[] {
   const plain = say(0, 300, 4000);
   const rows = say(2, 300, 5500);
   const [first, next] = [say(5, 300, 3200), say(6, 3200, 6800)];
+  const [no1, no2] = [say(3, 300, 2500), say(14, 2500, 8500)];
+  const inMenu = say(0, 3500, 7000);
   const split = lines[1].en.indexOf('. ') + 1;
   const paused = say(1, 300, 6000, { pause: { after: split, ms: 1000 } });
   const [one, two] = [say(5, 300, 6000, { place: 'high' }), say(7, 1800, 6000)];
@@ -160,9 +164,10 @@ export function checks(lines: FakeLine[]): Check[] {
     check('plain', 13, 'A plain line', [plain], { shows: [soon(plain)] }),
     check('rows', 13, 'A line of two rows', [rows], { shows: [soon(rows)] }),
     check('next', 34, 'The next line in the same box', [first, next], { shows: [soon(first), soon(next)] }),
+    check('same_start', 34, 'A short line, then a long one that starts like it', [no1, no2], { shows: [soon(no1, 1200), soon(no2)] }),
     check('pause', 14, 'A pause in the middle of a line', [paused], { shows: [soon(paused)] }),
     check('two', 16, 'Two bubbles at once', [one, two], { shows: [soon(one), soon(two)], together: true }),
-    check('menu', 17, 'Menus and battle numbers', [], {}, { menu: true, ms: 4000 }),
+    check('menu', 17, 'Menus and battle numbers, then a line', [inMenu], { shows: [soon(inMenu)] }, { menu: true }),
     check('moving', 18, 'A bubble that fades in and moves', [moving], { shows: [soon(moving)] }),
     check('flash', 19, 'A bright flash over the text', [flashed], { shows: [soon(flashed)] }, { flash: 3000 }),
     check('short', 24, 'A very short line', [no], { shows: [soon(no, 1200)] }),

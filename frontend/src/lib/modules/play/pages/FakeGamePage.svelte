@@ -40,7 +40,7 @@
     running = check.id;
     message = '';
     view = NOTHING;
-    const record: Run = { readings: [], openError: null };
+    const record: Run = { readings: [], errors: [], openError: null };
     try {
       await openFakeGame(check.fault);
     } catch (e) {
@@ -58,7 +58,10 @@
           message = reading.problem ?? (view.wrong_script ? "The game's text does not match the script. Is it in Enhanced mode?" : '');
           if (reading.ocr_ms) times = [...times, { ...timing, ocr_ms: reading.ocr_ms }];
         },
-        onError: (sentence) => (message = sentence),
+        onError: (sentence) => {
+          record.errors.push(sentence);
+          message = sentence;
+        },
       });
       await new Promise((done) => setTimeout(done, check.ms));
       stop();
