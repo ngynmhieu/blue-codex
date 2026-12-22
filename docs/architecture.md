@@ -156,7 +156,7 @@ flowchart LR
 | `lib/app/` | built | Shell: TopBar (the app's own title bar: logo, Library, Play, status slot, drag region, WindowControls for Minimise / Maximise-Restore / Close, ADR-0025), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
 | `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes (and the dithered scroll bar in `app.css`); `dither/` (the live Canvas 2D art engine, scenes and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `Gloss`, `LogoMark`, `easedWheel` for the eased mouse wheel) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
 | `lib/modules/library` | built | Library (`/`): a full-width written codex page (`codexPage`), game cards with their covers and the Add a game card (folder picker → `import_game`); Brief (`/games/<id>`): Cast, Glossary, Story with search, and the cover editor (poster → dithered light map; with the import, one of the two things the UI writes) | [library](../frontend/docs/modules/library.md) |
-| `lib/modules/play` | placeholder | Play (`/play`); planned: capture video, scaling, subtitle overlay, box watcher | — |
+| `lib/modules/play` | reading side built, page is a placeholder | Copies the video's pictures to the reader about 4 times a second; the fake game that tests it (`/dev/fake-game`, development only). Planned: capture card, sound, scaling, subtitle look | [play](../frontend/docs/modules/play.md) |
 
 ### Commands and events (the contract between the two sides)
 

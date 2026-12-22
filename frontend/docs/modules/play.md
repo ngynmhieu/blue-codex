@@ -23,8 +23,61 @@ frontend/src/lib/modules/play/
 ├─ index.ts      public API (api.ts only)
 ├─ picture.ts    a video's picture → grey bytes
 ├─ readLoop.ts   one read at a time, about 4 a second
-└─ pages/        PlayPage (placeholder)
+├─ fake/         the fake game (development only)
+│  ├─ scenario.ts   checks(): who talks when, and what should be seen
+│  ├─ draw.ts       painter(): one moment of it → a canvas
+│  └─ judge.ts      judge(): the reader's answers → passed, or what went wrong
+└─ pages/        PlayPage (placeholder), FakeGamePage
 ```
+
+## The fake game
+
+A stand-in for the capture card and the game. It types invented lines into
+speech bubbles that look like the real ones (same places, sizes and brightness),
+and checks what the reader answers. It tests everything between the video and the
+subtitle without the console, and without spoilers.
+
+```
+npm run fake-game
+```
+
+This opens the app on `/dev/fake-game` (it goes home in the installed app). Press
+**Run all**; it takes about two and a half minutes. Keep the window visible, and
+do not change backend files meanwhile: that restarts the app.
+
+```mermaid
+flowchart LR
+  sc["scenario.ts<br/>18 checks"] --> dr["draw.ts<br/>1920×1080 canvas"]
+  dr -- "captureStream(60)" --> v["video"]
+  v --> loop["picture.ts + readLoop.ts"]
+  loop --> rust["Rust: Windows OCR, reader<br/>on the invented lines"]
+  rust --> ju["judge.ts"]
+  sc -- "what should be seen, and when" --> ju
+  ju --> t["table: Passed, or Failed and why"]
+```
+
+A check fails when a right subtitle is missing, late (over 1 s after the last
+letter; more for short text and slow reading) or disappears while its bubble is
+open; when a subtitle belongs to no bubble of the last moments; or when a mark
+or message comes at the wrong time. Results in the app, 2026-12-22 (18 of 18
+passed, 0 wrong subtitles):
+
+| Check | Last letter to subtitle |
+|---|---|
+| Plain line · two rows · next line in the same box | 460 · 492 · 273 and 476 ms |
+| Pause in a line · two bubbles at once | 314 · 274 and 325 ms |
+| Bubble that fades in and moves · bright flash | 379 · 460 ms |
+| Very short line (needs a third equal read) | 658 ms |
+| Cut at its first word · pressed too early: the next line | 370 · 293 ms |
+| Eight unknown lines, then a known one | 308 ms, message on and off again |
+| Slow reading (600 ms more per read, on purpose) | 1,821 and 1,756 ms |
+| Reading hangs once · fails once: the next line | 322 · 270 ms |
+| Menus · line not in the script · no Vietnamese yet · Windows has no English | nothing, a mark, a mark, a message |
+
+Usual delay **370 ms**, 492 ms at most, without the short line and the faults.
+Copying a picture takes 8 ms (13 at most) and OCR 16 ms. **The fake game is
+easier to read than the real one**: its font is plainer and its scene has no art,
+so real delays and misreads can be worse.
 
 ## Notes
 

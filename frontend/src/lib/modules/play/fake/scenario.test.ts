@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { checks, finished } from './scenario';
+import { lines } from './testLines';
+
+describe('the checks', () => {
+  const all = checks(lines);
+
+  it('cover every fault of the design that the fake game tests', () => {
+    expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
+    const items = new Set(all.map((c) => c.item));
+    for (const item of [9, 11, 12, 14, 15, 16, 17, 18, 19, 23, 24, 26, 34]) expect(items, `item ${item}`).toContain(item);
+    expect(new Set(all.map((c) => c.fault))).toEqual(new Set([null, 'slow', 'hang', 'error', 'no_english']));
+  });
+
+  it('can draw every moment', () => {
+    for (const check of all) for (let t = 0; t <= check.ms; t += 50) expect(() => check.frame(t)).not.toThrow();
+  });
+
+  it('types a line letter by letter, and pauses where asked', () => {
+    const plain = all.find((c) => c.id === 'plain')!;
+    const talk = plain.talks[0];
+    const at = (t: number) => plain.frame(t).bubbles[0]?.text.replaceAll('\n', ' ') ?? null;
+    expect(at(talk.start - 1)).toBeNull();
+    expect(at(talk.start + 340)).toBe(talk.text.slice(0, 10));
+    expect(at(finished(talk))).toBe(talk.text);
+    expect(at(talk.close)).toBeNull();
+
+    const pause = all.find((c) => c.id === 'pause')!;
+    const texts = Array.from({ length: 100 }, (_, n) => pause.frame(n * 50).bubbles[0]?.text);
+    expect(texts.filter((t) => t?.replaceAll('\n', ' ') === 'The first part ends here.').length).toBeGreaterThanOrEqual(20);
+  });
+});

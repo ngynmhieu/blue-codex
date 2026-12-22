@@ -17,7 +17,8 @@ frontend/
 │  │  │                      ThresholdOverlay; guardFileDrops
 │  │  ├─ +page.svelte        → library (the Library page)
 │  │  ├─ games/[id]/         → library (the Brief page)
-│  │  └─ play/               → play (placeholder)
+│  │  ├─ play/               → play (placeholder)
+│  │  └─ dev/                development only: icons, fake-game (go home when installed)
 │  └─ lib/
 │     ├─ app/                app shell: TopBar (the title bar: logo, tabs, status slot, drag
 │     │                      region), WindowControls (window buttons), ThresholdOverlay

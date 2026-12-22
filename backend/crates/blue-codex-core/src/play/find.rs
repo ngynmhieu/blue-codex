@@ -90,18 +90,32 @@ impl Finder {
         if text.is_empty() {
             return Answer::NotFound;
         }
+        let name = bubble.speaker.and_then(|name| self.speaker(name));
         let mut candidates = self.exact(&text);
         if candidates.is_empty() {
             candidates = self.close(&text);
-        } else if let Some(name) = bubble.speaker.map(speaker_key) {
-            let doubts = self.speaker_doubts(&text, &name, &candidates);
+        } else if let Some(name) = name {
+            let doubts = self.speaker_doubts(&text, name, &candidates);
             if !doubts.is_empty() {
                 candidates.extend(doubts);
                 candidates.sort_by_key(|m| (m.line, m.sentences.start));
                 return Answer::Unsure(candidates);
             }
         }
-        self.choose(candidates, bubble)
+        self.choose(candidates, name, bubble.last_line)
+    }
+
+    /// The script's speaker with this name. OCR sometimes loses the big first
+    /// letter, so a name also fits the one speaker it is the rest of.
+    fn speaker(&self, name: &str) -> Option<&str> {
+        let name = speaker_key(name);
+        let speakers = || self.rows.iter().map(|r| r.speaker.as_str());
+        if let Some(same) = speakers().find(|s| *s == name) {
+            return Some(same);
+        }
+        let mut longer = speakers().filter(|s| s.chars().skip(1).eq(name.chars()));
+        let first = longer.next()?;
+        longer.all(|s| s == first).then_some(first)
     }
 
     /// Places with exactly this text; whole sentences win over parts.
@@ -175,16 +189,16 @@ impl Finder {
     /// The speaker, then nearness to the last match, choose between several
     /// candidates. Neither ever rejects the only one, and neither may pick a
     /// place that fits worse than one it threw away.
-    fn choose(&self, mut candidates: Vec<Match>, bubble: &Bubble) -> Answer {
+    fn choose(&self, mut candidates: Vec<Match>, name: Option<&str>, last_line: Option<usize>) -> Answer {
         let all = candidates.clone();
         if candidates.len() > 1
-            && let Some(name) = bubble.speaker.map(speaker_key)
+            && let Some(name) = name
             && candidates.iter().any(|m| self.rows[m.line].speaker == name)
         {
             candidates.retain(|m| self.rows[m.line].speaker == name);
         }
         if candidates.len() > 1
-            && let Some(last) = bubble.last_line
+            && let Some(last) = last_line
         {
             let near = |m: &Match| (last..=last + NEAR_LINES).contains(&m.line);
             if candidates.iter().any(near) {
@@ -404,6 +418,14 @@ mod tests {
         assert_eq!(unsure(find("Guard")), [0, 1]);
         assert_eq!(find("Cook"), found(0, 0..1, 0));
         assert_eq!(find("Maid"), found(0, 0..1, 0));
+    }
+
+    #[test]
+    fn a_name_without_its_first_letter_still_decides() {
+        assert_eq!(find("What?", Some("uard"), None), found(3, 0..1, 0));
+        // It fits two speakers, so it is nobody's.
+        let f = Finder::new(&script_of(&[("Mary", &["What?"]), ("Gary", &["Who?"]), ("Cary", &["What?"])]));
+        assert_eq!(unsure(f.find(&Bubble { text: "What?", speaker: Some("ary"), last_line: None })), [0, 2]);
     }
 
     #[test]

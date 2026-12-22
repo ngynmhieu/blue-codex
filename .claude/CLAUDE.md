@@ -109,6 +109,7 @@ which call the logic in `backend/crates/blue-codex-core/src/library`.
 ```
 npm install                 # installs the frontend workspace and the Tauri CLI
 npm run dev                 # tauri dev: Vite on :1420 + the Rust app
+npm run fake-game           # the same, opened on the fake game that tests Play
 npm test                    # vitest (frontend) + cargo test (backend)
 npm run check               # svelte-check
 npm run build               # NSIS installer in backend/target/release/bundle/

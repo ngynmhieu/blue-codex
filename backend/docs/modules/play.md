@@ -53,6 +53,9 @@ flowchart TD
   paper --> out["SeenBubble: area, speaker,<br/>text, on_paper"]
 ```
 
+- **A name can lose its big first letter in OCR** ("amza" for "Ramza"), and what is
+  left starts right over the text. The paper tells them apart: when the paper
+  only starts with the lower row, the row above is a name.
 - **Rows of one bubble** start at the same left edge. A speaker's name never
   does: it starts 0.3 to 5.5 heights further left, more when a portrait stands
   between them.
@@ -96,8 +99,8 @@ stateDiagram-v2
 - **Text that is not on paper** (menus, button hints, damage numbers) shows
   something only when it is a sure match of 12 letters or more. It never gets a
   mark.
-- **The one second after closing** counts from the first read that missed the
-  bubble.
+- **The one second after closing** counts from the last read that saw the bubble,
+  so the subtitle never outstays it by more than a second and one read.
 - **`wrong_script`** turns on after 8 finished lines in a row that are not in the
   script: probably the game's other text mode. One match turns it off.
 
@@ -212,6 +215,8 @@ flowchart TD
   shorter side with.
 - **One letter worse still counts as a candidate.** "I will now" and "I will
   not" are one misread letter apart, and the wrong one is worse than a mark.
+- **A name without its first letter** counts as the one speaker it fits. If it fits
+  two, or none, the speaker is unknown.
 - **The speaker and the last match only choose between several candidates.**
   They never reject the only one, because the game may show another name than
   the script. They also never pick a place that fits worse than one they
@@ -262,6 +267,31 @@ the player for `yours` comes with the Play page.
 
 ## How well it works
 
+There are three tests, each for another part of the way:
+
+| Test | Real | Made up | Run it |
+|---|---|---|---|
+| Whole script | the script and the search | the words OCR returns | below |
+| Saved pictures | the game's pictures, Windows OCR, grouping, the search | nothing, but only 5 still pictures | below |
+| The fake game | video, copying, Windows OCR, the reader, time | the game and its lines | [play (frontend)](../../../frontend/docs/modules/play.md) |
+
+**The capture card and the moving game have not been tested yet**: that needs the
+Play page and a live session.
+
+### Saved pictures
+
+`tests/saved_pictures.rs` reads five still pictures of the real game and one
+bright picture without text (`data/mockups/play-frames/`, personal), and compares
+the sentences it finds with `expected.json` there, written by hand. 2026-12-22:
+**6 of 6 bubbles right, each with its speaker, 0 wrong**, and nothing found in
+button hints or the bright picture. It prints ids and counts only.
+
+```
+cargo test --release --manifest-path backend/Cargo.toml -p blue-codex-core --test saved_pictures -- --ignored --nocapture
+```
+
+### The whole script
+
 `tests/whole_script.rs` looks up **every** possible bubble of the real script:
 each sentence, and each run of two or three neighbours. "Damaged" text has the
 slips OCR makes (lost spaces, swapped marks, look-alike letters), the same on
@@ -276,7 +306,7 @@ every run. Final Fantasy Tactics, 2026-12-22:
 | early | cut at a random word | known | the line before | 66.3 % | 582 | 3,201 | 120 (1.0 %) |
 
 11,976 bubbles each (11,565 for early, which skips single words). A search took
-1.2 ms on average and 17 ms at most (release build).
+1.1 ms on average and 25 ms at most (release build).
 
 - **The damage is made up and light:** about one letter in a hundred, one space
   in 15 and one comma or full stop in four. Real play may differ.

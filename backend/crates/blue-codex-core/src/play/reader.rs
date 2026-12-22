@@ -13,7 +13,8 @@ use std::time::Duration;
 
 /// How long the reader keeps trying before it marks a finished line.
 const MARK_AFTER: Duration = Duration::from_secs(1);
-/// How long a subtitle outlives its bubble when no other line is ready.
+/// How long a subtitle may stay after its bubble was last seen, when no other
+/// line is ready.
 const KEEP_AFTER_CLOSE: Duration = Duration::from_secs(1);
 /// Reads in a row without a bubble before it counts as closed.
 const MISSES_TO_CLOSE: usize = 2;
@@ -75,6 +76,7 @@ struct Open {
     problem: Option<(Reason, Vec<String>)>,
     /// Already counted as an unknown line.
     counted: bool,
+    last_seen: Duration,
     misses: usize,
     /// The first of those misses.
     missed: Option<Duration>,
@@ -92,6 +94,7 @@ struct Vietnamese {
 struct Leaving {
     shown: Shown,
     closed: Duration,
+    last_seen: Duration,
 }
 
 pub struct Reader {
@@ -144,7 +147,7 @@ impl Reader {
                 match waiting.iter().position(fits) {
                     Some(n) => {
                         let mut open = waiting.remove(n);
-                        open.read_again(s);
+                        open.read_again(now, s);
                         self.open.push(open);
                     }
                     None => rest.push(s),
@@ -163,25 +166,25 @@ impl Reader {
             }
             if let Some(other) = other {
                 // The new text may have been there at the last read already.
-                let next = match open.other.take().map(|before| self.new_bubble(before)) {
+                let next = match open.other.take().map(|before| self.new_bubble(now, before)) {
                     Some(mut next) if next.goes_on_as(&other) => {
-                        next.read_again(other);
+                        next.read_again(now, other);
                         next
                     }
-                    _ => self.new_bubble(other),
+                    _ => self.new_bubble(now, other),
                 };
                 self.open.push(next);
             }
             self.close(now, open);
         }
         for s in seen {
-            let next = self.new_bubble(s);
+            let next = self.new_bubble(now, s);
             self.open.push(next);
         }
         self.open.sort_by_key(|o| o.number);
     }
 
-    fn new_bubble(&mut self, seen: SeenBubble) -> Open {
+    fn new_bubble(&mut self, now: Duration, seen: SeenBubble) -> Open {
         self.next_number += 1;
         Open {
             number: self.next_number - 1,
@@ -193,6 +196,7 @@ impl Reader {
             subtitle: None,
             problem: None,
             counted: false,
+            last_seen: now,
             misses: 0,
             missed: None,
             other: None,
@@ -263,7 +267,7 @@ impl Reader {
         }
         let closed = open.missed.unwrap_or(now);
         if let Some(shown) = open.shown() {
-            self.leaving.push(Leaving { shown, closed });
+            self.leaving.push(Leaving { shown, closed, last_seen: open.last_seen });
         }
     }
 
@@ -271,7 +275,7 @@ impl Reader {
         let open = &self.open;
         self.leaving.retain(|l| {
             let replaced = open.iter().filter_map(|o| o.subtitle.as_ref()).any(|s| s.since >= l.closed);
-            now < l.closed + KEEP_AFTER_CLOSE && !replaced
+            now < l.last_seen + KEEP_AFTER_CLOSE && !replaced
         });
         let mut subtitles: Vec<Shown> = self.leaving.iter().map(|l| l.shown.clone()).collect();
         subtitles.extend(self.open.iter().filter_map(Open::shown));
@@ -310,7 +314,7 @@ impl Open {
         distance(&a, &b) * 2 <= a.len().max(b.len())
     }
 
-    fn read_again(&mut self, mut seen: SeenBubble) {
+    fn read_again(&mut self, now: Duration, mut seen: SeenBubble) {
         let new: Vec<char> = key(&seen.text).chars().collect();
         if same_text(&self.key, &new) {
             self.equal += 1;
@@ -324,6 +328,7 @@ impl Open {
         seen.speaker = seen.speaker.or(self.seen.speaker.take());
         seen.on_paper |= self.seen.on_paper;
         self.seen = seen;
+        self.last_seen = now;
         self.misses = 0;
         self.missed = None;
         self.other = None;
@@ -543,8 +548,9 @@ mod tests {
         let mut r = reader();
         let line = [(LOW, "Guard", LEAVES)];
         play(&mut r, 0, &[&line, &line]);
-        assert_eq!(texts(&play(&mut r, 500, &[&[], &[], &[], &[]])), [LEAVES_VI]);
-        assert!(step(&mut r, 1500, &[]).subtitles.is_empty());
+        assert_eq!(texts(&play(&mut r, 500, &[&[], &[], &[]])), [LEAVES_VI]);
+        // One second after it was last seen, at 250.
+        assert!(step(&mut r, 1250, &[]).subtitles.is_empty());
     }
 
     #[test]

@@ -1,0 +1,183 @@
+// The fake game's checks: who talks when, what goes wrong, and what should be
+// seen. Times are milliseconds from the start of a check.
+import type { FakeLine, Fault } from '../api';
+
+const LETTER_MS = 1000 / 30;
+
+/** One speech bubble's life. */
+export interface Talk {
+  /** Null when the words are not in the script. */
+  line: FakeLine | null;
+  speaker: string;
+  text: string;
+  place: 'low' | 'high';
+  start: number;
+  close: number;
+  /** Stops typing for `ms` after so many letters. */
+  pause?: { after: number; ms: number };
+  /** Slides and fades in, and drifts while it is open. */
+  moves?: boolean;
+}
+
+export interface FakeBubble {
+  speaker: string;
+  /** What is typed so far, with its row breaks. */
+  text: string;
+  place: 'low' | 'high';
+  dx: number;
+  dy: number;
+  alpha: number;
+}
+
+export interface Frame {
+  bubbles: FakeBubble[];
+  /** Menu words and battle numbers over the scene. */
+  menu: boolean;
+  flash: boolean;
+}
+
+export interface Want {
+  /** Talks whose Vietnamese must show, this soon after the last letter. */
+  shows: { talk: Talk; within: number }[];
+  /** A mark must show between these times. */
+  mark?: { reason: string; from: number; to: number };
+  /** Both subtitles must be on screen together. */
+  together?: boolean;
+  /** The wrong-script message must come, and be gone at the end. */
+  message?: boolean;
+  /** Opening must fail with a sentence that has these words. */
+  openError?: string;
+  /** How long after its bubble a subtitle may still be there. */
+  grace: number;
+}
+
+export interface Check {
+  id: string;
+  title: string;
+  /** Its number in the design's list of what could break. */
+  item: number;
+  fault: Fault | null;
+  ms: number;
+  talks: Talk[];
+  want: Want;
+  frame: (t: number) => Frame;
+}
+
+/** When its last letter is typed. */
+export const finished = (talk: Talk) => talk.start + talk.text.length * LETTER_MS + (talk.pause?.ms ?? 0);
+
+function typed(talk: Talk, t: number): number {
+  let n = Math.floor((t - talk.start) / LETTER_MS + 1e-6);
+  if (talk.pause && n > talk.pause.after) {
+    n = Math.max(talk.pause.after, Math.floor((t - talk.start - talk.pause.ms) / LETTER_MS + 1e-6));
+  }
+  return Math.min(talk.text.length, n);
+}
+
+/** Rows are broken for the whole line, so words do not jump while typing. */
+export function wrap(text: string, width: number): string {
+  let used = 0;
+  let out = '';
+  for (const word of text.split(' ')) {
+    const fits = used + 1 + word.length <= width;
+    out += used === 0 ? word : fits ? ` ${word}` : `\n${word}`;
+    used = used === 0 || !fits ? word.length : used + 1 + word.length;
+  }
+  return out;
+}
+
+function bubble(talk: Talk, t: number): FakeBubble {
+  const age = t - talk.start;
+  const coming = talk.moves ? Math.min(1, age / 500) : 1;
+  return {
+    speaker: talk.speaker,
+    text: wrap(talk.text, talk.place === 'low' ? 54 : 36).slice(0, typed(talk, t)),
+    place: talk.place,
+    dx: talk.moves ? Math.round(60 * Math.sin(age / 500)) : 0,
+    dy: talk.moves ? Math.round(120 * (1 - coming)) : 0,
+    alpha: coming,
+  };
+}
+
+const UNKNOWN = [
+  'Purple elephants dance on every roof.',
+  'My brother sells umbrellas in the desert.',
+  'Seven green bottles fell off the wall.',
+  'The train to the moon leaves at noon.',
+  'Please feed the dragon after breakfast.',
+  'Nobody expects a penguin in the library.',
+  'Yesterday I forgot how to whistle.',
+  'The mayor painted his bicycle orange.',
+];
+
+export function checks(lines: FakeLine[]): Check[] {
+  const say = (n: number, start: number, close: number, more: Partial<Talk> = {}): Talk => {
+    const line = lines[n];
+    return { line, speaker: line.speaker, text: line.en, place: 'low', start, close, ...more };
+  };
+  const unknown = (n: number, start: number, close: number): Talk => ({
+    line: null, speaker: 'Cook', text: UNKNOWN[n], place: 'low', start, close,
+  });
+  const soon = (talk: Talk, within = 1000) => ({ talk, within });
+
+  function check(
+    id: string, item: number, title: string, talks: Talk[], want: Partial<Want>,
+    more: { fault?: Fault; menu?: boolean; flash?: number; ms?: number } = {},
+  ): Check {
+    const { fault = null, menu = false, flash } = more;
+    return {
+      id, item, title, fault, talks,
+      ms: more.ms ?? Math.max(...talks.map((k) => k.close)) + 2000,
+      want: { shows: [], grace: 1400, ...want },
+      frame: (t) => ({
+        bubbles: talks.filter((k) => t >= k.start && t < k.close).map((k) => bubble(k, t)),
+        menu,
+        flash: flash !== undefined && t >= flash && t < flash + 200,
+      }),
+    };
+  }
+
+  const plain = say(0, 300, 4000);
+  const rows = say(2, 300, 5500);
+  const [first, next] = [say(5, 300, 3200), say(6, 3200, 6800)];
+  const split = lines[1].en.indexOf('. ') + 1;
+  const paused = say(1, 300, 6000, { pause: { after: split, ms: 1000 } });
+  const [one, two] = [say(5, 300, 6000, { place: 'high' }), say(7, 1800, 6000)];
+  const moving = say(8, 300, 4000, { moves: true });
+  const flashed = say(9, 300, 5000);
+  const no = say(3, 300, 2500);
+  const [cut, after] = [say(4, 300, 460), say(6, 800, 4500)];
+  const [early, then] = [say(10, 300, 1400), say(11, 1700, 5000)];
+  const strange = unknown(0, 300, 5000);
+  const empty = say(13, 300, 5000);
+  const strangers = UNKNOWN.map((_, n) => unknown(n, 300 + n * 2400, 2400 + n * 2400));
+  const known = say(0, 19700, 23500);
+  const [slowA, slowB] = [say(0, 300, 5000), say(5, 5500, 9500)];
+  const struck = () => [say(0, 300, 2600), say(6, 2900, 7000)];
+  const [hung, failed] = [struck(), struck()];
+
+  return [
+    check('plain', 13, 'A plain line', [plain], { shows: [soon(plain)] }),
+    check('rows', 13, 'A line of two rows', [rows], { shows: [soon(rows)] }),
+    check('next', 34, 'The next line in the same box', [first, next], { shows: [soon(first), soon(next)] }),
+    check('pause', 14, 'A pause in the middle of a line', [paused], { shows: [soon(paused)] }),
+    check('two', 16, 'Two bubbles at once', [one, two], { shows: [soon(one), soon(two)], together: true }),
+    check('menu', 17, 'Menus and battle numbers', [], {}, { menu: true, ms: 4000 }),
+    check('moving', 18, 'A bubble that fades in and moves', [moving], { shows: [soon(moving)] }),
+    check('flash', 19, 'A bright flash over the text', [flashed], { shows: [soon(flashed)] }, { flash: 3000 }),
+    check('short', 24, 'A very short line', [no], { shows: [soon(no, 1200)] }),
+    check('cut', 24, 'A line cut off at its first word', [cut, after], { shows: [soon(after)] }),
+    check('early', 15, 'The button pressed too early', [early, then], { shows: [soon(then)] }),
+    check('unknown', 26, 'A line that is not in the script', [strange], {
+      mark: { reason: 'not_found', from: finished(strange) + 1000, to: finished(strange) + 2000 },
+    }),
+    check('untranslated', 30, 'A line with no Vietnamese yet', [empty], {
+      mark: { reason: 'not_translated', from: finished(empty) + 1000, to: finished(empty) + 2000 },
+    }),
+    check('wrong_script', 23, 'Eight unknown lines, then a known one', [...strangers, known], { shows: [soon(known)], message: true }),
+    check('slow', 12, 'Slow reading', [slowA, slowB], { shows: [soon(slowA, 2200), soon(slowB, 2200)], grace: 2600 }, { fault: 'slow' }),
+    check('hang', 11, 'Reading hangs once', hung, { shows: [soon(hung[1], 1500)], grace: 2600 }, { fault: 'hang' }),
+    check('error', 11, 'Reading fails once', failed, { shows: [soon(failed[1], 1500)] }, { fault: 'error' }),
+    check('no_english', 9, 'Windows has no English', [], { openError: 'add English' }, { fault: 'no_english', ms: 0 }),
+  ];
+}

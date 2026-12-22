@@ -26,11 +26,15 @@ struct Block {
     rows: usize,
     /// The tallest row, about the size of the letters.
     height: f32,
+    on_paper: bool,
 }
 
 /// The speech bubbles of one picture, top to bottom, then left to right.
 pub fn group(picture: &Picture, lines: Vec<TextLine>) -> Vec<SeenBubble> {
     let mut rows: Vec<Block> = lines.into_iter().flat_map(split).collect();
+    for row in &mut rows {
+        row.on_paper = on_paper(picture, row.area);
+    }
     rows.sort_by(|a, b| a.area.top.total_cmp(&b.area.top).then(a.area.left.total_cmp(&b.area.left)));
     let mut blocks: Vec<Block> = Vec::new();
     for row in rows {
@@ -77,27 +81,31 @@ fn split(line: TextLine) -> Vec<Block> {
                 row.text = format!("{} {text}", row.text);
                 row.height = row.area.bottom - row.area.top;
             }
-            _ => rows.push(Block { area, text, rows: 1, height: area.bottom - area.top }),
+            _ => rows.push(Block { area, text, rows: 1, height: area.bottom - area.top, on_paper: false }),
         }
     }
     rows
 }
 
 /// The row is the next row of the block: just under it, at the same left edge.
+/// Not when the paper only starts with this row: then the one above is a name.
 fn continues(block: &Block, row: &Block) -> bool {
     let height = block.height.max(row.height);
     let gap = row.area.top - block.area.bottom;
-    gap > -0.5 * height && gap < 0.8 * height && (row.area.left - block.area.left).abs() < 0.3 * height
+    let after_name = row.on_paper && !block.on_paper;
+    !after_name && gap > -0.5 * height && gap < 0.8 * height && (row.area.left - block.area.left).abs() < 0.3 * height
 }
 
 /// The name stands on the bubble's top edge, further left than the text: a
-/// little, or a lot when there is a portrait between them.
+/// little, or a lot when there is a portrait between them. When OCR loses its
+/// first letter it starts right over the text, and only the paper tells.
 fn names(name: &Block, block: &Block) -> bool {
     // A name has a capital; a row of only small letters is lower than its font.
     let height = block.height.max(name.height);
     let left = (block.area.left - name.area.left) / height;
     let gap = (block.area.top - name.area.bottom) / height;
-    name.rows == 1 && (0.3..=5.5).contains(&left) && (-1.0..=1.0).contains(&gap) && name.area.top < block.area.top
+    let least = if block.on_paper && !name.on_paper { -0.5 } else { 0.3 };
+    name.rows == 1 && (least..=5.5).contains(&left) && (-1.0..=1.0).contains(&gap) && name.area.top < block.area.top
 }
 
 fn around(a: Area, b: Area) -> Area {
@@ -196,6 +204,17 @@ mod tests {
         assert_eq!(seen.len(), 1);
         assert_eq!(seen[0].speaker.as_deref(), Some("Cook"));
         assert_eq!(seen[0].area.top, 744.0);
+    }
+
+    /// Seen in a saved picture: OCR lost the first letter of the name, so what
+    /// was left began right over the text.
+    #[test]
+    fn a_name_without_its_first_letter_is_not_part_of_the_text() {
+        let rows = vec![row(287.0, 736.0, 368.0, 756.0, "ook"), row(288.0, 776.0, 459.0, 821.0, "I am hungry.")];
+        let seen = group(&picture(&[(250, 748, 1730, 955)]), rows);
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].text, "I am hungry.");
+        assert_eq!(seen[0].speaker.as_deref(), Some("ook"));
     }
 
     #[test]

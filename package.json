@@ -11,6 +11,7 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "tauri": "tauri",
+    "fake-game": "node tools/fake-game.mjs",
     "check": "npm run check -w frontend",
     "test:frontend": "npm test -w frontend",
     "test:backend": "cargo test --manifest-path backend/Cargo.toml --workspace",
