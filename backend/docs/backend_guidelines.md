@@ -1,8 +1,8 @@
 # Backend guidelines
 
-The Rust side of Blue Codex. It owns the files: today it reads each game's
-Brief; in Phase 2 it also writes the translation store, runs the agent server
-and does the OCR and matching for Play (ADR-0020 to ADR-0023). There is no
+The Rust side of Blue Codex. It owns the files: it reads each game's
+Brief, and does the OCR and matching for Play. Later it also writes the
+translation store and runs the agent server (ADR-0020 to ADR-0023). There is no
 translation model and no GPU work in the backend. The frontend reaches it
 only through Tauri commands and events (see `docs/architecture.md`,
 "Commands and events").
