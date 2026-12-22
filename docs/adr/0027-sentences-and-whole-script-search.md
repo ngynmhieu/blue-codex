@@ -15,10 +15,10 @@ Fantasy Tactics and a count over its script showed that neither holds:
   what has not been said yet.
 - Script order is not play order. A loaded save or a side story moves the
   player far from the last matched line.
-- The script is small (2,339 lines, 6,049 sentences), so searching all of it
+- The script is small (2,349 lines, 6,071 sentences), so searching all of it
   costs little.
 - Repeats are mostly short replies. With the speaker's name and the previous
-  line known, 99.5 % of 11,936 possible bubbles pointed at one place, and none
+  line known, 99.5 % of 11,976 possible bubbles pointed at one place, and none
   at a wrong one (clean text).
 
 ## Decision
@@ -32,8 +32,8 @@ Fantasy Tactics and a count over its script showed that neither holds:
   English is not the script's sentence is refused, so a shifted file gives a
   missing subtitle, never a wrong one.
 - **Every search covers the whole script.** The speaker, then the few lines
-  after the last match, only choose between equal candidates. They never rule
-  out the only one.
+  after the last match, only choose between several candidates. They never
+  rule out the only one, nor pick one that fits worse than another.
 - **Not sure is an answer.** If candidates remain and their Vietnamese
   differs, Play shows a mark, not a guess.
 

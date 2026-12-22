@@ -46,7 +46,8 @@ story spoiler.
 ## How text is compared
 
 `key()` keeps only lower-case letters and digits. Spaces, commas, full stops
-and quote marks are what OCR gets wrong most, so they do not count.
+and quote marks are what OCR gets wrong most, so they do not count. Letters
+that look alike (I, l, 1 and O, 0) count as the same one.
 `speaker_key()` also drops a number such as `(1)`, which the script uses and
 the game does not show.
 
@@ -61,16 +62,18 @@ flowchart TD
   text["bubble text → key"] --> none{"any letters?"}
   none -- no --> nf["NotFound"]
   none -- yes --> exact{"same letters<br/>somewhere?"}
-  exact -- "yes: whole sentences<br/>before parts of one" --> many
+  exact -- "yes: whole sentences<br/>before parts of one" --> doubt{"only other speakers say it,<br/>but the known one has<br/>something close?"}
+  doubt -- yes --> unsure
+  doubt -- no --> many
   exact -- no --> close{"fits with a few<br/>letters changed?"}
   close -- no --> nf
   close -- "yes: the best, and any<br/>one letter worse" --> many{"how many places?"}
   many -- one --> found["Found"]
   many -- several --> speaker["keep those by<br/>the same speaker"]
-  speaker -- one --> found
+  speaker -- "one that fits as well<br/>as any left out" --> found
   speaker -- several --> near["keep those in the 5 lines<br/>after the last match"]
-  near -- one --> found
-  near -- "none or several" --> unsure["Unsure, with the candidates"]
+  near -- "one that fits as well<br/>as any left out" --> found
+  near -- otherwise --> unsure["Unsure, with the candidates"]
 ```
 
 - **Letters that may differ:** none under 6 letters, 1 from 6 to 11, then one
@@ -85,7 +88,11 @@ flowchart TD
   not" are one misread letter apart, and the wrong one is worse than a mark.
 - **The speaker and the last match only choose between several candidates.**
   They never reject the only one, because the game may show another name than
-  the script.
+  the script. They also never pick a place that fits worse than one they
+  left out: the answer is then `Unsure`.
+- **Another speaker's exact line is doubted** when the known speaker has a
+  sentence that starts with this text, or is one letter away. "What" may be
+  the start of "What do you want?", cut short by an early button press.
 
 ## The Vietnamese
 
@@ -137,17 +144,26 @@ every run. Final Fantasy Tactics, 2026-12-22:
 | Situation | Text | Speaker | Last match | Right | Unsure | Not found | Wrong |
 |---|---|---|---|---|---|---|---|
 | clean | as written | known | the line before | 99.5 % | 57 | 0 | 0 |
-| ocr | damaged | known | the line before | 99.1 % | 60 | 43 | 0 |
-| cold | damaged | unknown | none | 91.8 % | 941 | 43 | 0 |
-| jump | damaged | known | far away, as after loading a save | 94.7 % | 586 | 43 | 1 |
+| ocr | damaged | known | the line before | 99.3 % | 57 | 26 | 0 |
+| cold | damaged | unknown | none | 92.0 % | 931 | 26 | 0 |
+| jump | damaged | known | far away, as after loading a save | 94.9 % | 580 | 26 | 0 |
+| early | cut at a random word | known | the line before | 66.3 % | 582 | 3,201 | 120 (1.0 %) |
 
-11,936 bubbles each. A search took 2 ms on average and 21 ms at most (release
-build). The damage is made up, not measured from the capture card, so real play
-may differ.
+11,976 bubbles each (11,565 for early, which skips single words). A search took
+1.2 ms on average and 17 ms at most (release build).
 
-The test fails if clean, ocr or cold ever match a wrong place, if clean or ocr
-fall under 99 % right, or if a search takes 50 ms. `jump` is only reported. It
-needs the personal script, so it is ignored by default, and it prints **counts
+- **The damage is made up and light:** about one letter in a hundred, one space
+  in 15 and one comma or full stop in four. Real play may differ.
+- **early** is the player pressing on before the line finishes. A short start
+  such as "No" can equal another short line by the same speaker; the search
+  alone cannot tell. The reader (not built yet) must read very short text once
+  more before trusting it.
+- **Not covered here:** bubbles that break in the middle of a sentence, a
+  renamed hero and the Vietnamese itself are tested on invented lines only.
+
+The test fails if clean, ocr, cold or jump ever match a wrong place, if clean
+or ocr fall under 99 % right, if early is wrong more than 1.5 % of the time, or
+if a search takes 50 ms. It needs the personal script, so it is ignored by default, and it prints **counts
 and sentence ids only**. It takes about half a minute:
 
 ```

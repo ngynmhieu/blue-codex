@@ -9,7 +9,8 @@ import re
 import sys
 from pathlib import Path
 
-LINE = re.compile(r"'''([^'\n]+)'''([^:\n]*):\s*(.*)$")
+# The name may hold an apostrophe, but not start with a quote mark.
+LINE = re.compile(r"'''((?!')(?:[^'\n]|'(?!''))+)'''([^:\n]*):\s*(.*)$")
 SCENE = re.compile(r"====\s*([^=].*?)\s*====\s*$")
 # A run of end marks, maybe a closing quote, then a space and a new start.
 END = re.compile(r"""[.!?…]+["”’']?\s+(?=["“‘']?[A-Z0-9])""")
@@ -45,9 +46,11 @@ def clean(text: str) -> str:
     return " ".join(text.split())
 
 
-def parse(text: str) -> list[dict]:
+def parse(text: str, skipped: list[int] | None = None) -> list[dict]:
+    """The script lines. Numbers of bold rows that gave none go in `skipped`."""
     lines, scene = [], ""
-    for row in text.splitlines():
+    for number, row in enumerate(text.splitlines(), 1):
+        before = len(lines)
         if m := SCENE.match(row):
             scene = clean(m[1])
         elif m := LINE.match(row):
@@ -60,6 +63,8 @@ def parse(text: str) -> list[dict]:
                     "scene": scene,
                     "sentences": [{"id": f"{id}.{n}", "en": s} for n, s in enumerate(sentences, 1)],
                 })
+        if skipped is not None and row.startswith("'''") and len(lines) == before:
+            skipped.append(number)
     return lines
 
 
@@ -71,13 +76,16 @@ def main(argv: list[str]) -> int:
     if out.exists():
         print(f"{out} already exists. New ids would break its translations, so nothing was written.")
         return 1
-    lines = parse(src.read_text(encoding="utf-8-sig"))
+    skipped: list[int] = []
+    lines = parse(src.read_text(encoding="utf-8-sig"), skipped)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".tmp")
     with tmp.open("w", encoding="utf-8", newline="\n") as f:
         f.writelines(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
     tmp.rename(out)
     print(f"lines: {len(lines)}, sentences: {sum(len(x['sentences']) for x in lines)}")
+    if skipped:
+        print(f"bold rows skipped: {len(skipped)} (rows {', '.join(map(str, skipped))})")
     return 0
 
 

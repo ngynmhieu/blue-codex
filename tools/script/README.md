@@ -17,7 +17,10 @@ flowchart LR
 python tools/script/split_script.py data/source/fft-script.wikitext data/games/fft/script/lines.jsonl
 ```
 
-It prints how many lines and sentences it wrote. It **refuses to overwrite**
+It prints how many lines and sentences it wrote, and the row numbers of bold
+rows it skipped. Those should be headings, notes, or lines with only stage
+directions or `...`; a real line among them means the wiki text has a shape the
+tool does not know. It **refuses to overwrite**
 an existing file: translations point at the sentence ids, and new ids would
 break them. After the first run, edit `lines.jsonl` itself, not the wiki text.
 

@@ -12,13 +12,31 @@ use std::time::Instant;
 struct Dice(u64);
 
 impl Dice {
-    /// True once in `n` throws, on average.
-    fn one_in(&mut self, n: u64) -> bool {
+    fn throw(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
-        (self.0 >> 16).is_multiple_of(n)
+        self.0 >> 16
     }
+
+    /// True once in `n` throws, on average.
+    fn one_in(&mut self, n: u64) -> bool {
+        self.throw().is_multiple_of(n)
+    }
+
+    /// A number under `n`, or 0.
+    fn below(&mut self, n: usize) -> usize {
+        self.throw() as usize % n.max(1)
+    }
+}
+
+/// What the search gets to see of a bubble.
+#[derive(Clone, Copy)]
+enum Text {
+    AsWritten,
+    Damaged,
+    /// The player pressed on before the line finished.
+    CutShort,
 }
 
 /// The slips OCR makes: lost spaces, swapped marks, look-alike letters.
@@ -72,16 +90,17 @@ fn whole_script() {
     let finder = Finder::new(&script);
     let n = script.lines.len();
 
-    // name, damaged text, speaker known, last line from the line's own index
-    type Situation = (&'static str, bool, bool, fn(usize, usize) -> Option<usize>);
-    let situations: [Situation; 4] = [
-        ("clean", false, true, |i, _| i.checked_sub(1)),
-        ("ocr", true, true, |i, _| i.checked_sub(1)),
-        ("cold", true, false, |_, _| None),
-        ("jump", true, true, |i, n| Some((i + 1187) % n)),
+    // name, what happens to the text, speaker known, last line from the line's own index
+    type Situation = (&'static str, Text, bool, fn(usize, usize) -> Option<usize>);
+    let situations: [Situation; 5] = [
+        ("clean", Text::AsWritten, true, |i, _| i.checked_sub(1)),
+        ("ocr", Text::Damaged, true, |i, _| i.checked_sub(1)),
+        ("cold", Text::Damaged, false, |_, _| None),
+        ("jump", Text::Damaged, true, |i, n| Some((i + 1187) % n)),
+        ("early", Text::CutShort, true, |i, _| i.checked_sub(1)),
     ];
     // The situations do not depend on each other, so they run side by side.
-    let look_up = |(name, damaged, with_speaker, last): Situation| {
+    let look_up = |(name, how, with_speaker, last): Situation| {
         let mut dice = Dice(0x5eed_b1ce_c0de);
         let mut count = Count::default();
         for (i, line) in script.lines.iter().enumerate() {
@@ -89,8 +108,14 @@ fn whole_script() {
                 for start in 0..(line.sentences.len() + 1).saturating_sub(size) {
                     let words: Vec<&str> = line.sentences[start..start + size].iter().map(|s| s.en.as_str()).collect();
                     let mut text = words.join(" ");
-                    if damaged {
-                        text = damage(&text, &mut dice);
+                    match how {
+                        Text::AsWritten => {}
+                        Text::Damaged => text = damage(&text, &mut dice),
+                        Text::CutShort => {
+                            let gaps: Vec<usize> = text.match_indices(' ').map(|(at, _)| at).collect();
+                            let Some(at) = gaps.get(dice.below(gaps.len())) else { continue };
+                            text.truncate(*at);
+                        }
                     }
                     let speaker = with_speaker.then_some(line.speaker.as_str());
                     let clock = Instant::now();
@@ -102,6 +127,8 @@ fn whole_script() {
                     let id = format!("{}+{size}", line.sentences[start].id);
                     match answer {
                         Answer::Found(m) if m.line == i && m.sentences == (start..start + size) => count.right += 1,
+                        // Cut short, it may cover fewer of its sentences.
+                        Answer::Found(m) if matches!(how, Text::CutShort) && m.line == i => count.right += 1,
                         Answer::Found(_) => count.wrong.push(id),
                         Answer::Unsure(_) => count.unsure.push(id),
                         Answer::NotFound => count.not_found.push(id),
@@ -132,11 +159,15 @@ fn whole_script() {
         }
     }
 
-    let [clean, ocr, cold, _jump] = counts.map(|(_, c)| c);
+    let [clean, ocr, cold, jump, early] = counts.map(|(_, c)| c);
     assert_eq!(clean.wrong.len(), 0, "clean text matched a wrong place");
     assert!(clean.right * 1000 >= clean.total * 990, "clean text: under 99 % right");
     assert_eq!(ocr.wrong.len(), 0, "damaged text matched a wrong place");
     assert!(ocr.right * 1000 >= ocr.total * 990, "damaged text: under 99 % right");
     assert_eq!(cold.wrong.len(), 0, "damaged text without help matched a wrong place");
+    assert_eq!(jump.wrong.len(), 0, "damaged text after a loaded save matched a wrong place");
+    // Cut short, "No" may be "No." or the start of a longer line by the same
+    // speaker. The reader's extra check for short text is the cure for that.
+    assert!(early.wrong.len() * 1000 <= early.total * 15, "cut-short text: over 1.5 % wrong");
     assert!(slowest_ms < 50.0, "a search took {slowest_ms:.1} ms");
 }

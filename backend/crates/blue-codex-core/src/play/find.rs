@@ -93,6 +93,13 @@ impl Finder {
         let mut candidates = self.exact(&text);
         if candidates.is_empty() {
             candidates = self.close(&text);
+        } else if let Some(name) = bubble.speaker.map(speaker_key) {
+            let doubts = self.speaker_doubts(&text, &name, &candidates);
+            if !doubts.is_empty() {
+                candidates.extend(doubts);
+                candidates.sort_by_key(|m| (m.line, m.sentences.start));
+                return Answer::Unsure(candidates);
+            }
         }
         self.choose(candidates, bubble)
     }
@@ -141,9 +148,35 @@ impl Finder {
         found
     }
 
+    /// The text is exactly a line of someone else. If the known speaker has a
+    /// sentence that starts like it, or is one letter away, the bubble may be
+    /// theirs, cut short or misread: "What" from "What do you want?".
+    fn speaker_doubts(&self, text: &[char], name: &str, exact: &[Match]) -> Vec<Match> {
+        if exact.iter().any(|m| self.rows[m.line].speaker == name) {
+            return vec![];
+        }
+        let limit = allowed(text.len()).min(1);
+        let mut doubts = Vec::new();
+        for (line, row) in self.rows.iter().enumerate().filter(|(_, r)| r.speaker == name) {
+            let mut places: Vec<Place> = row.starts.iter()
+                .filter(|&&at| row.letters[at..].starts_with(text))
+                .map(|&at| Place { letters: at..at + text.len(), differences: 0 })
+                .collect();
+            if text.len() < SHORT_KEY {
+                places.extend(row.close_sentences(text, limit));
+            } else {
+                places.extend(close_places(&row.letters, text, limit));
+            }
+            doubts.extend(row.matches(line, places));
+        }
+        doubts
+    }
+
     /// The speaker, then nearness to the last match, choose between several
-    /// candidates. Neither ever rejects the only one.
+    /// candidates. Neither ever rejects the only one, and neither may pick a
+    /// place that fits worse than one it threw away.
     fn choose(&self, mut candidates: Vec<Match>, bubble: &Bubble) -> Answer {
+        let all = candidates.clone();
         if candidates.len() > 1
             && let Some(name) = bubble.speaker.map(speaker_key)
             && candidates.iter().any(|m| self.rows[m.line].speaker == name)
@@ -160,6 +193,7 @@ impl Finder {
         }
         match candidates.len() {
             0 => Answer::NotFound,
+            1 if all.iter().any(|m| m.differences < candidates[0].differences) => Answer::Unsure(all),
             1 => Answer::Found(candidates.remove(0)),
             _ => Answer::Unsure(candidates),
         }
@@ -312,7 +346,8 @@ mod tests {
 
     #[test]
     fn ocr_slips() {
-        assert_eq!(find("Speak,or I shaII ring the bell,", None, None), found(0, 2..3, 2));
+        assert_eq!(find("Speak,or I shaII rinq the bcll,", None, None), found(0, 2..3, 2));
+        assert_eq!(find("HaIt!", None, None), found(0, 0..1, 0));
     }
 
     #[test]
@@ -348,6 +383,27 @@ mod tests {
     #[test]
     fn one_slip_apart_is_unsure() {
         assert_eq!(unsure(find("I will nox open the kitchen door.", None, None)), [1, 3]);
+    }
+
+    #[test]
+    fn a_hint_never_picks_a_worse_fit() {
+        assert_eq!(unsure(find("I will now qpen the kitchen door.", None, Some(2))), [1, 3]);
+        assert_eq!(unsure(find("I will now qpen the kitchen door.", Some("Guard"), None)), [1, 3]);
+    }
+
+    #[test]
+    fn a_misread_word_does_not_become_another_speakers_line() {
+        assert_eq!(unsure(find("I will now open the kitchen door.", Some("Guard"), None)), [1, 3]);
+        assert_eq!(find("I will now open the kitchen door.", Some("Cook"), None), found(1, 1..2, 0));
+    }
+
+    #[test]
+    fn an_early_press_does_not_show_another_speakers_line() {
+        let f = Finder::new(&script_of(&[("Cook", &["What?"]), ("Guard", &["What do you want?"]), ("Maid", &["Somewhat late."])]));
+        let find = |speaker| f.find(&Bubble { text: "What", speaker: Some(speaker), last_line: None });
+        assert_eq!(unsure(find("Guard")), [0, 1]);
+        assert_eq!(find("Cook"), found(0, 0..1, 0));
+        assert_eq!(find("Maid"), found(0, 0..1, 0));
     }
 
     #[test]
