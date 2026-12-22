@@ -1,0 +1,642 @@
+//! Follows the speech bubbles from picture to picture, decides when a text is
+//! finished, and says what to show. It has no clock of its own: every step is
+//! told the time.
+
+use super::bubbles::SeenBubble;
+use super::find::{Answer, Bubble, Finder, SHORT_KEY, allowed, distance};
+use super::key::{key, speaker_key};
+use super::script::Script;
+use super::translations::{HeroName, Subtitle, Translations, subtitle};
+use crate::ocr::Area;
+use serde::Serialize;
+use std::time::Duration;
+
+/// How long the reader keeps trying before it marks a finished line.
+const MARK_AFTER: Duration = Duration::from_secs(1);
+/// How long a subtitle outlives its bubble when no other line is ready.
+const KEEP_AFTER_CLOSE: Duration = Duration::from_secs(1);
+/// Reads in a row without a bubble before it counts as closed.
+const MISSES_TO_CLOSE: usize = 2;
+/// Unknown lines in a row before the script itself is in doubt.
+const WRONG_SCRIPT_AFTER: usize = 8;
+
+/// What to show right now.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct View {
+    /// In the order the bubbles opened.
+    pub subtitles: Vec<Shown>,
+    pub marks: Vec<Mark>,
+    /// Many finished lines in a row were not in the script.
+    pub wrong_script: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Shown {
+    pub bubble: u64,
+    pub speaker: String,
+    pub text: String,
+    /// Where the English stands, so the subtitle can keep off it.
+    pub area: Area,
+    /// Another bubble with a subtitle opened after this one.
+    pub older: bool,
+}
+
+/// A finished line with no subtitle.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Mark {
+    pub bubble: u64,
+    pub area: Area,
+    pub reason: Reason,
+    /// The sentences it may be; empty when it is not in the script.
+    pub ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Reason {
+    NotFound,
+    Unsure,
+    NotTranslated,
+}
+
+/// A bubble being followed.
+struct Open {
+    number: u64,
+    seen: SeenBubble,
+    key: Vec<char>,
+    /// Reads in a row with this text.
+    equal: usize,
+    /// When this text was first finished.
+    settled: Option<Duration>,
+    /// The key, the speaker and `on_paper` of the last search, so a still
+    /// picture costs nothing.
+    searched: Option<(Vec<char>, Option<String>, bool)>,
+    subtitle: Option<Vietnamese>,
+    problem: Option<(Reason, Vec<String>)>,
+    /// Already counted as an unknown line.
+    counted: bool,
+    misses: usize,
+    /// The first of those misses.
+    missed: Option<Duration>,
+    /// What stood in its place at the last miss.
+    other: Option<SeenBubble>,
+}
+
+struct Vietnamese {
+    speaker: String,
+    text: String,
+    since: Duration,
+}
+
+/// A subtitle whose bubble has closed.
+struct Leaving {
+    shown: Shown,
+    closed: Duration,
+}
+
+pub struct Reader {
+    script: Script,
+    translations: Translations,
+    finder: Finder,
+    hero: Option<HeroName>,
+    open: Vec<Open>,
+    leaving: Vec<Leaving>,
+    next_number: u64,
+    last_line: Option<usize>,
+    unknown_in_a_row: usize,
+}
+
+impl Reader {
+    pub fn new(script: Script, translations: Translations, hero: Option<HeroName>) -> Reader {
+        let finder = Finder::with_hero(&script, hero.as_ref());
+        Reader {
+            script,
+            translations,
+            finder,
+            hero,
+            open: vec![],
+            leaving: vec![],
+            next_number: 1,
+            last_line: None,
+            unknown_in_a_row: 0,
+        }
+    }
+
+    /// One read of the picture. `now` is the time since the reading began.
+    pub fn step(&mut self, now: Duration, seen: Vec<SeenBubble>) -> View {
+        self.follow(now, seen);
+        for n in 0..self.open.len() {
+            self.look_up(now, n);
+        }
+        self.view(now)
+    }
+
+    /// Matches what was seen to the open bubbles, and opens and closes them.
+    fn follow(&mut self, now: Duration, seen: Vec<SeenBubble>) {
+        // Dots and marks alone are nothing to translate.
+        let mut seen: Vec<SeenBubble> = seen.into_iter().filter(|s| !key(&s.text).is_empty()).collect();
+        let mut waiting: Vec<Open> = std::mem::take(&mut self.open);
+        // First bubbles that stayed, then bubbles that moved.
+        for moved in [false, true] {
+            let mut rest = Vec::new();
+            for s in seen {
+                let fits = |o: &Open| if moved { o.moved_to(&s) } else { overlap(o.seen.area, s.area) && o.goes_on_as(&s) };
+                match waiting.iter().position(fits) {
+                    Some(n) => {
+                        let mut open = waiting.remove(n);
+                        open.read_again(s);
+                        self.open.push(open);
+                    }
+                    None => rest.push(s),
+                }
+            }
+            seen = rest;
+        }
+        for mut open in waiting {
+            open.misses += 1;
+            open.missed.get_or_insert(now);
+            let other = seen.iter().position(|s| overlap(open.seen.area, s.area)).map(|n| seen.remove(n));
+            if open.misses < MISSES_TO_CLOSE {
+                open.other = other;
+                self.open.push(open);
+                continue;
+            }
+            if let Some(other) = other {
+                // The new text may have been there at the last read already.
+                let next = match open.other.take().map(|before| self.new_bubble(before)) {
+                    Some(mut next) if next.goes_on_as(&other) => {
+                        next.read_again(other);
+                        next
+                    }
+                    _ => self.new_bubble(other),
+                };
+                self.open.push(next);
+            }
+            self.close(now, open);
+        }
+        for s in seen {
+            let next = self.new_bubble(s);
+            self.open.push(next);
+        }
+        self.open.sort_by_key(|o| o.number);
+    }
+
+    fn new_bubble(&mut self, seen: SeenBubble) -> Open {
+        self.next_number += 1;
+        Open {
+            number: self.next_number - 1,
+            key: key(&seen.text).chars().collect(),
+            seen,
+            equal: 1,
+            settled: None,
+            searched: None,
+            subtitle: None,
+            problem: None,
+            counted: false,
+            misses: 0,
+            missed: None,
+            other: None,
+        }
+    }
+
+    /// Searches for a finished text, unless the same search was just done.
+    fn look_up(&mut self, now: Duration, n: usize) {
+        let open = &mut self.open[n];
+        let needed = if open.key.len() < SHORT_KEY { 3 } else { 2 };
+        if open.equal < needed || open.misses > 0 {
+            return;
+        }
+        let first = open.settled.is_none();
+        let settled = *open.settled.get_or_insert(now);
+        let search = (open.key.clone(), open.seen.speaker.clone(), open.seen.on_paper);
+        if open.searched.as_ref() != Some(&search) {
+            open.searched = Some(search);
+            let bubble = Bubble {
+                text: &open.seen.text,
+                speaker: open.seen.speaker.as_deref(),
+                last_line: self.last_line,
+            };
+            let answer = self.finder.find(&bubble);
+            let sure = matches!(answer, Answer::Found(_)) && open.key.len() >= SHORT_KEY;
+            if open.seen.on_paper || sure {
+                if let Answer::Found(m) = &answer {
+                    self.last_line = Some(m.line);
+                }
+                if !matches!(answer, Answer::NotFound) {
+                    self.unknown_in_a_row = 0;
+                }
+                let problem = match subtitle(&self.script, &self.translations, &answer, self.hero.as_ref()) {
+                    Subtitle::Show { speaker, vi } => {
+                        let since = open.subtitle.as_ref().map_or(now, |s| s.since);
+                        open.subtitle = Some(Vietnamese { speaker, text: vi, since });
+                        None
+                    }
+                    Subtitle::NotTranslated { ids } => Some((Reason::NotTranslated, ids)),
+                    Subtitle::Unsure { ids } => Some((Reason::Unsure, ids)),
+                    Subtitle::NotFound => Some((Reason::NotFound, vec![])),
+                };
+                // The same text read a little worse keeps its subtitle; a
+                // longer text must earn its own.
+                if first && problem.is_some() {
+                    open.subtitle = None;
+                }
+                open.problem = problem.filter(|_| open.subtitle.is_none());
+            }
+        }
+        if now >= settled + MARK_AFTER {
+            self.count_unknown(n);
+        }
+    }
+
+    /// Counts a finished line that is not in the script, once.
+    fn count_unknown(&mut self, n: usize) {
+        let open = &mut self.open[n];
+        if open.is_unknown() && !open.counted {
+            open.counted = true;
+            self.unknown_in_a_row += 1;
+        }
+    }
+
+    fn close(&mut self, now: Duration, open: Open) {
+        if open.is_unknown() && !open.counted {
+            self.unknown_in_a_row += 1;
+        }
+        let closed = open.missed.unwrap_or(now);
+        if let Some(shown) = open.shown() {
+            self.leaving.push(Leaving { shown, closed });
+        }
+    }
+
+    fn view(&mut self, now: Duration) -> View {
+        let open = &self.open;
+        self.leaving.retain(|l| {
+            let replaced = open.iter().filter_map(|o| o.subtitle.as_ref()).any(|s| s.since >= l.closed);
+            now < l.closed + KEEP_AFTER_CLOSE && !replaced
+        });
+        let mut subtitles: Vec<Shown> = self.leaving.iter().map(|l| l.shown.clone()).collect();
+        subtitles.extend(self.open.iter().filter_map(Open::shown));
+        subtitles.sort_by_key(|s| s.bubble);
+        let newest = subtitles.last().map(|s| s.bubble);
+        for s in &mut subtitles {
+            s.older = Some(s.bubble) != newest;
+        }
+        View {
+            subtitles,
+            marks: self.open.iter().filter_map(|o| o.mark(now)).collect(),
+            wrong_script: self.unknown_in_a_row >= WRONG_SCRIPT_AFTER,
+        }
+    }
+}
+
+impl Open {
+    /// The same text, or the same text with more typed after it.
+    fn goes_on_as(&self, seen: &SeenBubble) -> bool {
+        let new: Vec<char> = key(&seen.text).chars().collect();
+        let start = &new[..new.len().min(self.key.len())];
+        self.may_be_by(seen)
+            && (same_text(&self.key, &new) || (new.len() > self.key.len() && same_text(&self.key, start)))
+    }
+
+    /// The same text somewhere else. Short texts are too common to follow.
+    fn moved_to(&self, seen: &SeenBubble) -> bool {
+        let new: Vec<char> = key(&seen.text).chars().collect();
+        new.len() >= 6 && self.may_be_by(seen) && same_text(&self.key, &new)
+    }
+
+    /// False when both names are known and clearly differ.
+    fn may_be_by(&self, seen: &SeenBubble) -> bool {
+        let (Some(a), Some(b)) = (&self.seen.speaker, &seen.speaker) else { return true };
+        let [a, b] = [a, b].map(|name| speaker_key(name).chars().collect::<Vec<_>>());
+        distance(&a, &b) * 2 <= a.len().max(b.len())
+    }
+
+    fn read_again(&mut self, mut seen: SeenBubble) {
+        let new: Vec<char> = key(&seen.text).chars().collect();
+        if same_text(&self.key, &new) {
+            self.equal += 1;
+        } else {
+            self.equal = 1;
+            self.settled = None;
+            self.problem = None;
+        }
+        self.key = new;
+        // A name or paper seen once is known for good.
+        seen.speaker = seen.speaker.or(self.seen.speaker.take());
+        seen.on_paper |= self.seen.on_paper;
+        self.seen = seen;
+        self.misses = 0;
+        self.missed = None;
+        self.other = None;
+    }
+
+    fn is_unknown(&self) -> bool {
+        self.seen.on_paper && matches!(self.problem, Some((Reason::NotFound, _)))
+    }
+
+    fn shown(&self) -> Option<Shown> {
+        self.subtitle.as_ref().map(|s| Shown {
+            bubble: self.number,
+            speaker: s.speaker.clone(),
+            text: s.text.clone(),
+            area: self.seen.area,
+            older: false,
+        })
+    }
+
+    fn mark(&self, now: Duration) -> Option<Mark> {
+        let (reason, ids) = self.problem.clone()?;
+        let due = self.settled.is_some_and(|at| now >= at + MARK_AFTER);
+        (due && self.seen.on_paper).then(|| Mark { bubble: self.number, area: self.seen.area, reason, ids })
+    }
+}
+
+/// Equal, or as far apart as one text read twice by OCR may be.
+fn same_text(a: &[char], b: &[char]) -> bool {
+    a.len().abs_diff(b.len()) <= 1 && distance(a, b) <= allowed(a.len().min(b.len()))
+}
+
+fn overlap(a: Area, b: Area) -> bool {
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::play::script::tests::script_of;
+
+    /// No Vietnamese for the Maid's line.
+    fn reader() -> Reader {
+        let script = script_of(&[
+            ("Cook", &["No."]),
+            ("Cook", &["No, wait for the soup."]),
+            ("Guard", &["Nobody leaves the kitchen tonight.", "Somebody took the silver spoon."]),
+            ("Maid", &["The window was open all night."]),
+            ("Maid", &["What?"]),
+            ("Guard", &["What?"]),
+        ]);
+        let vi = ["Không.", "Không, đợi súp đã.", "Đêm nay không ai được rời bếp.", "Ai đó đã lấy cái thìa bạc.", "", "Hả?", "Gì cơ?"];
+        let sentences = script.lines.iter().flat_map(|l| &l.sentences);
+        let rows: Vec<String> = sentences
+            .zip(vi)
+            .filter(|(_, vi)| !vi.is_empty())
+            .map(|(s, vi)| serde_json::json!({ "id": s.id, "en": s.en, "vi": vi }).to_string())
+            .collect();
+        let (translations, report) = Translations::parse(&rows.join("\n"), &script).unwrap();
+        assert_eq!((report.missing, report.refused.len()), (1, 0));
+        Reader::new(script, translations, None)
+    }
+
+    /// Where a bubble's text starts: left, top.
+    type Place = (f32, f32);
+    const LOW: Place = (300.0, 750.0);
+    const HIGH: Place = (700.0, 180.0);
+
+    fn bubble((left, top): Place, speaker: &str, text: &str) -> SeenBubble {
+        let area = Area { left, top, right: left + 20.0 * text.len() as f32, bottom: top + 46.0 };
+        let speaker = (!speaker.is_empty()).then(|| speaker.to_string());
+        SeenBubble { area, speaker, text: text.to_string(), on_paper: true }
+    }
+
+    fn step(reader: &mut Reader, ms: u64, seen: &[(Place, &str, &str)]) -> View {
+        reader.step(Duration::from_millis(ms), seen.iter().map(|&(p, s, t)| bubble(p, s, t)).collect())
+    }
+
+    /// A read every 250 ms, starting at `from`; returns the last view.
+    fn play(reader: &mut Reader, from: u64, reads: &[&[(Place, &str, &str)]]) -> View {
+        let mut view = View::default();
+        for (n, seen) in reads.iter().enumerate() {
+            view = step(reader, from + 250 * n as u64, seen);
+        }
+        view
+    }
+
+    fn texts(view: &View) -> Vec<&str> {
+        view.subtitles.iter().map(|s| s.text.as_str()).collect()
+    }
+
+    const LEAVES: &str = "Nobody leaves the kitchen tonight.";
+    const LEAVES_VI: &str = "Đêm nay không ai được rời bếp.";
+    const BOTH: &str = "Nobody leaves the kitchen tonight. Somebody took the silver spoon.";
+    const BOTH_VI: &str = "Đêm nay không ai được rời bếp. Ai đó đã lấy cái thìa bạc.";
+
+    #[test]
+    fn a_finished_line_shows_its_vietnamese() {
+        let mut r = reader();
+        assert_eq!(step(&mut r, 0, &[(LOW, "Guard", LEAVES)]), View::default());
+        let view = step(&mut r, 250, &[(LOW, "Guard", LEAVES)]);
+        assert_eq!(texts(&view), [LEAVES_VI]);
+        assert_eq!(view.subtitles[0].speaker, "Guard");
+        assert!(!view.subtitles[0].older);
+    }
+
+    #[test]
+    fn a_line_still_typing_shows_nothing() {
+        let mut r = reader();
+        for (n, end) in [6, 13, 20, 26, 34].into_iter().enumerate() {
+            assert_eq!(step(&mut r, 250 * n as u64, &[(LOW, "Guard", &LEAVES[..end])]), View::default());
+        }
+    }
+
+    #[test]
+    fn a_pause_in_the_middle_then_grows() {
+        let mut r = reader();
+        let first = play(&mut r, 0, &[&[(LOW, "Guard", LEAVES)], &[(LOW, "Guard", LEAVES)]]);
+        let growing = step(&mut r, 500, &[(LOW, "Guard", &BOTH[..45])]);
+        assert_eq!(texts(&growing), [LEAVES_VI], "kept while the text grows");
+        let last = play(&mut r, 750, &[&[(LOW, "Guard", BOTH)], &[(LOW, "Guard", BOTH)]]);
+        assert_eq!(texts(&last), [BOTH_VI]);
+        assert_eq!(first.subtitles[0].bubble, last.subtitles[0].bubble);
+    }
+
+    #[test]
+    fn a_subtitle_goes_when_the_longer_text_is_unknown() {
+        let mut r = reader();
+        let longer = "Nobody leaves the kitchen tonight. Purple elephants dance on every roof in town.";
+        let shown = [(LOW, "Guard", LEAVES)];
+        let grown = [(LOW, "Guard", longer)];
+        assert_eq!(texts(&play(&mut r, 0, &[&shown, &shown, &grown])), [LEAVES_VI]);
+        assert!(step(&mut r, 750, &grown).subtitles.is_empty());
+        assert_eq!(step(&mut r, 1750, &grown).marks[0].reason, Reason::NotFound);
+    }
+
+    #[test]
+    fn one_flickering_letter_still_settles() {
+        let mut r = reader();
+        let view = play(&mut r, 0, &[
+            &[(LOW, "Guard", LEAVES)],
+            &[(LOW, "Guard", "Nobody 1eaves the kitchen tonight.")],
+            &[(LOW, "Guard", "Nobody leave5 the kitchen tonight.")],
+        ]);
+        assert_eq!(texts(&view), [LEAVES_VI]);
+    }
+
+    #[test]
+    fn short_text_needs_a_third_read() {
+        let mut r = reader();
+        let no = [(LOW, "Cook", "No.")];
+        assert!(texts(&play(&mut r, 0, &[&no, &no])).is_empty());
+        assert_eq!(texts(&step(&mut r, 500, &no)), ["Không."]);
+    }
+
+    #[test]
+    fn a_new_line_in_the_same_box_replaces_the_old() {
+        let mut r = reader();
+        let old = [(LOW, "Guard", LEAVES)];
+        play(&mut r, 0, &[&old, &old]);
+        let first = step(&mut r, 500, &[(LOW, "Cook", "No, wa")]);
+        assert_eq!(texts(&first), [LEAVES_VI]);
+        let new = [(LOW, "Cook", "No, wait for the soup.")];
+        let view = play(&mut r, 750, &[&new, &new]);
+        assert_eq!(texts(&view), ["Không, đợi súp đã."]);
+        assert_ne!(view.subtitles[0].bubble, first.subtitles[0].bubble);
+    }
+
+    #[test]
+    fn a_new_line_with_the_same_first_word() {
+        let mut r = reader();
+        let (old, new) = ([(LOW, "Cook", "No.")], [(LOW, "Cook", "No, wait for the soup.")]);
+        assert_eq!(texts(&play(&mut r, 0, &[&old, &old, &old])), ["Không."]);
+        assert_eq!(texts(&play(&mut r, 750, &[&new, &new])), ["Không, đợi súp đã."]);
+    }
+
+    #[test]
+    fn the_same_words_by_someone_else_are_a_new_bubble() {
+        let mut r = reader();
+        let (maid, guard) = ([(LOW, "Maid", "What?")], [(LOW, "Guard", "What?")]);
+        assert_eq!(texts(&play(&mut r, 0, &[&maid, &maid, &maid])), ["Hả?"]);
+        assert_eq!(texts(&play(&mut r, 750, &[&guard, &guard, &guard, &guard])), ["Gì cơ?"]);
+    }
+
+    #[test]
+    fn a_flash_keeps_the_subtitle() {
+        let mut r = reader();
+        let line = [(LOW, "Guard", LEAVES)];
+        let before = play(&mut r, 0, &[&line, &line]);
+        for (ms, flash) in [(500, &[][..]), (1000, &[(LOW, "", "N%o l")][..])] {
+            assert_eq!(step(&mut r, ms, flash), before);
+            assert_eq!(step(&mut r, ms + 250, &line), before);
+        }
+    }
+
+    #[test]
+    fn a_moving_bubble_keeps_its_number() {
+        let mut r = reader();
+        let before = play(&mut r, 0, &[&[(LOW, "Guard", LEAVES)], &[(LOW, "Guard", LEAVES)]]);
+        let view = step(&mut r, 500, &[(HIGH, "Guard", LEAVES)]);
+        assert_eq!(texts(&view), [LEAVES_VI]);
+        assert_eq!(view.subtitles[0].bubble, before.subtitles[0].bubble);
+        assert_eq!(view.subtitles[0].area.top, 180.0);
+    }
+
+    #[test]
+    fn two_bubbles_two_subtitles() {
+        let mut r = reader();
+        let one = [(HIGH, "Guard", LEAVES)];
+        let two = [(HIGH, "Guard", LEAVES), (LOW, "Cook", "No, wait for the soup.")];
+        let view = play(&mut r, 0, &[&one, &one, &two, &two]);
+        assert_eq!(texts(&view), [LEAVES_VI, "Không, đợi súp đã."]);
+        assert_eq!([view.subtitles[0].older, view.subtitles[1].older], [true, false]);
+    }
+
+    #[test]
+    fn a_closed_bubble_leaves_within_a_second() {
+        let mut r = reader();
+        let line = [(LOW, "Guard", LEAVES)];
+        play(&mut r, 0, &[&line, &line]);
+        assert_eq!(texts(&play(&mut r, 500, &[&[], &[], &[], &[]])), [LEAVES_VI]);
+        assert!(step(&mut r, 1500, &[]).subtitles.is_empty());
+    }
+
+    #[test]
+    fn a_closed_bubble_leaves_when_the_next_line_is_ready() {
+        let mut r = reader();
+        let (old, new) = ([(LOW, "Guard", LEAVES)], [(HIGH, "Cook", "No, wait for the soup.")]);
+        play(&mut r, 0, &[&old, &old]);
+        assert_eq!(texts(&play(&mut r, 500, &[&new, &new])), ["Không, đợi súp đã."]);
+    }
+
+    #[test]
+    fn no_match_is_marked_after_a_second() {
+        let mut r = reader();
+        let line = [(LOW, "Cook", "Purple elephants dance on the roof.")];
+        assert!(play(&mut r, 0, &[&line, &line, &line, &line, &line]).marks.is_empty());
+        let view = step(&mut r, 1250, &line);
+        assert_eq!((view.marks.len(), view.marks[0].reason), (1, Reason::NotFound));
+        assert!(play(&mut r, 1500, &[&[], &[]]).marks.is_empty(), "the mark goes with its bubble");
+    }
+
+    #[test]
+    fn a_mark_becomes_a_subtitle() {
+        let mut r = reader();
+        let half = [(LOW, "Guard", "Nobody lxxvxs thx kxtchxn txnxght.")];
+        assert_eq!(play(&mut r, 0, &[&half, &half, &half, &half, &half, &half]).marks.len(), 1);
+        let good = [(LOW, "Guard", LEAVES)];
+        let view = play(&mut r, 1500, &[&good, &good]);
+        assert_eq!((texts(&view), view.marks.len()), (vec![LEAVES_VI], 0));
+    }
+
+    fn off_paper(text: &str) -> Vec<SeenBubble> {
+        vec![SeenBubble { on_paper: false, ..bubble(LOW, "", text) }]
+    }
+
+    #[test]
+    fn text_off_paper_needs_a_sure_long_match() {
+        // Button hints, a short menu word that is also a line, a real line.
+        for (text, expected) in [("Auto proceed off", 0), ("No.", 0), (LEAVES, 1)] {
+            let mut r = reader();
+            let mut view = View::default();
+            for n in 0..8 {
+                view = r.step(Duration::from_millis(250 * n), off_paper(text));
+            }
+            assert_eq!((view.subtitles.len(), view.marks.len()), (expected, 0), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_bubble_that_fades_in_is_searched_again() {
+        let mut r = reader();
+        for n in 0..4 {
+            r.step(Duration::from_millis(250 * n), off_paper("No."));
+        }
+        assert_eq!(texts(&step(&mut r, 1000, &[(LOW, "", "No.")])), ["Không."]);
+    }
+
+    #[test]
+    fn eight_unknown_lines_mean_the_wrong_script() {
+        let mut r = reader();
+        let names = ["apple", "bridge", "candle", "dragon", "engine", "forest", "guitar", "hammer"];
+        let mut ms = 0;
+        for (n, name) in names.iter().enumerate() {
+            let text = format!("{name} {name} {name} {name}");
+            let line = [(LOW, "Cook", text.as_str())];
+            let view = play(&mut r, ms, &[&line, &line, &[], &[]]);
+            assert_eq!(view.wrong_script, n == 7, "after {}", n + 1);
+            ms += 1000;
+        }
+        let known = [(LOW, "Guard", LEAVES)];
+        assert!(!play(&mut r, ms, &[&known, &known]).wrong_script);
+    }
+
+    #[test]
+    fn one_unknown_line_counts_once() {
+        let mut r = reader();
+        let line = [(LOW, "Cook", "Purple elephants dance on the roof.")];
+        assert!(!play(&mut r, 0, &[&line[..]; 40]).wrong_script);
+    }
+
+    #[test]
+    fn an_untranslated_line_names_its_ids() {
+        let mut r = reader();
+        let line = [(LOW, "Maid", "The window was open all night.")];
+        let view = play(&mut r, 0, &[&line[..]; 6]);
+        assert_eq!(view.marks[0].reason, Reason::NotTranslated);
+        assert_eq!(view.marks[0].ids.len(), 1);
+        assert!(!view.wrong_script);
+    }
+
+    #[test]
+    fn a_bubble_of_only_dots_is_nothing() {
+        let mut r = reader();
+        assert_eq!(play(&mut r, 0, &[&[(LOW, "Cook", "...")][..]; 8]), View::default());
+    }
+}

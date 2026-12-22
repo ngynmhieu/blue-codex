@@ -2,22 +2,24 @@
 
 ## Overview
 
-Given the English text read from a speech bubble, this module finds it in the
-game's script and returns the stored Vietnamese. It knows nothing about the capture card, OCR or the window:
-those are later steps of Play (ADR-0022, ADR-0023). Nothing in the app calls
-it yet.
+This module turns the words read from each picture into subtitles. It puts the
+words together as speech bubbles, follows each bubble until its text is finished,
+finds that text in the game's script, and returns the stored Vietnamese. Reading
+the words is the [ocr](ocr.md) module's work.
 
 ```mermaid
 flowchart LR
   tool["tools/script/split_script.py<br/>run once"] --> lines["script/lines.jsonl"]
   lines --> script["play::Script"]
   script --> finder["play::Finder"]
-  bubble["bubble text, speaker,<br/>last line found"] --> finder
+  words["words from OCR"] --> group["group()"]
+  group --> reader["play::Reader"]
+  reader -- "bubble text, speaker,<br/>last line found" --> finder
   finder --> answer["Found, Unsure or NotFound"]
   vi["translations/sentences.jsonl"] --> tr["play::Translations"]
   answer --> sub["subtitle()"]
   tr --> sub
-  sub --> out["speaker + Vietnamese,<br/>or the reason for a mark"]
+  sub --> out["View: speaker + Vietnamese,<br/>or the reason for a mark"]
 ```
 
 ## Structure
@@ -26,6 +28,7 @@ flowchart LR
 backend/crates/blue-codex-core/src/play/
 ├─ mod.rs       module doc and public names
 ├─ bubbles.rs   group(): words in a picture → speech bubbles
+├─ reader.rs    Reader: follows bubbles over time → View (subtitles, marks)
 ├─ script.rs    Script → Line → Sentence; loads script/lines.jsonl
 ├─ key.rs       text as the search compares it
 ├─ find.rs      Finder: a bubble's text → its place in the script
@@ -57,6 +60,51 @@ flowchart TD
   pictures, bubble text has 143 to 204, names 82 to 99 and button hints 17 to 28.
 - Text that is not on paper is still returned. The reader decides what to do with
   it.
+
+## Following a bubble
+
+`Reader::step(now, seen)` is called once per read, about four times a second. It
+remembers the open bubbles, gives each a number, and returns a `View`: the
+subtitles and marks to show **right now**. It has no clock of its own, so tests
+control the time.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Typing: a new text appears
+  Typing --> Typing: the text grew
+  Typing --> Finished: same text in 2 reads<br/>(3 when under 12 letters)
+  Finished --> Shown: found and translated
+  Finished --> Marked: nothing to show after 1 s
+  Marked --> Shown: a later read matches
+  Shown --> Typing: the text grew,<br/>the subtitle stays meanwhile
+  Marked --> Typing: the text grew
+  Shown --> Leaving: missing in 2 reads
+  Marked --> [*]: missing in 2 reads
+  Leaving --> [*]: next subtitle ready,<br/>1 s at most
+```
+
+- **Same text** allows the few differences OCR makes between two reads of one
+  still picture. **Grown** means the old text is the start of the new one.
+- **Same bubble:** the same or a grown text in the same place, or the same text
+  (6 letters or more) somewhere else, because bubbles move. If both names are
+  known and clearly differ, it is another bubble.
+- **One odd read changes nothing.** A flash or a garbled read is forgiven. The
+  second one in a row closes the bubble, and what stands there now is a new one.
+- **Very short text needs a third equal read:** a cut-off "No" can equal another
+  short line.
+- **Text that is not on paper** (menus, button hints, damage numbers) shows
+  something only when it is a sure match of 12 letters or more. It never gets a
+  mark.
+- **The one second after closing** counts from the first read that missed the
+  bubble.
+- **`wrong_script`** turns on after 8 finished lines in a row that are not in the
+  script: probably the game's other text mode. One match turns it off.
+
+| Mark reason | Meaning |
+|---|---|
+| `not_found` | not in the script |
+| `unsure` | several places fit, with different Vietnamese |
+| `not_translated` | found, but some sentence has no Vietnamese yet |
 
 ## The script file
 
@@ -183,8 +231,8 @@ every run. Final Fantasy Tactics, 2026-12-22:
   in 15 and one comma or full stop in four. Real play may differ.
 - **early** is the player pressing on before the line finishes. A short start
   such as "No" can equal another short line by the same speaker; the search
-  alone cannot tell. The reader (not built yet) must read very short text once
-  more before trusting it.
+  alone cannot tell. The reader asks for a third equal read of short text, which
+  helps only while the bubble is still open.
 - **Not covered here:** bubbles that break in the middle of a sentence, a
   renamed hero and the Vietnamese itself are tested on invented lines only.
 

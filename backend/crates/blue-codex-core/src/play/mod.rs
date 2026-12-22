@@ -5,10 +5,12 @@
 pub mod bubbles;
 pub mod find;
 pub mod key;
+pub mod reader;
 pub mod script;
 pub mod translations;
 
 pub use bubbles::{SeenBubble, group};
 pub use find::{Answer, Bubble, Finder, Match};
+pub use reader::{Mark, Reader, Reason, Shown, View};
 pub use script::{Line, Script, Sentence};
 pub use translations::{HeroName, LoadReport, Subtitle, Translations, subtitle};

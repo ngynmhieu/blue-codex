@@ -10,10 +10,10 @@ use std::ops::Range;
 /// How many lines after the last match still count as "just after it".
 const NEAR_LINES: usize = 5;
 /// Shorter keys must equal whole sentences: "no" is inside too many words.
-const SHORT_KEY: usize = 12;
+pub(super) const SHORT_KEY: usize = 12;
 
 /// How many letters may differ, for a key of this length.
-fn allowed(len: usize) -> usize {
+pub(super) fn allowed(len: usize) -> usize {
     match len {
         0..6 => 0,
         6..SHORT_KEY => 1,
@@ -254,7 +254,7 @@ impl Row {
 }
 
 /// Edit distance between two whole texts.
-fn distance(a: &[char], b: &[char]) -> usize {
+pub(super) fn distance(a: &[char], b: &[char]) -> usize {
     let mut row: Vec<usize> = (0..=b.len()).collect();
     for (i, ca) in a.iter().enumerate() {
         let mut diagonal = row[0];
