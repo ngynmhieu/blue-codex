@@ -25,11 +25,38 @@ flowchart LR
 ```
 backend/crates/blue-codex-core/src/play/
 ├─ mod.rs       module doc and public names
+├─ bubbles.rs   group(): words in a picture → speech bubbles
 ├─ script.rs    Script → Line → Sentence; loads script/lines.jsonl
 ├─ key.rs       text as the search compares it
 ├─ find.rs      Finder: a bubble's text → its place in the script
 └─ translations.rs   Translations, LoadReport, HeroName, subtitle()
 ```
+
+## From words to bubbles
+
+`group(picture, lines)` puts the words that [OCR](ocr.md) found back together as
+speech bubbles. It goes by position, so bubbles may move and several may be open.
+"Height" is the height of a text row.
+
+```mermaid
+flowchart TD
+  words["rows of words from OCR"] --> split["split a row at a gap<br/>wider than 1.5 heights"]
+  split --> join["join a row to the one above:<br/>close under it, same left edge"]
+  join --> name{"one row on the top edge of<br/>a block, further left?"}
+  name -- yes --> speaker["it is that block's speaker"]
+  name -- no --> bubble["it is a bubble"]
+  bubble --> paper{"bright and even<br/>behind the words?"}
+  paper --> out["SeenBubble: area, speaker,<br/>text, on_paper"]
+```
+
+- **Rows of one bubble** start at the same left edge. A speaker's name never
+  does: it starts 0.3 to 5.5 heights further left, more when a portrait stands
+  between them.
+- **`on_paper`** looks at the brightness behind the words: the middle value is at
+  least 120 and the brightest tenth is at most 30 above it. On the saved
+  pictures, bubble text has 143 to 204, names 82 to 99 and button hints 17 to 28.
+- Text that is not on paper is still returned. The reader decides what to do with
+  it.
 
 ## The script file
 
