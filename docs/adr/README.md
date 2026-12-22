@@ -35,14 +35,15 @@ boundary between modules, or reverses an earlier record.
 | [0013](0013-phone-photo-over-lan.md) | Phase 1 input is a phone photo over the home LAN | Superseded by 0022 |
 | [0014](0014-automatic-knowledge-no-review-step.md) | Knowledge is built automatically, with no review step | Superseded by 0019 and 0020 |
 | [0015](0015-corrections-mark-glosses-stale.md) | Corrections are stored as examples and mark glosses stale | Superseded by 0020 |
-| [0016](0016-storage-sqlite-and-game-folders.md) | SQLite for app state, a plain folder per game | Accepted (planned) |
+| [0016](0016-storage-sqlite-and-game-folders.md) | SQLite for app state, a plain folder per game | Accepted (planned); amended by 0027 |
 | [0017](0017-docs-are-the-developer-interface.md) | The docs are the developer's view of the code | Accepted |
 | [0018](0018-backend-cargo-workspace.md) | The backend is a Cargo workspace: a Tauri-free core and a thin app | Accepted |
 | [0019](0019-game-brief-written-outside-the-app.md) | A game's Brief is written outside the app for now, and Hieu may correct it | Accepted; amended by 0020 |
-| [0020](0020-agent-translates-no-translation-model.md) | A top-tier agent translates the whole script ahead of time; no translation model in the app | Accepted (planned) |
+| [0020](0020-agent-translates-no-translation-model.md) | A top-tier agent translates the whole script ahead of time; no translation model in the app | Accepted (planned); amended by 0027 |
 | [0021](0021-agent-server-in-the-app.md) | The agent reaches Blue Codex through an MCP server inside the app, with a relay | Accepted (planned) |
-| [0022](0022-capture-card-in-the-app-window.md) | Play shows the capture card in the app window, with subtitles over the picture | Accepted (planned) |
+| [0022](0022-capture-card-in-the-app-window.md) | Play shows the capture card in the app window, with subtitles over the picture | Accepted (planned); amended by 0027 |
 | [0023](0023-windows-ocr-first.md) | OCR with the Windows built-in engine first, behind a swappable engine | Accepted (planned) |
 | [0024](0024-live-dither-and-poster-covers.md) | Live dither engine, one app frame, covers stored as light maps from uploaded posters | Accepted |
 | [0025](0025-the-apps-own-window-frame.md) | The app draws its own window frame, and only the content box scrolls | Accepted |
 | [0026](0026-importing-a-game-and-the-dev-icon-writer.md) | Games are imported through a folder picker (temp copy, then rename); the app icon is written by a locked-down dev-only endpoint | Accepted |
+| [0027](0027-sentences-and-whole-script-search.md) | Translations are stored per sentence, and every search covers the whole script | Accepted |

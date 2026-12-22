@@ -1,6 +1,6 @@
 # ADR-0020: A top-tier agent translates the whole script ahead of time; the app has no translation model
 
-- **Status:** Accepted (planned, Phase 2). Supersedes ADR-0004, 0005, 0006, 0007, 0008 and 0015; replaces what was left of ADR-0014; amends ADR-0003 and ADR-0019
+- **Status:** Accepted (planned, Phase 2). Supersedes ADR-0004, 0005, 0006, 0007, 0008 and 0015; replaces what was left of ADR-0014; amends ADR-0003 and ADR-0019. Amended by ADR-0027: translated and checked per sentence
 - **Date:** 2026-12-11
 - **Deciders:** Hieu (no translation model for now; the agent does the full translation, guided by Blue Codex); Claude (batching and checks)
 

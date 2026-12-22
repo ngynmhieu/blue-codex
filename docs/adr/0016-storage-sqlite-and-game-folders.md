@@ -1,6 +1,6 @@
 # ADR-0016: SQLite for app state, a plain folder per game
 
-- **Status:** Accepted (planned, Plans 2 and 3)
+- **Status:** Accepted (planned, Plans 2 and 3). Amended by ADR-0027: script and translations are stored per sentence
 - **Date:** 2026-12-06
 - **Deciders:** Claude (builder's call)
 

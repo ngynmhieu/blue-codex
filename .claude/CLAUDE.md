@@ -57,7 +57,7 @@ decided.
 | `frontend/docs/dithering_guidelines.md` | Making or changing any image or illustration (generators in `tools/dither/`) |
 | `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`library`) |
 | `backend/docs/backend_guidelines.md` | Any change under `backend/` |
-| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`) |
+| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`, `play`) |
 | `tools/brief/README.md` | Writing or changing a game's Brief, and putting it in the app |
 | `tools/script/README.md` | Preparing a game's script for Play: the sentence file and its ids |
 | `docs/superpowers/slides/` | The Phase 2 proposal deck (local only) |
