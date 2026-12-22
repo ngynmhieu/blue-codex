@@ -15,7 +15,7 @@ two crates (Rust packages), built together, sharing one `Cargo.lock` and one
 
 | Crate | Kind | What it is | Depends on |
 |---|---|---|---|
-| `blue-codex-core` | library | **All the logic**: today the games library and their Briefs. Plain Rust. | serde, serde_json… **never Tauri** |
+| `blue-codex-core` | library | **All the logic**: today the games library and their Briefs. Plain Rust. | serde, serde_json, windows (OCR)… **never Tauri** |
 | `blue-codex-app` | binary (+ lib) | **The desktop app**: opens the window, holds `AppState`, defines the Tauri commands and events. A thin layer. | `blue-codex-core`, `tauri` |
 
 ```mermaid
@@ -63,8 +63,9 @@ backend/
    ├─ blue-codex-core/           library — the logic
    │  ├─ Cargo.toml
    │  └─ src/
-   │     ├─ lib.rs               declares the modules: library, play
+   │     ├─ lib.rs               declares the modules: library, ocr, play
    │     ├─ library/             GameLibrary: the games folder, each game's Brief (read-only) and its cover (`cover.rs`, written by the app)
+   │     ├─ ocr/                 the words in a picture, with Windows OCR
    │     └─ play/                a speech bubble's English → its place in the script (no caller yet)
    └─ blue-codex-app/            binary — the Tauri app
       ├─ Cargo.toml  build.rs    tauri-build runs at compile time
@@ -103,7 +104,7 @@ the same name (`frontend/src/lib/modules/<feature>`) calls those commands.
    `generate_handler![…]` in `blue-codex-app/src/lib.rs`, the wrapper and types
    in the frontend `api.ts`, and the commands table in `docs/architecture.md`.
 5. **Core module dependencies go one way.** Today there are
-   `library` and `play`, which do not use each other. Phase 2 modules may depend on
+   `library`, `ocr` and `play`. `play` uses `ocr`; `library` is on its own. Phase 2 modules may depend on
    `library`, never the reverse. Inside the
    core, paths are `crate::<module>`; in the app, `blue_codex_core::<module>`.
 6. **Dependency versions live in the workspace `Cargo.toml`**

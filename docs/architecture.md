@@ -140,7 +140,7 @@ flowchart LR
 | `library` | core | built | The games folder and each game's Brief (read-only): list games, read one Brief; plus each game's cover light map, the one thing the app writes (ADR-0016, ADR-0019, ADR-0024) | [library](../backend/docs/modules/library.md) |
 | translation store | core | planned | Writing translations and missed lines, with the agent server; reading them is in `play` (ADR-0020, ADR-0027) | — |
 | `agent` | core + app | planned | The agent server: batches with context, checks on submit, progress; the `--mcp` relay (ADR-0021) | — |
-| `ocr` | core | planned | Read the dialogue-box cut-out; Windows OCR behind a swappable engine (ADR-0023) | — |
+| `ocr` | core | built | Read the words in a whole picture; Windows OCR behind a swappable engine (ADR-0023, ADR-0028) | [ocr](../backend/docs/modules/ocr.md) |
 | `play` | core | built (search only) | Load the script and translations, find a bubble's text in the whole script, return its Vietnamese or why there is none (ADR-0027). Planned: the reader, missed lines, timings and commands (ADR-0022) | [play](../backend/docs/modules/play.md) |
 
 ### Frontend (`frontend/src/`)

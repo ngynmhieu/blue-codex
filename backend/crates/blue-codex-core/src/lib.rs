@@ -3,9 +3,11 @@
 //! crate. See backend/docs/backend_guidelines.md.
 //!
 //! - `library`: the user's games and their Briefs (cast, glossary, story)
+//! - `ocr`: reads the words in a picture
 //! - `play`: finds a speech bubble's text in the game's script
 //!
-//! Phase 2 adds `ocr` and the `agent` server (ADR-0020 to ADR-0023).
+//! Phase 2 adds the `agent` server (ADR-0020 to ADR-0023).
 
 pub mod library;
+pub mod ocr;
 pub mod play;

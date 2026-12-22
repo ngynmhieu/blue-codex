@@ -41,9 +41,10 @@ boundary between modules, or reverses an earlier record.
 | [0019](0019-game-brief-written-outside-the-app.md) | A game's Brief is written outside the app for now, and Hieu may correct it | Accepted; amended by 0020 |
 | [0020](0020-agent-translates-no-translation-model.md) | A top-tier agent translates the whole script ahead of time; no translation model in the app | Accepted (planned); amended by 0027 |
 | [0021](0021-agent-server-in-the-app.md) | The agent reaches Blue Codex through an MCP server inside the app, with a relay | Accepted (planned) |
-| [0022](0022-capture-card-in-the-app-window.md) | Play shows the capture card in the app window, with subtitles over the picture | Accepted (planned); amended by 0027 |
+| [0022](0022-capture-card-in-the-app-window.md) | Play shows the capture card in the app window, with subtitles over the picture | Accepted (planned); amended by 0027 and 0028 |
 | [0023](0023-windows-ocr-first.md) | OCR with the Windows built-in engine first, behind a swappable engine | Accepted (planned) |
 | [0024](0024-live-dither-and-poster-covers.md) | Live dither engine, one app frame, covers stored as light maps from uploaded posters | Accepted |
 | [0025](0025-the-apps-own-window-frame.md) | The app draws its own window frame, and only the content box scrolls | Accepted |
 | [0026](0026-importing-a-game-and-the-dev-icon-writer.md) | Games are imported through a folder picker (temp copy, then rename); the app icon is written by a locked-down dev-only endpoint | Accepted |
 | [0027](0027-sentences-and-whole-script-search.md) | Translations are stored per sentence, and every search covers the whole script | Accepted |
+| [0028](0028-read-the-whole-picture.md) | The reader reads the whole picture, one read at a time | Accepted |
