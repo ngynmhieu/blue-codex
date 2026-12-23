@@ -19,3 +19,5 @@ tauri.workspace = true
 tauri-plugin-dialog.workspace = true
 serde.workspace = true
 
+[dev-dependencies]
+tempfile.workspace = true

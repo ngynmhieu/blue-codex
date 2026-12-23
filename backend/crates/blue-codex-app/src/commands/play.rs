@@ -1,10 +1,87 @@
 //! Tauri commands for Play: a picture in, what to show out.
 
 use crate::state::AppState;
-use blue_codex_core::ocr::Picture;
-use blue_codex_core::play::Reading;
+use blue_codex_core::library::GameLibrary;
+use blue_codex_core::ocr::{Picture, WindowsOcr};
+use blue_codex_core::play::{GameText, HeroName, MakeEngine, Reader, Reading, Session};
+use serde::Serialize;
+use std::path::Path;
+use std::sync::Arc;
 use tauri::State;
 use tauri::ipc::{InvokeBody, Request};
+
+/// What Play's setup screen shows before you start. A problem is a sentence in
+/// its own field, because Play can still start without subtitles.
+#[derive(Debug, Default, Serialize)]
+pub struct PlayCheck {
+    pub sentences: usize,
+    pub translated: usize,
+    /// Translations left out: they do not match this script.
+    pub refused: usize,
+    /// Likely longer than two subtitle rows.
+    pub too_long: usize,
+    /// Why the previous copy of the text is used, if it is.
+    pub damaged: Option<String>,
+    /// Why there is no text at all.
+    pub text_problem: Option<String>,
+    /// Why Windows cannot read English.
+    pub ocr_problem: Option<String>,
+    /// The hero's name in the script.
+    pub hero_name: Option<String>,
+}
+
+/// Looks at everything Play needs, apart from the capture card.
+#[tauri::command(async)]
+pub fn check_play(state: State<'_, AppState>, game: String) -> Result<PlayCheck, String> {
+    check(&state.library, &game)
+}
+
+/// Opens a session on a game and returns its number. `hero` is the name the
+/// player gave the hero.
+#[tauri::command(async)]
+pub fn open_play(state: State<'_, AppState>, game: String, hero: Option<String>) -> Result<u64, String> {
+    let text = GameText::load(&state.library.game_dir(&game)?)?;
+    let hero = hero_name(script_hero(&state.library, &game), hero);
+    let make: MakeEngine = Arc::new(|| Ok(Box::new(WindowsOcr::new()?)));
+    let session = Session::new(Reader::new(text.script, text.translations, hero), make)?;
+    Ok(state.open_play(session))
+}
+
+/// Takes a game's script and translations from a folder the user picked.
+#[tauri::command(async)]
+pub fn update_game_text(state: State<'_, AppState>, game: String, source: String) -> Result<PlayCheck, String> {
+    GameText::update(&state.library.game_dir(&game)?, Path::new(&source))?;
+    check(&state.library, &game)
+}
+
+fn check(library: &GameLibrary, game: &str) -> Result<PlayCheck, String> {
+    let mut check = PlayCheck {
+        ocr_problem: WindowsOcr::new().err(),
+        hero_name: script_hero(library, game),
+        ..PlayCheck::default()
+    };
+    match GameText::load(&library.game_dir(game)?) {
+        Ok(text) => {
+            check.sentences = text.report.translated + text.report.missing;
+            check.translated = text.report.translated;
+            check.refused = text.report.refused.len();
+            check.too_long = text.report.too_long.len();
+            check.damaged = text.damaged;
+        }
+        Err(problem) => check.text_problem = Some(problem),
+    }
+    Ok(check)
+}
+
+fn script_hero(library: &GameLibrary, game: &str) -> Option<String> {
+    library.brief(game).ok()?.game.hero_name
+}
+
+/// None when there is nothing to swap.
+fn hero_name(script: Option<String>, yours: Option<String>) -> Option<HeroName> {
+    let (script, yours) = (script?, yours?.trim().to_string());
+    (!yours.is_empty() && yours != script).then_some(HeroName { script, yours })
+}
 
 /// Reads one picture: grey bytes as the body, its size in the `width` and
 /// `height` headers, the session's number in `session`. It runs off the main thread, so the window never waits.
@@ -141,6 +218,54 @@ mod tests {
         for (width, height) in [(None, Some("2")), (Some("4"), None), (Some("four"), Some("2")), (Some("-4"), Some("2")), (Some("5"), Some("2"))] {
             assert!(picture_from(width, height, vec![0; 8]).is_err(), "{width:?} {height:?}");
         }
+    }
+
+    fn library(files: &[(&str, &str)]) -> (tempfile::TempDir, GameLibrary) {
+        let tmp = tempfile::tempdir().unwrap();
+        for (file, text) in files {
+            let path = tmp.path().join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let library = GameLibrary::new(tmp.path().into());
+        (tmp, library)
+    }
+
+    const GAME: (&str, &str) = ("fft/game.json", r#"{"title":"A game","hero_name":"Ramza"}"#);
+
+    #[test]
+    fn a_check_counts_what_is_there() {
+        let script = r#"{"id":"l1","speaker":"Cook","sentences":[{"id":"l1.1","en":"No."},{"id":"l1.2","en":"Yes."}]}"#;
+        let vi = "{\"id\":\"l1.1\",\"en\":\"No.\",\"vi\":\"Không.\"}\n{\"id\":\"l9\",\"en\":\"No.\",\"vi\":\"Không.\"}";
+        let (_tmp, library) = library(&[GAME, ("fft/script/lines.jsonl", script), ("fft/translations/sentences.jsonl", vi)]);
+        let check = check(&library, "fft").unwrap();
+        assert_eq!((check.sentences, check.translated, check.refused), (2, 1, 1));
+        assert_eq!((check.text_problem, check.damaged), (None, None));
+        assert_eq!(check.hero_name.as_deref(), Some("Ramza"));
+    }
+
+    #[test]
+    fn a_check_reports_a_missing_script_and_still_answers() {
+        let (_tmp, library) = library(&[GAME]);
+        assert!(check(&library, "fft").unwrap().text_problem.unwrap().contains("no script yet"));
+    }
+
+    #[test]
+    fn a_path_is_not_a_game() {
+        let (_tmp, library) = library(&[]);
+        for id in ["../fft", "C:/fft", ""] {
+            assert!(check(&library, id).is_err(), "{id}");
+        }
+    }
+
+    #[test]
+    fn the_hero_is_swapped_only_for_another_name() {
+        let name = |yours: Option<&str>| hero_name(Some("Ramza".into()), yours.map(String::from)).map(|h| h.yours);
+        assert_eq!(name(Some(" Hiếu ")).as_deref(), Some("Hiếu"));
+        for none in [None, Some(" "), Some("Ramza")] {
+            assert_eq!(name(none), None);
+        }
+        assert!(hero_name(None, Some("Hiếu".into())).is_none());
     }
 
     #[cfg(debug_assertions)]

@@ -51,7 +51,9 @@ do the same in the translations. Never change or reuse another id.
 
 It is personal data, like the Brief: never commit it. Copy the game's folder
 with the PowerShell step in [`tools/brief/README.md`](../brief/README.md),
-which copies `script/` and `translations/` too.
+which copies `script/` and `translations/` too. For a game that is already in
+the app, use "Update the game's text" on the Play page and pick this folder: it
+checks the files first and keeps the old ones as a previous copy.
 
 ## Tests
 

@@ -27,6 +27,9 @@ pub fn run() {
             commands::library::set_cover,
             commands::library::remove_cover,
             commands::library::import_game,
+            commands::play::check_play,
+            commands::play::open_play,
+            commands::play::update_game_text,
             commands::play::read_picture,
             commands::play::close_play,
             #[cfg(debug_assertions)]

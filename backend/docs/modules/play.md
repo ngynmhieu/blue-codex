@@ -30,6 +30,7 @@ backend/crates/blue-codex-core/src/play/
 ├─ bubbles.rs   group(): words in a picture → speech bubbles
 ├─ reader.rs    Reader: follows bubbles over time → View (subtitles, marks)
 ├─ session.rs   Session: a worker thread with a time limit, restarted when it fails
+├─ game_text.rs GameText: loads a game's text, updates it, falls back to the previous copy
 ├─ script.rs    Script → Line → Sentence; loads script/lines.jsonl
 ├─ key.rs       text as the search compares it
 ├─ find.rs      Finder: a bubble's text → its place in the script
@@ -154,6 +155,9 @@ sequenceDiagram
 
 | Command | Sends | Returns |
 |---|---|---|
+| `check_play` | `game` | `PlayCheck`: counts, and a sentence for each problem found |
+| `open_play` | `game`, `hero` (the player's name for the hero, or null) | the session's number |
+| `update_game_text` | `game`, `source` (a folder) | `PlayCheck` after the update |
 | `read_picture` | raw grey bytes; headers `session`, `width`, `height` | `Reading` |
 | `close_play` | `session` | nothing |
 | `open_fake_game` | `fault`: null, `no_english`, `slow`, `hang` or `error` | `{ session, lines }`: the session's number and the fake game's lines |
@@ -166,8 +170,44 @@ opening it again at once is safe whatever order the calls arrive in.
 `open_fake_game` exists in development builds only. It opens a session on
 invented lines (`crates/blue-codex-core/fixtures/fake-game/`) with real Windows
 OCR and one fault on purpose: `slow` adds 600 ms to every read; `hang` and
-`error` strike once, on the tenth read. Opening the real game comes with the Play
-page.
+`error` strike once, on the tenth read.
+
+`check_play` never fails because of the text or OCR: Play can start without
+subtitles, so each problem has its own field. The hero's name is swapped only
+when the game has a `hero_name` and the player's name differs from it.
+
+## A game's text on disk, and updating it
+
+```
+games/<id>/
+├─ script/lines.jsonl             the script in use
+├─ translations/sentences.jsonl   the Vietnamese in use
+├─ text.previous/                 the same two files from before the last update
+├─ .text-copy/                    an update being checked (short-lived)
+└─ .text-new/                     a checked update being moved in (short-lived)
+```
+
+`GameText::load` reads the current files. When they do not load, it uses
+`text.previous/` and says why in `damaged`. Damaged means a broken row, a
+missing or empty script, or translations of which none match the script.
+
+`GameText::update` takes new files from a folder that has the game's id as its
+name. The library's "Add a game" refuses a game that is already there, so this
+is how new translations reach the app.
+
+```mermaid
+flowchart TD
+  pick["the folder the user picked"] --> right{"named like the game,<br/>has a script, is not the<br/>app's own copy?"}
+  right -- no --> refuse["one sentence,<br/>nothing changed"]
+  right -- yes --> copy["copy to .text-copy<br/>(no translations there? keep the present ones)"]
+  copy --> loads{"does it load?"}
+  loads -- no --> refuse
+  loads -- yes --> ready["rename to .text-new"]
+  ready --> move["file by file: current → text.previous,<br/>new → current"]
+  move --> done["remove .text-new"]
+```
+
+If the app is closed during the moves, the next load or update finishes them.
 
 ## The script file
 

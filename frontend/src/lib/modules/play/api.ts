@@ -51,6 +51,32 @@ export interface Grey {
   bytes: Uint8Array;
 }
 
+/** What Play needs, apart from the capture card. A problem is a sentence to show. */
+export interface PlayCheck {
+  sentences: number;
+  translated: number;
+  /** Translations left out: they do not match this script. */
+  refused: number;
+  too_long: number;
+  /** Why the previous copy of the text is used, if it is. */
+  damaged: string | null;
+  /** Why there is no text at all. */
+  text_problem: string | null;
+  /** Why Windows cannot read English. */
+  ocr_problem: string | null;
+  /** The hero's name in the script. */
+  hero_name: string | null;
+}
+
+export const checkPlay = (game: string) => invoke<PlayCheck>('check_play', { game });
+
+/** Returns the session's number. `hero` is the name the player gave the hero. */
+export const openPlay = (game: string, hero: string | null) => invoke<number>('open_play', { game, hero });
+
+/** Takes the script and translations from a folder named like the game. */
+export const updateGameText = (game: string, source: string) =>
+  invoke<PlayCheck>('update_game_text', { game, source });
+
 /** `session` is the number that opening Play returned. */
 export const readPicture = (session: number, { width, height, bytes }: Grey) =>
   invoke<Reading>('read_picture', bytes, { headers: { session: String(session), width: String(width), height: String(height) } });

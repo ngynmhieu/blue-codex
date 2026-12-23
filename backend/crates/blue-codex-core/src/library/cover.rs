@@ -44,7 +44,7 @@ impl CoverSettings {
 
 impl GameLibrary {
     /// The folder of an existing game, or a sentence saying why not.
-    fn game_dir(&self, id: &str) -> Result<std::path::PathBuf, String> {
+    pub fn game_dir(&self, id: &str) -> Result<std::path::PathBuf, String> {
         if !is_game_id(id) {
             return Err(format!("not a game id: {id}"));
         }

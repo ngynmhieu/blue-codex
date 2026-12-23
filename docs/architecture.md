@@ -232,6 +232,9 @@ the game page, and Play sends each subtitle with its timings to the window.
 | library | `get_cover` | `number[]` (76,800 bytes) | A game's cover light map, 240×320, one byte per pixel |
 | library | `set_cover` | nothing | Validates and stores a cover light map and its settings (atomic) |
 | library | `remove_cover` | nothing | Deletes a game's cover; fine when there is none |
+| play | `check_play` | `PlayCheck` | Before playing: how many sentences are translated, and what is wrong with the text or with reading English, if anything |
+| play | `open_play` | number | Opens a session on a game's text, with the player's name for the hero; returns the session's number |
+| play | `update_game_text` | `PlayCheck` | Takes `source`, a folder; checks its script and translations, then puts them in place and keeps the old ones as the previous copy |
 | play | `read_picture` | `Reading` | Takes grey bytes as the raw body and the size and session number in the headers `width`, `height` and `session`; returns the subtitles and marks to show now, the OCR time, restarts, and a problem sentence |
 | play | `close_play` | nothing | Ends the session with that number; a late close never ends a newer one |
 | play | `open_fake_game` | `{ session, lines }` | Development builds only: opens a session on invented lines, with one `fault` if asked |
