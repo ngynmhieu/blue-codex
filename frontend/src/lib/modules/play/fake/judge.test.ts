@@ -20,6 +20,35 @@ function run(ms: number, shows: (t: number) => string[], more: (t: number) => Pa
 }
 
 describe('judge', () => {
+  describe('a fault of the card', () => {
+    const unplug = get('unplug');
+    const [before, after] = unplug.talks;
+    const [message] = unplug.want.messages!;
+    const both = (t: number) => [before, after].filter((k) => t >= finished(k) + 300 && t < k.close + 500).map((k) => k.line!.vi);
+    const said = (from: number, to: number, text = message.text) =>
+      Array.from({ length: unplug.ms / 100 }, (_, n) => n * 100).map((t) => ({ t, text: t >= from && t < to ? text : null }));
+    const verdict = (messages: { t: number; text: string | null }[], shows = both, webcam = false) =>
+      judge(unplug, { ...run(unplug.ms, shows), messages, webcam });
+    const good = said(message.from + 100, message.to - 100);
+
+    it('passes when the message comes, goes, and the next line is shown', () => {
+      expect(verdict(good)).toMatchObject({ pass: true, why: '' });
+    });
+
+    it.each([
+      ['a missing message', said(0, 0), both, false, /never said/],
+      ['a late message', said(message.by + 200, message.to - 100), both, false, /came/],
+      ['a message that stays', said(message.from + 100, 99_999), both, false, /still there/],
+      ['another message', said(message.from + 100, message.to - 100, 'Something else.'), both, false, /Something else/],
+      ['no subtitle after it', good, (t: number) => (t < message.from ? both(t) : []), false, /never shown/],
+      ['an opened webcam', good, both, true, /webcam/],
+    ])('fails %s', (_, messages, shows, webcam, why) => {
+      const result = verdict(messages, shows, webcam);
+      expect(result.pass).toBe(false);
+      expect(result.why).toMatch(why);
+    });
+  });
+
   const plain = get('plain');
   const [talk] = plain.talks;
   const vi = talk.line!.vi;

@@ -1,6 +1,7 @@
 // The fake game's checks: who talks when, what goes wrong, and what should be
 // seen. Times are milliseconds from the start of a check.
 import type { FakeLine, Fault } from '../api';
+import type { CardFault } from './card';
 
 const LETTER_MS = 1000 / 30;
 
@@ -45,6 +46,8 @@ export interface Want {
   together?: boolean;
   /** The wrong-script message must come, and be gone at the end. */
   message?: boolean;
+  /** Messages of the page that must show: not before `from`, at the latest at `by`, gone at `to`. */
+  messages?: { text: string; from: number; by: number; to: number }[];
   /** Opening must fail with a sentence that has these words. */
   openError?: string;
   /** Times the reader must start its OCR again: once per hang or error. */
@@ -58,7 +61,12 @@ export interface Check {
   title: string;
   /** Its number in the design's list of what could break. */
   item: number;
+  /** A fault of the reader. */
   fault: Fault | null;
+  /** Faults of the capture card, and when each is repaired. */
+  card: { fault: CardFault; from: number; to: number }[];
+  /** When to press Retry. */
+  retry?: number;
   ms: number;
   talks: Talk[];
   want: Want;
@@ -124,11 +132,11 @@ export function checks(lines: FakeLine[]): Check[] {
 
   function check(
     id: string, item: number, title: string, talks: Talk[], want: Partial<Want>,
-    more: { fault?: Fault; menu?: boolean; flash?: number; ms?: number } = {},
+    more: { fault?: Fault; menu?: boolean; flash?: number; ms?: number; card?: Check['card']; retry?: number } = {},
   ): Check {
-    const { fault = null, menu = false, flash } = more;
+    const { fault = null, menu = false, flash, card = [], retry } = more;
     return {
-      id, item, title, fault, talks,
+      id, item, title, fault, card, retry, talks,
       ms: more.ms ?? Math.max(...talks.map((k) => k.close)) + 2000,
       want: { shows: [], restarts: fault === 'hang' || fault === 'error' ? 1 : 0, grace: 1400, ...want },
       frame: (t) => ({
@@ -138,6 +146,16 @@ export function checks(lines: FakeLine[]): Check[] {
       }),
     };
   }
+
+  /** A line, the card's fault, and another line that must be read as before. */
+  function broken(
+    id: string, item: number, title: string, card: Check['card'], messages: Want['messages'], then: number, retry?: number,
+  ): Check {
+    const [before, after] = [say(0, 300, 4000), say(6, then, then + 4000)];
+    return check(id, item, title, [before, after], { shows: [soon(before), soon(after)], messages }, { card, retry });
+  }
+  const LOST = 'Capture card disconnected.';
+  const STOPPED = 'The picture stopped.';
 
   const plain = say(0, 300, 4000);
   const rows = say(2, 300, 5500);
@@ -184,5 +202,20 @@ export function checks(lines: FakeLine[]): Check[] {
     check('hang', 11, 'Reading hangs once', hung, { shows: [soon(hung[1], 1500)], grace: 2600 }, { fault: 'hang' }),
     check('error', 11, 'Reading fails once', failed, { shows: [soon(failed[1], 1500)] }, { fault: 'error' }),
     check('no_english', 9, 'Windows has no English', [], { openError: 'add English' }, { fault: 'no_english', ms: 0 }),
+
+    broken('unplug', 1, 'The card is unplugged', [{ fault: 'unplug', from: 4500, to: 8500 }], [{ text: LOST, from: 4500, by: 5000, to: 9500 }], 10_000),
+    broken('replug', 3, 'Unplugged three times, with a webcam there', [
+      { fault: 'unplug', from: 4500, to: 4800 }, { fault: 'unplug', from: 5000, to: 5100 }, { fault: 'unplug', from: 5200, to: 7500 },
+    ], [{ text: LOST, from: 4500, by: 5700, to: 8500 }], 9000),
+    broken('in_use', 2, 'Another program takes the card', [{ fault: 'in_use', from: 4500, to: 11_000 }], [
+      { text: LOST, from: 4500, by: 5000, to: 10_000 }, { text: 'The card does not send its picture.', from: 6500, by: 10_000, to: 12_300 },
+    ], 12_500, 11_500),
+    broken('not_allowed', 4, 'Windows refuses the camera', [{ fault: 'not_allowed', from: 4500, to: 8000 }], [
+      { text: LOST, from: 4500, by: 99_999, to: 6000 }, { text: 'Windows does not let Blue Codex', from: 4500, by: 7000, to: 9300 },
+    ], 9500, 8500),
+    broken('freeze', 5, 'The picture freezes', [{ fault: 'freeze', from: 4500, to: 11_000 }], [{ text: STOPPED, from: 8000, by: 10_000, to: 12_000 }], 12_500),
+    broken('black', 6, 'The Switch sleeps', [{ fault: 'black', from: 4500, to: 9500 }], [{ text: 'No picture from the Switch.', from: 7000, by: 8500, to: 10_300 }], 10_500),
+    broken('sound', 42, 'The sound is lost', [{ fault: 'sound', from: 4500, to: 8000 }], [{ text: 'The sound stopped.', from: 4500, by: 5300, to: 9000 }], 9500),
+    broken('small', 7, 'A picture of 1280×720', [{ fault: 'small', from: 0, to: 99_999 }], [{ text: 'The card sends 1280×720', from: 0, by: 2000, to: 14_500 }], 11_000),
   ];
 }

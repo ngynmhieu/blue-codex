@@ -8,8 +8,18 @@ describe('the checks', () => {
   it('cover every fault of the design that the fake game tests', () => {
     expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
     const items = new Set(all.map((c) => c.item));
-    for (const item of [9, 11, 12, 14, 15, 16, 17, 18, 19, 23, 24, 26, 34]) expect(items, `item ${item}`).toContain(item);
+    for (const item of [9, 11, 12, 14, 15, 16, 17, 18, 19, 23, 24, 26, 34, 1, 2, 3, 4, 5, 6, 7, 42]) expect(items, `item ${item}`).toContain(item);
     expect(new Set(all.map((c) => c.fault))).toEqual(new Set([null, 'slow', 'hang', 'error', 'no_english']));
+  });
+
+  it('break the card only between two lines', () => {
+    const faults = all.filter((c) => c.card.length && c.id !== 'small');
+    expect(faults.length).toBe(7);
+    for (const { card, talks, want } of faults) {
+      expect(card[0].from).toBeGreaterThan(talks[0].close);
+      expect(card.at(-1)!.to).toBeLessThan(talks[1].start);
+      expect(want.shows.length).toBe(2);
+    }
   });
 
   it('can draw every moment', () => {

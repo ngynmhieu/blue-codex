@@ -9,6 +9,10 @@ export interface Run {
   errors: string[];
   /** Why the reader would not open, if it did not. */
   openError: string | null;
+  /** What the page's message said, about ten times a second. */
+  messages?: { t: number; text: string | null }[];
+  /** The webcam was opened. */
+  webcam?: boolean;
 }
 
 export interface Result {
@@ -35,6 +39,7 @@ export function judge(check: Check, run: Run): Result {
   if (!readings.length) return { pass: false, why: 'Nothing was read.', delays_ms };
 
   wrong.push(...errors);
+  if (run.webcam) wrong.push('The webcam was opened.');
   const { restarts } = readings.at(-1)!.reading;
   if (restarts !== want.restarts) wrong.push(`The reader restarted ${restarts} times, not ${want.restarts}.`);
 
@@ -66,6 +71,22 @@ export function judge(check: Check, run: Run): Result {
     if (delay > within) wrong.push(`A subtitle came ${delay} ms after its last letter.`);
     const gap = mine.slice(first).find((r) => r.t < talk.close && !has(r));
     if (gap) wrong.push(`A subtitle disappeared ${at(gap.t)}.`);
+  }
+
+  const said = run.messages ?? [];
+  const of = (text: string) => want.messages?.find((m) => text.startsWith(m.text));
+  for (const { t, text } of want.messages ? said : []) {
+    if (!text) continue;
+    const message = of(text);
+    if (!message) wrong.push(`The page said "${text}" ${at(t)}.`);
+    else if (t < message.from) wrong.push(`"${message.text}" came too early, ${at(t)}.`);
+    else if (t > message.to) wrong.push(`"${message.text}" was still there ${at(t)}.`);
+  }
+  for (const message of want.messages ?? []) {
+    const first = said.find((m) => m.text?.startsWith(message.text));
+    // A message that may come at any time may also be too short to be seen.
+    if (!first && message.by < check.ms) wrong.push(`The page never said "${message.text}"`);
+    else if (first && first.t > message.by) wrong.push(`"${message.text}" came ${at(first.t)}.`);
   }
 
   if (want.mark) {
