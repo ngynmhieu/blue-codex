@@ -11,11 +11,18 @@ mod state;
 
 use state::{app_paths, AppState};
 use tauri::Manager;
+use tauri::webview::{PermissionKind, PermissionResponse};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // The capture card is a camera and a microphone to the window. The app
+        // answers itself, so no question pops up over the game (ADR-0029).
+        .on_permission_request(|_, kind| match kind {
+            PermissionKind::Camera | PermissionKind::Microphone => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
+        })
         .setup(|app| {
             app.manage(AppState::new(app_paths(&app.path().app_data_dir()?)));
             Ok(())

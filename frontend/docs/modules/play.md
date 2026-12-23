@@ -19,8 +19,12 @@ flowchart LR
 
 ```
 frontend/src/lib/modules/play/
-├─ api.ts        types + readPicture, closePlay, openFakeGame
+├─ api.ts        types + checkPlay, openPlay, updateGameText, readPicture, closePlay, openFakeGame
 ├─ index.ts      public API (api.ts only)
+├─ card.ts       which device is the card; opens it and gets it back
+├─ devices.ts    the real card, over the browser's device API
+├─ watch.ts      frozen, no picture, or the PC slept
+├─ settings.ts   what Play remembers
 ├─ picture.ts    a video's picture → grey bytes
 ├─ readLoop.ts   one read at a time, about 4 a second
 ├─ fake/         the fake game (development only)
@@ -29,6 +33,53 @@ frontend/src/lib/modules/play/
 │  └─ judge.ts      judge(): the reader's answers → passed, or what went wrong
 └─ pages/        PlayPage (placeholder), FakeGamePage
 ```
+
+## The capture card
+
+`card.ts` decides which device is the card, opens it, and gets it back. It talks to
+a `CardSource`: `devices.ts` is the real one, over the browser's device API.
+Why the window does this: [ADR-0029](../../../docs/adr/0029-the-window-owns-the-card.md).
+
+**Which device.** `choose()` takes the last choice (by id, then by name), else the
+only device named like a capture card and not like a webcam. Otherwise it returns
+null and the user picks. The sound must belong to the card: the last choice, a
+device in the same box, or one with the card's name in its own.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Opening
+  Opening --> Playing: picture is open (sound follows)
+  Opening --> InUse: another program has it
+  Opening --> NotAllowed: Windows refuses
+  Opening --> Disconnected: no such device
+  Playing --> Disconnected: the picture's track ends
+  Disconnected --> Playing: looked every 2 s, and when<br/>Windows reports a device
+  Disconnected --> InUse: there again, but refused 3 times
+  InUse --> Opening: Retry
+  NotAllowed --> Opening: Retry
+  Playing --> SoundStopped: sound ended and<br/>did not open again
+  SoundStopped --> Playing: Retry, or a device change
+```
+
+- A picture smaller than 1920×1080 is asked for the full size once more. If it
+  stays small, the card stays open and `size` says so.
+- Every attempt has a number; a picture that arrives for an older one is closed.
+
+**Is the picture alive?** `watch.ts` is told about every frame and looks at the
+grey pictures the reader copies:
+
+| Answer | When |
+|---|---|
+| `frozen` | no new frame for 2 s |
+| `no_picture` | one flat colour for 3 s (black, or a plain "no signal") |
+| `slept` | more than 10 s between two checks: the PC was asleep |
+
+A hidden window gets no frames, so nothing counts while it is hidden, and waiting
+starts again when it shows.
+
+**What is remembered** (`settings.ts`, local storage key `blue-codex.play`): the card
+and sound, volume and mute, the last game, and the hero's name for each game.
+Damaged settings become the defaults.
 
 ## The fake game
 
@@ -91,5 +142,5 @@ so real delays and misreads can be worse.
 - **After stop, nothing arrives**, not even an answer already on its way.
 - **Errors do not stop the loop.** `onError` gets the sentence and reading goes on.
 - **Raw bytes, not JSON.** A picture is about 2 MB; its size travels in the
-  headers `width` and `height`.
+  headers `width` and `height`, next to the session's number in `session`.
 - What Rust does with the picture: [play](../../../backend/docs/modules/play.md).

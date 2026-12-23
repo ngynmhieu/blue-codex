@@ -1,6 +1,6 @@
 # ADR-0022: Play shows the capture card in the app window, with subtitles over the picture
 
-- **Status:** Accepted (planned, Phase 2). Supersedes ADR-0013. Amended by ADR-0027 (the search covers the whole script) and ADR-0028 (the whole picture is read, not one box)
+- **Status:** Accepted. Supersedes ADR-0013. Amended by ADR-0027 (the search covers the whole script) , ADR-0028 (the whole picture is read, not one box) and ADR-0029 (how the window opens and recovers the card)
 - **Date:** 2026-12-11
 - **Deciders:** Hieu (capture card instead of phone photos; the game is shown inside Blue Codex; subtitles over the picture); Claude (how the window opens the card)
 
