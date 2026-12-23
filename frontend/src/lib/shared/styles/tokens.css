@@ -19,6 +19,11 @@
   --ok: #7fd1a3;
   --warn: #e8a06a;
   --paper-white: #ffffff;
+  /* Subtitles over the game only. */
+  --subtitle-ink: #f8f4ea;
+  --subtitle-old: #c9cedd;
+  --subtitle-mark: #d5d9e6;
+  --subtitle-shadow: 5 8 20;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;

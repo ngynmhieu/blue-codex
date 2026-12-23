@@ -122,11 +122,33 @@ gutter less a 2 px transparent border either side
 component. Mouse-wheel scrolling of the content box glides (`easedWheel`,
 frontend guidelines, "App frame").
 
+## Subtitles over the game
+
+The one place where text lies on a moving picture (`play/widgets/Subtitles.svelte`).
+Hieu chose this look; the game picture comes first.
+
+- **Nothing behind the words:** no band, box, outline or dither. Only a soft,
+  blurred shadow.
+- **The shadow follows the scene.** `shadow.ts` measures the brightness behind the
+  words when they appear and twice a second after that. On a dark scene the
+  shadow is light, on a bright one strong. The letters never change colour.
+- **Film placement:** centred at the bottom, two rows at most, 36 px on a picture of
+  1920×1080. The whole layer is scaled with the picture, so full screen and display
+  scaling need nothing more.
+- **Text:** warm white Literata (`--subtitle-ink`), the speaker's name in gold
+  Cormorant. An older line is dimmed (`--subtitle-old`).
+- **English words are never covered.** `place.ts` moves the subtitle down when the
+  English stands low. If there is no room, the older line goes first, then the
+  letters shrink to 24 px at the least, then nothing is shown.
+- **A mark** ("No translation yet") uses the UI font in `--subtitle-mark`, so it does not
+  look like something a character said.
+
 ## Tokens at a glance
 
 - **Grounds:** `--night-000/100/200/300`, `--field-700/500`
 - **Lines:** `--line`, `--line-strong`
 - **Text:** `--ink`, `--ink-muted`, `--ink-faint`, `--paper-white`
+- **Over the game only:** `--subtitle-ink`, `--subtitle-old`, `--subtitle-mark`, `--subtitle-shadow`
 - **Accents:** `--lapis`, `--gold`, `--gold-bright`, `--gold-deep`, `--gold-wash`, `--on-gold`
 - **States:** `--ok`, `--warn`
 - **Frame:** `--titlebar-h` (44 px, the title bar's height)
