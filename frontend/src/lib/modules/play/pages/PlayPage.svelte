@@ -1,11 +1,47 @@
-<main class="shell">
-  <p class="bc-label">Play</p>
-  <h1>Play with Blue Codex</h1>
-  <p class="lede">Coming in Phase 2: the Switch picture from the capture card, with the Vietnamese as subtitles (ADR-0022).</p>
-</main>
+<script lang="ts">
+  /** Play: the setup, then the game with its subtitles. This page owns the reading session. */
+  import { onDestroy } from 'svelte';
+  import { errorText } from '$lib/shared/api';
+  import PageShell from '$lib/shared/ui/PageShell.svelte';
+  import { closePlay, openPlay } from '../api';
+  import type { Choice } from '../card';
+  import { realDevices } from '../devices';
+  import Setup, { type Start } from '../widgets/Setup.svelte';
+  import Stage from '../widgets/Stage.svelte';
 
-<style>
-  .shell { padding: var(--space-12) var(--space-6); max-width: 960px; margin: 0 auto; }
-  h1 { margin: var(--space-3) 0; font-family: var(--font-display); font-weight: 400; font-size: 56px; line-height: 1; letter-spacing: -0.015em; }
-  .lede { color: var(--ink-muted); }
-</style>
+  const source = realDevices();
+  let choice = $state.raw<Choice | null>(null);
+  let session = $state<number | null>(null);
+  let notice = $state<string | null>(null);
+  /** Counts sittings, so a session that opens too late is closed again. */
+  let sitting = 0;
+
+  async function start(chosen: Start) {
+    const mine = ++sitting;
+    choice = chosen.choice;
+    notice = null;
+    if (!chosen.game) return;
+    try {
+      const number = await openPlay(chosen.game, chosen.hero);
+      if (mine === sitting) session = number;
+      else void closePlay(number);
+    } catch (e) {
+      // The picture and the sound go on without subtitles.
+      if (mine === sitting) notice = errorText(e);
+    }
+  }
+
+  function leave() {
+    sitting++;
+    if (session !== null) void closePlay(session);
+    session = null;
+    choice = null;
+  }
+  onDestroy(leave);
+</script>
+
+{#if choice}
+  <Stage {source} {choice} {session} {notice} onleave={leave} />
+{:else}
+  <PageShell><Setup {source} onstart={start} /></PageShell>
+{/if}

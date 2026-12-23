@@ -37,7 +37,7 @@ flowchart LR
 ```
 
 - **Inputs:** the game's script and its Brief (written by Claude, ADR-0019);
-  the live capture feed (planned).
+  the live capture feed.
 - **Outside services:** none while playing. Writing the Brief and the
   translations happens in Claude Code sessions.
 - **Never committed or published:** scripts, Briefs, translations
@@ -53,8 +53,8 @@ Tauri to open a window. Everything else hangs off that one process:
 - **The window is a webview owned by the app.** Tauri uses WebView2 (the Edge
   engine without the browser around it). The engine runs in
   `msedgewebview2.exe` helper processes, but they belong to the app and close
-  with it. In Phase 2 the window also opens the capture card, as a browser
-  opens a webcam (ADR-0022). The window has **no system frame**
+  with it. For Play the window also opens the capture card, as a browser
+  opens a webcam (ADR-0022, ADR-0029). The window has **no system frame**
   (`decorations: false`, at least 960 × 600): the app draws its own title
   bar and window buttons (ADR-0025, "The window frame" below).
 - **The frontend is files, not a server.** The built SvelteKit files
@@ -85,7 +85,7 @@ flowchart TB
     srv --> be
   end
 
-  card[["Capture card<br/>planned"]]
+  card[["Capture card"]]
   relay["blue-codex-app.exe --mcp<br/>relay, no window · planned"]
   cc(["Claude Code"])
   data[("App data dir<br/>%APPDATA%/dev.hieu.bluecodex<br/>games/&lt;id&gt;/")]
@@ -100,7 +100,7 @@ flowchart TB
 |---|---|---|---|
 | Frontend | SvelteKit (adapter-static SPA), Svelte 5, TypeScript, Vite | built | Runs in the Tauri webview; no server of its own (ADR-0002, ADR-0011) |
 | Backend | Rust, Tauri 2, serde | built | Owns the files; reads each game's Brief |
-| Capture in the window | WebView2 `getUserMedia`, WebGL scaling | planned | The capture card's picture and sound, subtitles drawn over it (ADR-0022) |
+| Capture in the window | WebView2 `getUserMedia` | built | The capture card's picture and sound, subtitles drawn over it (ADR-0022, ADR-0029). The browser scales the picture; sharper WebGL scaling is not built |
 | Agent server + relay | MCP, localhost + token; `--mcp` relay mode | planned | How Claude Code asks for batches and submits translations (ADR-0021) |
 | App data | Plain files per game; SQLite planned with the agent server | built (partly) | `games/<id>/` with the Brief, `script/lines.jsonl` and `translations/sentences.jsonl` (ADR-0016, ADR-0027) |
 
@@ -141,12 +141,12 @@ flowchart LR
 |---|---|---|---|---|
 | `lib.rs`, `state.rs` | app | built | Tauri builder, window, `AppState`, `AppPaths`, command registration | [backend_guidelines](../backend/docs/backend_guidelines.md) |
 | `commands/library.rs` | app | built | The Library's commands (thin) | [library](../backend/docs/modules/library.md) |
-| `commands/play.rs` | app | built (no command for the real game yet) | Play's commands (thin), and the fake game with its faults in development builds | [play](../backend/docs/modules/play.md) |
+| `commands/play.rs` | app | built | Play's commands (thin), and the fake game with its faults in development builds | [play](../backend/docs/modules/play.md) |
 | `library` | core | built | The games folder and each game's Brief (read-only): list games, read one Brief; plus each game's cover light map, the one thing the app writes (ADR-0016, ADR-0019, ADR-0024) | [library](../backend/docs/modules/library.md) |
 | translation store | core | planned | Writing translations and missed lines, with the agent server; reading them is in `play` (ADR-0020, ADR-0027) | — |
 | `agent` | core + app | planned | The agent server: batches with context, checks on submit, progress; the `--mcp` relay (ADR-0021) | — |
 | `ocr` | core | built | Read the words in a whole picture; Windows OCR behind a swappable engine (ADR-0023, ADR-0028) | [ocr](../backend/docs/modules/ocr.md) |
-| `play` | core | built (no Play page yet) | Group the words into bubbles, follow them until a line is finished, find it in the whole script, return its Vietnamese or why there is none; restart the OCR when it fails (ADR-0027, ADR-0028). Planned: missed lines and a log | [play](../backend/docs/modules/play.md) |
+| `play` | core | built | Group the words into bubbles, follow them until a line is finished, find it in the whole script, return its Vietnamese or why there is none; restart the OCR when it fails (ADR-0027, ADR-0028). Planned: missed lines and a log | [play](../backend/docs/modules/play.md) |
 
 ### Frontend (`frontend/src/`)
 
@@ -156,7 +156,7 @@ flowchart LR
 | `lib/app/` | built | Shell: TopBar (the app's own title bar: logo, Library, Play, status slot, drag region, WindowControls for Minimise / Maximise-Restore / Close, ADR-0025), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
 | `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes (and the dithered scroll bar in `app.css`); `dither/` (the live Canvas 2D art engine, scenes and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `Gloss`, `LogoMark`, `easedWheel` for the eased mouse wheel) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
 | `lib/modules/library` | built | Library (`/`): a full-width written codex page (`codexPage`), game cards with their covers and the Add a game card (folder picker → `import_game`); Brief (`/games/<id>`): Cast, Glossary, Story with search, and the cover editor (poster → dithered light map; with the import, one of the two things the UI writes) | [library](../frontend/docs/modules/library.md) |
-| `lib/modules/play` | reading side built, page is a placeholder | Copies the video's pictures to the reader about 4 times a second; the fake game that tests it (`/dev/fake-game`, development only). Planned: capture card, sound, scaling, subtitle look | [play](../frontend/docs/modules/play.md) |
+| `lib/modules/play` | built | Play (`/play`): `Setup` (game, card, sound, hero's name, state of the text), then `Stage` (the card's picture and sound, subtitles over it, one message when something is wrong). Opens and recovers the card, copies the picture to the reader about 4 times a second. The fake game (`/dev/fake-game`, development only) plays 27 checks on the real stage | [play](../frontend/docs/modules/play.md) |
 
 ### Commands and events (the contract between the two sides)
 
@@ -344,16 +344,17 @@ sequenceDiagram
   end
 ```
 
-**Play (the reader is built, the page is planned; ADR-0022, ADR-0023, ADR-0027, ADR-0028).**
+**Play (built; ADR-0022, ADR-0023, ADR-0027, ADR-0028, ADR-0029).**
 
-1. The window shows the capture card's picture and sound, scaled for the
-   monitor.
+1. The setup checks the game's text (`check_play`) and finds the card. Start
+   shows the card's picture and sound, scaled for the monitor, and opens a
+   reading session (`open_play`). Without one the game still plays.
 2. About four times a second it copies the whole picture as grey bytes and sends
-   it to Rust. It sends the next one only after the answer (built).
-3. Windows OCR reads the words, and they are grouped into speech bubbles (built).
-4. A bubble whose text is the same in two reads is finished (built).
+   it to Rust. It sends the next one only after the answer.
+3. Windows OCR reads the words, and they are grouped into speech bubbles.
+4. A bubble whose text is the same in two reads is finished.
 5. Its text is matched against the whole script, sentence by sentence, and
-   the stored Vietnamese comes back as a subtitle (built, ADR-0027).
+   the stored Vietnamese comes back as a subtitle (ADR-0027).
 
 A finished line with no Vietnamese gets a small mark after one second; the
 English is still in the picture. Saving such lines for the agent is planned.
@@ -362,7 +363,8 @@ plus the reading time.
 
 ```mermaid
 flowchart LR
-  card[[capture card]] --> win["window: video"]
+  card[[capture card]] -- "picture, sound" --> win["window: Stage"]
+  win -- "lost, frozen or asleep:<br/>open again" --> card
   win -- "whole grey picture,<br/>one at a time" --> ocr["ocr: Windows OCR"]
   ocr --> read["play: bubbles, finished lines"]
   read --> match["play: search the whole script"]

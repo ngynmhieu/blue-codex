@@ -1,13 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { choose, openCard, type CardSource, type CardState, type Choice, type Device, type Devices } from './card';
-
-const device = (id: string, label: string, group = id): Device => ({ id, label, group });
-const CARD = device('c', 'UGREEN 25854 (3188:1000)', 'g1');
-const WEBCAM = device('w', 'UGREEN Camera 4K (2bdf:0001)', 'g2');
-const SOUND = device('s', 'Digital Audio Interface (UGREEN 25854) (3188:1000)', 'g3');
-const MIC1 = device('m1', 'Microphone (UGREEN Camera Audio)', 'g2');
-const MIC2 = device('m2', 'Microphone (MCHOSE V9 Turbo+)', 'g4');
-const PC: Devices = { video: [WEBCAM, CARD], audio: [MIC1, MIC2, SOUND] };
+import { choose, openCard, type CardState } from './card';
+import { CARD, CHOICE, MIC1, MIC2, PC, SOUND, Stream, Track, WEBCAM, device, fakeSource, refuse, settle } from './testCard';
 
 describe('choose', () => {
   it('finds the card and its sound among other devices', () => {
@@ -38,76 +31,6 @@ describe('choose', () => {
   });
 });
 
-class Track extends EventTarget {
-  readyState = 'live';
-  applied: unknown[] = [];
-  constructor(public kind: 'video' | 'audio', public size = { width: 1920, height: 1080 }, public grows = false) {
-    super();
-  }
-  getSettings = () => this.size;
-  applyConstraints = async (wish: unknown) => {
-    this.applied.push(wish);
-    if (!this.grows) throw new DOMException('', 'OverconstrainedError');
-    this.size = { width: 1920, height: 1080 };
-  };
-  stop() {
-    this.readyState = 'ended';
-  }
-  /** What the browser does when the device goes away. */
-  die() {
-    this.readyState = 'ended';
-    this.dispatchEvent(new Event('ended'));
-  }
-}
-
-class Stream {
-  constructor(public tracks: Track[]) {}
-  addTrack = (t: Track) => void this.tracks.push(t);
-  removeTrack = (t: Track) => void (this.tracks = this.tracks.filter((x) => x !== t));
-  getTracks = () => this.tracks;
-}
-
-/** A card whose every answer the test controls. */
-interface Fake extends CardSource {
-  devices: Devices;
-  video: () => Promise<Track>;
-  audio: () => Promise<Track>;
-}
-
-function fakeSource() {
-  const videos: Track[] = [];
-  const audios: Track[] = [];
-  const opened: string[] = [];
-  let changed = () => {};
-  const source: Fake = {
-    devices: PC,
-    video: async () => new Track('video'),
-    audio: async () => new Track('audio'),
-    unlock: async () => {},
-    list: async () => source.devices,
-    openVideo: async (id: string) => {
-      opened.push(id);
-      const track = await source.video();
-      videos.push(track);
-      return track as unknown as MediaStreamTrack;
-    },
-    openAudio: async () => {
-      const track = await source.audio();
-      audios.push(track);
-      return track as unknown as MediaStreamTrack;
-    },
-    onChange: (run: () => void) => {
-      changed = run;
-      return () => (changed = () => {});
-    },
-  };
-  const live = (tracks: Track[]) => tracks.filter((t) => t.readyState === 'live').length;
-  return { source, videos, audios, opened, live, change: () => changed() };
-}
-
-const CHOICE: Choice = { video: CARD, audio: SOUND };
-const settle = () => vi.advanceTimersByTimeAsync(0);
-const refuse = (name: string) => () => Promise.reject(new DOMException('', name));
 
 describe('openCard', () => {
   let states: CardState[];
@@ -167,6 +90,19 @@ describe('openCard', () => {
     await settle();
     expect(last()).toMatchObject({ problem: null });
     expect(last().stream).not.toBeNull();
+  });
+
+  it('keeps trying a card that refuses, as with the Switch off', async () => {
+    const f = fakeSource();
+    f.source.video = refuse('NotReadableError');
+    open(f);
+    await settle();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(last().problem).toBe('in_use');
+    f.source.video = async () => new Track('video');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(last().problem).toBeNull();
+    expect(f.live(f.videos)).toBe(1);
   });
 
   it('comes back by itself after an unplug, even with a new id', async () => {

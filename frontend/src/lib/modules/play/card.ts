@@ -121,9 +121,10 @@ export function openCard(source: CardSource, choice: Choice, onState: (state: Ca
     current++;
     busy = false;
     drop();
-    const waits = why === 'disconnected' || (looking !== undefined && why !== 'not_allowed' && ++tries < TRIES_AFTER_LOSS);
-    problem = waits ? 'disconnected' : why;
-    if (!waits) stopLooking();
+    const returning = problem === 'disconnected' && why !== 'not_allowed' && (why === 'disconnected' || ++tries < TRIES_AFTER_LOSS);
+    problem = returning ? 'disconnected' : why;
+    // A card that refuses may only wait for the Switch, so that is tried again too.
+    if (problem !== 'disconnected' && problem !== 'in_use') stopLooking();
     else looking ??= setInterval(() => void (busy || open()), LOOK_EVERY_MS);
     tell();
   }
@@ -199,7 +200,7 @@ export function openCard(source: CardSource, choice: Choice, onState: (state: Ca
   }
 
   const stopWatching = source.onChange(() => {
-    if (problem === 'disconnected' && !busy) reopen();
+    if ((problem === 'disconnected' || problem === 'in_use') && !busy) reopen();
     else if (problem === 'sound_stopped') retry();
   });
 

@@ -3,8 +3,8 @@
 SvelteKit in SPA mode (`adapter-static`, `ssr = false`), Svelte 5 runes,
 TypeScript. It runs inside the Tauri window and talks to the Rust core only
 through Tauri commands and events. Two sections today: **Library** (games and
-their Briefs) and **Play** (a placeholder until Phase 2 brings the capture
-card and subtitles, ADR-0022).
+their Briefs) and **Play** (the capture card's picture with Vietnamese
+subtitles, ADR-0022).
 
 ## Layout
 
@@ -17,7 +17,7 @@ frontend/
 │  │  │                      ThresholdOverlay; guardFileDrops
 │  │  ├─ +page.svelte        → library (the Library page)
 │  │  ├─ games/[id]/         → library (the Brief page)
-│  │  ├─ play/               → play (placeholder)
+│  │  ├─ play/               → play (the setup, then the game)
 │  │  └─ dev/                development only: icons, fake-game (go home when installed)
 │  └─ lib/
 │     ├─ app/                app shell: TopBar (the title bar: logo, tabs, status slot, drag
