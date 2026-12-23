@@ -31,12 +31,22 @@ impl AppState {
         self.play.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Replaces the open session, if any, and returns the new one's number.
-    pub fn open_play(&self, session: Session) -> u64 {
+    /// Closes the open session, if any, makes a new one and returns its number.
+    /// The number is given out first: when a newer open came meanwhile, that one
+    /// stays and this session is dropped.
+    pub fn open_play(&self, make: impl FnOnce() -> Result<Session, String>) -> Result<u64, String> {
+        let number = {
+            let mut play = self.play();
+            play.number += 1;
+            play.session = None;
+            play.number
+        };
+        let session = make()?;
         let mut play = self.play();
-        play.number += 1;
-        play.session = Some(session);
-        play.number
+        if play.number == number {
+            play.session = Some(session);
+        }
+        Ok(number)
     }
 
     /// Fine when that session is not open any more.
@@ -101,8 +111,8 @@ mod tests {
     #[test]
     fn a_late_close_leaves_the_new_session_open() {
         let state = state();
-        let first = state.open_play(session());
-        let second = state.open_play(session());
+        let first = state.open_play(|| Ok(session())).unwrap();
+        let second = state.open_play(|| Ok(session())).unwrap();
         state.close_play(first);
         assert!(read(&state, second).is_ok());
         state.close_play(second);
@@ -110,10 +120,33 @@ mod tests {
     }
 
     #[test]
+    fn an_older_open_that_finishes_last_leaves_the_new_session_open() {
+        let state = state();
+        let mut newer = 0;
+        let older = state
+            .open_play(|| {
+                newer = state.open_play(|| Ok(session()))?;
+                Ok(session())
+            })
+            .unwrap();
+        assert!(older < newer);
+        state.close_play(older);
+        assert!(read(&state, newer).is_ok());
+    }
+
+    #[test]
+    fn a_session_that_fails_to_open_leaves_none() {
+        let state = state();
+        let first = state.open_play(|| Ok(session())).unwrap();
+        assert!(state.open_play(|| Err("No script.".into())).is_err());
+        assert!(read(&state, first).is_err());
+    }
+
+    #[test]
     fn a_read_for_an_older_session_is_refused() {
         let state = state();
-        let first = state.open_play(session());
-        let second = state.open_play(session());
+        let first = state.open_play(|| Ok(session())).unwrap();
+        let second = state.open_play(|| Ok(session())).unwrap();
         assert_eq!(read(&state, first).err().as_deref(), Some("Play is not open."));
         assert_ne!(first, second);
     }

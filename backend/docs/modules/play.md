@@ -162,10 +162,11 @@ sequenceDiagram
 | `close_play` | `session` | nothing |
 | `open_fake_game` | `fault`: null, `no_english`, `slow`, `hang` or `error` | `{ session, lines }`: the session's number and the fake game's lines |
 
-Every session has a number (`AppState::open_play` gives it out). Opening a new
-one replaces the old one. A read for an older number is refused ("Play is not
+Every session has a number. `AppState::open_play` gives it out before it loads the
+game's text, and closes the old session. If a newer open came while it was loading,
+the newer one stays and this session is dropped. A read for an older number is refused ("Play is not
 open.") and a close for an older number does nothing, so leaving Play and
-opening it again at once is safe whatever order the calls arrive in.
+opening it again at once is safe, whichever open finishes first.
 
 `open_fake_game` exists in development builds only. It opens a session on
 invented lines (`crates/blue-codex-core/fixtures/fake-game/`) with real Windows

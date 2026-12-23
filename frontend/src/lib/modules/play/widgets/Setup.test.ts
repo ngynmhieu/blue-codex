@@ -21,8 +21,8 @@ function open(devices = PC, games = [FFT]) {
   const { source, change } = fakeSource();
   source.devices = devices;
   const onstart = vi.fn();
-  render(Setup, { source, onstart });
-  return { source, change, onstart };
+  const { unmount } = render(Setup, { source, onstart });
+  return { source, change, onstart, unmount };
 }
 const start = () => screen.getByRole('button', { name: 'Start' });
 
@@ -118,6 +118,32 @@ describe('Setup', () => {
     expect(await screen.findByText('40 of 6,071 sentences translated')).toBeInTheDocument();
     expect(updateGameText).toHaveBeenLastCalledWith('fft', 'D:/new/fft');
     expect(screen.queryByText(/That folder is for/)).toBeNull();
+  });
+
+  it('waits for the game and the saved name when Start is quick', async () => {
+    saveSettings({ game: 'zelda', heroes: { zelda: 'Hiếu' } });
+    let answer = (_: PlayCheck) => {};
+    vi.mocked(checkPlay).mockReturnValue(new Promise((done) => (answer = done)));
+    const { onstart } = open(PC, [FFT, game('zelda', 'Zelda')]);
+    await waitFor(() => expect(start()).toBeEnabled());
+    await fireEvent.click(start());
+    await new Promise((done) => setTimeout(done, 20));
+    expect(onstart).not.toHaveBeenCalled();
+    answer(CHECK);
+    await waitFor(() => expect(onstart).toHaveBeenCalledWith(expect.objectContaining({ game: 'zelda', hero: 'Hiếu' })));
+    expect(loadSettings().game).toBe('zelda');
+  });
+
+  it('does not start after the page was left', async () => {
+    let answer = (_: PlayCheck) => {};
+    vi.mocked(checkPlay).mockReturnValue(new Promise((done) => (answer = done)));
+    const { onstart, unmount } = open();
+    await waitFor(() => expect(start()).toBeEnabled());
+    await fireEvent.click(start());
+    unmount();
+    answer(CHECK);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(onstart).not.toHaveBeenCalled();
   });
 
   it('plays without a game too', async () => {

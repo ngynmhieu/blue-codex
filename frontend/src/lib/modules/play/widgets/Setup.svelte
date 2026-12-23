@@ -45,6 +45,7 @@
   let checks = 0;
   async function openGame(id: string) {
     game = id;
+    hero = '';
     check = null;
     textError = '';
     const mine = ++checks;
@@ -98,22 +99,29 @@
   }
 
   const fonts = subtitleFonts();
+  /** Done when the picked game was looked at. */
+  let ready: Promise<void> = Promise.resolve();
+  let gone = false;
   async function start() {
     if (!choice) return;
     starting = true;
+    // The game and the hero's saved name may still be on their way.
+    await ready;
+    await fonts;
+    starting = false;
+    if (gone || !choice) return;
     const name = hero.trim();
     saveSettings({ choice, game, ...(game && check?.hero_name && { heroes: { ...loadSettings().heroes, [game]: name } }) });
-    await fonts;
     onstart({ game, hero: name || null, choice });
   }
 
   onMount(() => {
     void findCard();
-    listGames().then(
+    ready = listGames().then(
       (list) => {
         games = list.games;
         const first = games.find((g) => g.id === saved.game) ?? games[0];
-        if (first) void openGame(first.id);
+        if (first) return openGame(first.id);
       },
       (e) => {
         games = [];
@@ -121,7 +129,11 @@
       },
     );
     // A card plugged in now shows up by itself.
-    return source.onChange(() => void listDevices().catch(() => {}));
+    const stopWatching = source.onChange(() => void listDevices().catch(() => {}));
+    return () => {
+      gone = true;
+      stopWatching();
+    };
   });
 </script>
 
@@ -133,7 +145,7 @@
     {#if games && games.length > 1}
       <dt><label for="game">Game</label></dt>
       <dd>
-        <select id="game" class="bc-field__control" value={game} onchange={(e) => void openGame(e.currentTarget.value)}>
+        <select id="game" class="bc-field__control" value={game} onchange={(e) => (ready = openGame(e.currentTarget.value))}>
           {#each games as g (g.id)}<option value={g.id}>{g.title}</option>{/each}
         </select>
       </dd>

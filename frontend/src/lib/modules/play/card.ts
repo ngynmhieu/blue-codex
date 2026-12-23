@@ -196,6 +196,12 @@ export function openCard(source: CardSource, choice: Choice, onState: (state: Ca
 
   function reopen() {
     if (closed) return;
+    if (stream) {
+      // The old picture is over now, not when the new one is there.
+      drop();
+      problem = null;
+      tell();
+    }
     void open();
   }
 

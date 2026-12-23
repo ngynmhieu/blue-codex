@@ -129,6 +129,32 @@ describe('Stage', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('says nothing while a frozen picture is being opened again, however long it takes', async () => {
+    const { source, videos } = open();
+    await run(1000);
+    source.video = () => new Promise((done) => setTimeout(() => done(new Track('video')), 5000));
+    frozen = true;
+    await run(4500);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByText('Opening the capture card…')).toBeInTheDocument();
+    frozen = false;
+    await run(4000);
+    expect(videos.length).toBe(2);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('opens a frozen picture again on Retry when the sound failed too', async () => {
+    const { source, videos } = open();
+    await run(1000);
+    source.audio = refuse('NotReadableError');
+    frozen = true;
+    await run(5500);
+    expect(screen.getByRole('status')).toHaveTextContent('The picture stopped.');
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(videos.length).toBe(3);
+  });
+
   it('says when the Switch sends nothing, but not over a line on black', async () => {
     grab.mockReturnValue(BLACK);
     open();

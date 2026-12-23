@@ -65,7 +65,8 @@ frontend/src/lib/modules/play/
 **Only a missing card stops Start.** Anything else costs the subtitles, not the game.
 "Update the game's text" takes a new script and translations from a folder
 ([how](../../../backend/docs/modules/play.md)). A card plugged in now shows up by
-itself. Start waits up to 2 seconds for the subtitle letters to load.
+itself. Start waits until the picked game was looked at (so the saved hero's name is
+used), and up to 2 seconds for the subtitle letters to load.
 
 ## The stage
 
@@ -92,7 +93,7 @@ count as using the PC).
 | Capture card disconnected | its picture ended, or it is not there | looks for it by itself |
 | The card does not send its picture | it refuses to open: another program has it, or (likely) the Switch is off | tries again every 2 s; Retry |
 | Windows does not let Blue Codex use the card | privacy settings | Retry |
-| The picture stopped | no new frame for 2 s, and again after reopening it once | Retry; goes away when frames come |
+| The picture stopped | no new frame for 2 s, and again after reopening it once (while it reopens: "Opening the capture card…") | Retry; goes away when frames come |
 | No picture from the Switch | one flat colour for 3 s, and no line on it | goes away with the picture |
 | Reading the text stopped / Subtitles stopped | the reader fails | keeps trying |
 | These lines are not in this game's text | 8 unknown lines in a row | goes away with a known line |

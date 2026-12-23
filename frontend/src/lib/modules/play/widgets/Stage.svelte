@@ -123,6 +123,12 @@
     }
   }
 
+  /** What the message is about comes first, also when the sound failed too. */
+  function retry() {
+    if (watched === 'frozen') card?.reopen();
+    else card?.retry();
+  }
+
   function grab() {
     if (!shown.stream || !fresh || !visible()) return null;
     const grey = copy(video);
@@ -273,7 +279,7 @@
     {#if message}
       <div class="message" role="status">
         <p>{message.text}</p>
-        {#if message.retry}<button type="button" class="bc-btn bc-btn--outline" onclick={() => card?.retry()}>Retry</button>{/if}
+        {#if message.retry}<button type="button" class="bc-btn bc-btn--outline" onclick={retry}>Retry</button>{/if}
       </div>
     {:else if !shown.stream}
       <p class="opening">Opening the capture card…</p>

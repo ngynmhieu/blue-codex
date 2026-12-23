@@ -40,11 +40,12 @@ pub fn check_play(state: State<'_, AppState>, game: String) -> Result<PlayCheck,
 /// player gave the hero.
 #[tauri::command(async)]
 pub fn open_play(state: State<'_, AppState>, game: String, hero: Option<String>) -> Result<u64, String> {
-    let text = GameText::load(&state.library.game_dir(&game)?)?;
-    let hero = hero_name(script_hero(&state.library, &game), hero);
-    let make: MakeEngine = Arc::new(|| Ok(Box::new(WindowsOcr::new()?)));
-    let session = Session::new(Reader::new(text.script, text.translations, hero), make)?;
-    Ok(state.open_play(session))
+    state.open_play(|| {
+        let text = GameText::load(&state.library.game_dir(&game)?)?;
+        let hero = hero_name(script_hero(&state.library, &game), hero);
+        let make: MakeEngine = Arc::new(|| Ok(Box::new(WindowsOcr::new()?)));
+        Session::new(Reader::new(text.script, text.translations, hero), make)
+    })
 }
 
 /// Takes a game's script and translations from a folder the user picked.
@@ -107,8 +108,13 @@ pub fn close_play(state: State<'_, AppState>, session: u64) {
 #[cfg(debug_assertions)]
 #[tauri::command(async)]
 pub fn open_fake_game(state: State<'_, AppState>, fault: Option<String>) -> Result<fake::FakeGame, String> {
-    let (session, lines) = fake::open(fault.as_deref())?;
-    Ok(fake::FakeGame { session: state.open_play(session), lines })
+    let mut lines = vec![];
+    let session = state.open_play(|| {
+        let (session, all) = fake::open(fault.as_deref())?;
+        lines = all;
+        Ok(session)
+    })?;
+    Ok(fake::FakeGame { session, lines })
 }
 
 fn picture_from(width: Option<&str>, height: Option<&str>, bytes: Vec<u8>) -> Result<Picture, String> {
