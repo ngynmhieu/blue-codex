@@ -4,13 +4,14 @@ How the app is put together, at three zoom levels (C4 style): the system in
 its world, the processes it runs, and the components inside each. Why it is
 built this way is recorded in the [decision records](adr/README.md).
 
-Status markers: **built** = in the code today; **planned** = decided for
-Phase 2, not built yet. Phase 2 has three parts:
+Status markers: **built** = in the code today; **planned** = decided, not
+built yet. Phase 2 has three parts:
 
-- the capture card shown in the app with subtitles (ADR-0022);
-- OCR and lookup during play (ADR-0023);
+- the capture card shown in the app with subtitles (ADR-0022): built;
+- OCR and lookup during play (ADR-0023, ADR-0027, ADR-0028): built;
 - a top-tier agent translating the script ahead of time through the app's
-  agent server (ADR-0020, ADR-0021).
+  agent server (ADR-0020, ADR-0021): planned. Until then the translations
+  are a file in the game's folder (ADR-0027).
 
 ## 1. Context
 
@@ -30,7 +31,7 @@ flowchart LR
   agent([Claude Code<br/>top-tier agent])
 
   switch -- HDMI --> card
-  card -- "1080p60 picture + sound (planned)" --> app
+  card -- "1080p60 picture + sound" --> app
   user -- "plays, reads subtitles" --> app
   agent -- "writes the Brief (built, outside the app)" --> app
   agent -. "translates scene by scene through the agent server (planned)" .-> app

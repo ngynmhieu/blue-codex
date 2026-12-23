@@ -1,0 +1,61 @@
+# Getting started
+
+How to run Blue Codex from the source, add a game and play it. What the app
+is for is in the [README](../README.md); how it works is in
+[architecture.md](architecture.md).
+
+## What you need
+
+- Windows 11
+- Rust stable with the MSVC toolchain (`rustup default stable-x86_64-pc-windows-msvc`)
+- Visual Studio 2022 Build Tools with the "Desktop development with C++" workload
+- Node.js 24
+- To play: a Nintendo Switch in its dock and an HDMI capture card on USB
+
+## Run it
+
+```powershell
+npm install
+npm run dev        # Vite and the Rust app
+```
+
+No Switch at hand? `npm run fake-game` opens the app on a small invented game
+that plays by itself ([Play](../frontend/docs/modules/play.md)).
+
+## Add a game
+
+Open the Library and click the **Add a game** card (the last one), then pick
+the game's folder. The folder must contain `game.json` (and normally
+`knowledge\`), and its name is the game's id: lower-case letters, digits, `-`
+or `_`. The app copies it into its own data folder. If the folder is not a
+game folder, or a game with that id exists already, it says so in a sentence
+and changes nothing.
+
+How to write a Brief: [tools/brief](../tools/brief/README.md). How to prepare
+the script and its translations for Play:
+[tools/script](../tools/script/README.md).
+
+## Test and build
+
+```powershell
+npm test           # vitest (frontend) and cargo test (backend)
+npm run check      # svelte-check
+npm run build      # the installer, in backend/target/release/bundle/
+```
+
+## Where things are
+
+```
+frontend/   the screens: SvelteKit, one folder per feature
+backend/    the Rust workspace: blue-codex-core (logic), blue-codex-app (Tauri)
+tools/      dither/ (images), brief/ and script/ (a game's files), readme/ (the README's film and art)
+docs/       architecture.md, adr/ (decision records), media/ (the README's film and art)
+.claude/    the agent guide (CLAUDE.md) and project skills
+```
+
+`frontend/` and `backend/` each have a `docs/` folder: start with its
+guideline, then the doc of the feature you are changing.
+
+Everything the app reads and writes is in `%APPDATA%\dev.hieu.bluecodex\`,
+never in the repo: `games\<id>\` holds a game's Brief (`game.json`,
+`knowledge\*.json`), cover, script and translations.

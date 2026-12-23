@@ -48,6 +48,7 @@ decided.
 | Where | Read when |
 |---|---|
 | `docs/architecture.md` | First, to see the whole system: components, processes, commands, data flow |
+| `docs/getting-started.md` | Installing, running, building, adding a game: the technical detail the root README leaves out |
 | `docs/adr/` | Before changing anything a decision record covers; add a record for a new architectural choice |
 | `docs/superpowers/HANDOFF.md` | Starting a session: where things stand, decisions already made, rules |
 | `docs/superpowers/specs/` | Product design (the binding authority) |
@@ -60,6 +61,7 @@ decided.
 | `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`, `ocr`, `play`) |
 | `tools/brief/README.md` | Writing or changing a game's Brief, and putting it in the app |
 | `tools/script/README.md` | Preparing a game's script for Play: the sentence file and its ids |
+| `tools/readme/README.md` | Changing the root README's film or art, or a screen that the film shows |
 | `docs/superpowers/slides/` | The Phase 2 proposal deck (local only) |
 
 ## Repository layout
@@ -73,7 +75,8 @@ blue-codex/
 ├─ tools/dither/       dithered-image generators + reference images
 ├─ tools/brief/        the Brief's file format and how to put it in the app (ADR-0019)
 ├─ tools/script/       splits a game's script into sentences for Play (ADR-0027)
-├─ docs/               architecture.md + adr/ (decision records)
+├─ tools/readme/       films the app and draws the art for the root README
+├─ docs/               architecture.md, getting-started.md, adr/ (decision records), media/ (README film and art)
 │  └─ superpowers/     spec, plans, handoff, proposal slides (local only, gitignored)
 └─ data/               personal data, gitignored, never committed
 ```

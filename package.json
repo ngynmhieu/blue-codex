@@ -2,7 +2,7 @@
   "name": "blue-codex",
   "version": "0.1.0",
   "private": true,
-  "description": "Blue Codex: translates game dialogue into Vietnamese with local LLMs.",
+  "description": "Blue Codex: Vietnamese subtitles for English Nintendo Switch games, from translations written ahead of time.",
   "type": "module",
   "workspaces": [
     "frontend"

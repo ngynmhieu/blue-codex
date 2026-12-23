@@ -1,74 +1,81 @@
-# Blue Codex
+<p align="center">
+  <img src="docs/media/banner.webp" width="100%" alt="Blue Codex. English on screen, Vietnamese beneath. An open book drawn in blue dots under a gold diamond; one line on its page is written in gold.">
+</p>
 
-A personal Windows app that shows a Nintendo Switch game from a capture card and puts the Vietnamese
-translation of each English dialogue line under it, like subtitles. The translations are written ahead of
-time by a top-tier agent (Claude Code) from the game's script and its **Brief** (cast, glossary, story).
-The app has no translation model (ADR-0020). Tauri 2 + SvelteKit, Rust core.
+<p align="center">
+  <b>Play a story-rich Switch game in English. Read it in Vietnamese, like a film.</b>
+</p>
 
-**Today** the app lists your games and shows each game's Brief. **Phase 2** (planned) adds:
+<p align="center">
+  Blue Codex shows your game in its window, reads each line as it appears,<br>
+  and puts its Vietnamese under the picture about a third of a second later.
+</p>
 
-- the capture card in the window, with subtitles (ADR-0022);
-- OCR and lookup during play (ADR-0023);
-- the agent server the translating agent talks to (ADR-0021).
+<br>
 
-See `docs/architecture.md`.
+<p align="center">
+  <a href="docs/media/walkthrough.mp4">
+    <img src="docs/media/walkthrough.webp" width="100%" alt="A walk through Blue Codex: the Library, the Brief of a game with its cast drawn as a constellation, then the game itself with Vietnamese subtitles under each English line.">
+  </a>
+</p>
 
-## Layout
+<p align="center">
+  <sub>The Library, a game's Brief, then Play. <a href="docs/media/walkthrough.mp4">Watch the film in full quality.</a><br>
+  <i>The Silver Spoon</i> is a small game invented for this film, and its subtitles are scripted.</sub>
+</p>
 
-```
-frontend/   SvelteKit SPA: routes, lib/app (shell), lib/shared, lib/modules/<feature>
-backend/    Rust workspace: crates/blue-codex-core (logic), crates/blue-codex-app (Tauri)
-tools/      dither/ (image generators), brief/ (the Brief's format)
-docs/       architecture.md (system overview) and adr/ (decision records)
-.claude/    agent guide (CLAUDE.md) and project skills
-```
+<br>
 
-`frontend/` and `backend/` each have a `docs/` folder: start with its guideline, then the doc of the feature
-you are changing.
+## Every story deserves its own translator
 
-## Prerequisites
+A dictionary knows words. It does not know that the Cook calls the Maid *con* and himself *bác*, that the Guard is
+stiff with everybody, or that a spoon was a gift from somebody's mother.
 
-- Rust stable with the MSVC toolchain (`rustup default stable-x86_64-pc-windows-msvc`)
-- Visual Studio 2022 Build Tools with the "Desktop development with C++" workload
-- Node.js 24
+Blue Codex starts with the story. Before you play, Claude reads the whole script and writes a **Brief**: who everyone
+is, how they speak to each other, and what every name should be called. Each line is translated with that in hand.
+Then you simply play.
 
-## Setup and run
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="docs/media/know.png" width="100%" alt="A constellation with one gold star">
+      <h3>It knows the story</h3>
+      The cast is a night sky, with a line between people who speak to each other. The right <i>I</i> and
+      <i>you</i> for every pair, scene by scene.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/media/read.png" width="100%" alt="A speech bubble under a gold magnifying glass">
+      <h3>It reads along</h3>
+      It watches the picture for dialogue, waits until the line is finished, and finds that very line in the script.
+    </td>
+    <td width="33%" valign="top">
+      <img src="docs/media/show.png" width="100%" alt="A game on a screen with a gold subtitle under it">
+      <h3>It stays out of the way</h3>
+      Film subtitles, low on the picture, with nothing drawn behind the words. The game keeps the stage.
+    </td>
+  </tr>
+</table>
 
-```powershell
-npm install
-npm run dev        # tauri dev: Vite + the Rust app
-```
+## From the kitchen
 
-## Test
+| | On screen | Under it |
+|:--|:--|:--|
+| **Cook** | The soup is ready, so call everyone to the long table. | *Súp xong rồi, gọi mọi người ra bàn dài đi.* |
+| **Guard** | Nobody leaves the kitchen tonight. Somebody took the silver spoon. | *Đêm nay không ai được rời bếp. Ai đó đã lấy cái thìa bạc.* |
+| **Cook** | That cat has never liked me. | *Con mèo đó chưa bao giờ ưa tôi.* |
 
-```powershell
-npm test           # vitest (frontend) + cargo test (backend)
-npm run check      # svelte-check
-```
+## Three promises
 
-## Build
+- **Nothing rather than something wrong.** When it is not sure of a line, it shows no subtitle.
+- **No translating while you play.** Every line was translated ahead of time, so there is no AI translator to wait for.
+- **Your games stay yours.** Scripts, Briefs and translations live on your PC and are never published.
 
-```powershell
-npm run build
-```
+## Open it
 
-The installer lands in `backend/target/release/bundle/`.
+Blue Codex is a Windows app, made for one player, one Switch and one capture card.
 
-## Where data lives
+**[Getting started](docs/getting-started.md)** · [How it works](docs/architecture.md) · [Why it is built this way](docs/adr/README.md)
 
-Everything the app reads and writes lives in the app data folder, `%APPDATA%\dev.hieu.bluecodex\`, never in
-the repo:
+<br>
 
-- `games\<id>\`: one folder per game with its Brief (`game.json`, `knowledge\*.json`). How to write one:
-  `tools/brief/README.md`.
-
-## Adding a game
-
-Open the Library and click the **Add a game** card (the last one), then pick the game's folder. The folder
-must contain `game.json` (and normally `knowledge\`), and its name is the game's id: lower-case letters,
-digits, `-` or `_`. The app copies it into `games\<id>\`; if the folder is not a game folder or a game with
-that id exists already, it says so in a sentence and changes nothing.
-
-## Note
-
-Personal use only. Game scripts, Briefs and translations are never committed or published.
+<p align="center"><sub>For personal use. No game, script or translation comes with it.</sub></p>
