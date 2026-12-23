@@ -13,8 +13,8 @@ use std::time::Duration;
 
 /// How long the reader keeps trying before it marks a finished line.
 const MARK_AFTER: Duration = Duration::from_secs(1);
-/// How long a subtitle may stay after its English was last seen, when no other
-/// line is ready.
+/// How long a subtitle or mark may stay after its English was last seen, when no
+/// other line is ready.
 const KEEP_UNSEEN: Duration = Duration::from_secs(1);
 /// Reads in a row without a bubble before it counts as closed.
 const MISSES_TO_CLOSE: usize = 2;
@@ -76,6 +76,8 @@ struct Open {
     problem: Option<(Reason, Vec<String>)>,
     /// Already counted as an unknown line.
     counted: bool,
+    /// When it was last seen.
+    read: Duration,
     misses: usize,
     /// The first of those misses.
     missed: Option<Duration>,
@@ -170,25 +172,25 @@ impl Reader {
             }
             if let Some(other) = other {
                 // The new text may have been there at the last read already.
-                let next = match open.other.take().map(|before| self.new_bubble(before)) {
+                let next = match open.other.take().map(|before| self.new_bubble(now, before)) {
                     Some(mut next) if next.goes_on_as(&other) => {
                         next.read_again(now, other);
                         next
                     }
-                    _ => self.new_bubble(other),
+                    _ => self.new_bubble(now, other),
                 };
                 self.open.push(next);
             }
             self.close(now, open);
         }
         for s in seen {
-            let next = self.new_bubble(s);
+            let next = self.new_bubble(now, s);
             self.open.push(next);
         }
         self.open.sort_by_key(|o| o.number);
     }
 
-    fn new_bubble(&mut self, seen: SeenBubble) -> Open {
+    fn new_bubble(&mut self, now: Duration, seen: SeenBubble) -> Open {
         self.next_number += 1;
         Open {
             number: self.next_number - 1,
@@ -200,6 +202,7 @@ impl Reader {
             subtitle: None,
             problem: None,
             counted: false,
+            read: now,
             misses: 0,
             missed: None,
             other: None,
@@ -349,6 +352,7 @@ impl Open {
         seen.speaker = seen.speaker.or(self.seen.speaker.take());
         seen.on_paper |= self.seen.on_paper;
         self.seen = seen;
+        self.read = now;
         self.misses = 0;
         self.missed = None;
         self.other = None;
@@ -371,7 +375,8 @@ impl Open {
     fn mark(&self, now: Duration) -> Option<Mark> {
         let (reason, ids) = self.problem.clone()?;
         let due = self.settled.is_some_and(|at| now >= at + MARK_AFTER);
-        (due && self.seen.on_paper).then_some(Mark { bubble: self.number, area: self.seen.area, reason, ids })
+        let old = now >= self.read + KEEP_UNSEEN;
+        (due && !old && self.seen.on_paper).then_some(Mark { bubble: self.number, area: self.seen.area, reason, ids })
     }
 }
 
@@ -622,6 +627,16 @@ mod tests {
         let view = step(&mut r, 1250, &line);
         assert_eq!((view.marks.len(), view.marks[0].reason), (1, Reason::NotFound));
         assert!(play(&mut r, 1500, &[&[], &[]]).marks.is_empty(), "the mark goes with its bubble");
+    }
+
+    #[test]
+    fn an_old_mark_does_not_return_after_a_long_gap() {
+        let mut r = reader();
+        let maid = [(LOW, "Maid", "The window was open all night.")];
+        assert_eq!(play(&mut r, 0, &[&maid, &maid, &maid, &maid, &maid, &maid]).marks.len(), 1);
+        assert_eq!(step(&mut r, 1500, &[]).marks.len(), 1, "one missed read is forgiven");
+        assert_eq!(step(&mut r, 1750, &maid).marks.len(), 1);
+        assert!(step(&mut r, 60_000, &[]).marks.is_empty());
     }
 
     #[test]

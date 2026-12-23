@@ -83,6 +83,16 @@ describe('Setup', () => {
     expect(loadSettings().choice).toEqual({ video: WEBCAM, audio: null });
   });
 
+  it('remembers "No sound"', async () => {
+    const { onstart, unmount } = open();
+    await fireEvent.change(await screen.findByLabelText('Sound'), { target: { value: '' } });
+    await fireEvent.click(start());
+    await waitFor(() => expect(onstart).toHaveBeenCalled());
+    unmount();
+    open();
+    expect(await screen.findByLabelText('Sound')).toHaveDisplayValue('No sound');
+  });
+
   it('notices a card that is plugged in later', async () => {
     const { source, change } = open({ video: [], audio: [] });
     expect(await screen.findByText(/No capture card found/)).toBeInTheDocument();

@@ -104,7 +104,8 @@ HDR cannot be seen from the window, so the size message also says to turn it off
 when the colours look pale.
 
 **Nothing old is shown.** The subtitle goes when the card is lost, reopened, or the
-window was hidden, and reading starts again only with a new frame.
+window was hidden, and reading starts again only with a new frame. An answer for a
+picture from before is thrown away.
 
 How the subtitles look and where they go:
 [styling guidelines](../styling_guidelines.md), "Subtitles over the game".
@@ -155,7 +156,8 @@ starts again when it shows.
 
 **What is remembered** (`settings.ts`, local storage key `blue-codex.play`): the card
 and sound, volume and mute, the last game, and the hero's name for each game.
-Damaged settings become the defaults.
+"No sound" is remembered for the card it was picked for. Damaged settings become the
+defaults.
 
 ## The fake game
 

@@ -87,11 +87,15 @@
   let watch = pictureWatch();
   /** A frame came since the card was opened or the window was shown. */
   let fresh = false;
+  /** Counts the times everything was forgotten; an answer for a picture from before is old. */
+  let scene = 0;
+  let sceneRead = 0;
   let errors = 0;
   /** When a frozen picture was last opened again. */
   let reopenedAt = -Infinity;
 
   function forget() {
+    scene++;
     fresh = false;
     view = NOTHING;
   }
@@ -133,6 +137,7 @@
     if (!shown.stream || !fresh || !visible()) return null;
     const grey = copy(video);
     if (grey) watch.look(grey, performance.now());
+    sceneRead = scene;
     return session === null ? null : grey;
   }
 
@@ -140,7 +145,7 @@
     onreading?.(reading, timing);
     errors = 0;
     reader = reading.problem;
-    if (fresh) view = reading.view;
+    if (fresh && sceneRead === scene) view = reading.view;
   }
 
   function readFailed(sentence: string) {

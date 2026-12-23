@@ -102,7 +102,7 @@ stateDiagram-v2
 - **Text that is not on paper** (menus, button hints, damage numbers) shows
   something only when it is a sure match of 12 letters or more. It never gets a
   mark.
-- **No subtitle stays more than a second after its English was last seen**, whether
+- **No subtitle or mark stays more than a second after its English was last seen**, whether
   the bubble closed, reading failed for a while, or another text grew in its
   place ("No." and then "No, not before..."). While the rest of the *same script
   line* is being typed, the first part's subtitle stays.
@@ -183,7 +183,7 @@ when the game has a `hero_name` and the player's name differs from it.
 games/<id>/
 ├─ script/lines.jsonl             the script in use
 ├─ translations/sentences.jsonl   the Vietnamese in use
-├─ text.previous/                 the same two files from before the last update
+├─ text.previous/                 the last good copy from before an update
 ├─ .text-copy/                    an update being checked (short-lived)
 └─ .text-new/                     a checked update being moved in (short-lived)
 ```
@@ -209,6 +209,10 @@ flowchart TD
 ```
 
 If the app is closed during the moves, the next load or update finishes them.
+Loads and updates take turns, so two of them never move the same files.
+
+When the text in use is damaged and the previous copy is good, the damaged one is
+deleted instead of moved, so the last good copy stays.
 
 ## The script file
 

@@ -30,6 +30,8 @@ export interface Choice {
   video: Device;
   /** Null: no sound device belongs to the card. */
   audio: Device | null;
+  /** The user picked "No sound" for this card. */
+  silent?: boolean;
 }
 
 export type Problem = 'disconnected' | 'in_use' | 'not_allowed' | 'stopped' | 'sound_stopped';
@@ -63,6 +65,7 @@ export function choose(devices: Devices, saved: Choice | null): Choice | null {
   const cards = devices.video.filter(isCard);
   const video = (saved && same(devices.video, saved.video)) ?? (cards.length === 1 ? cards[0] : null);
   if (!video) return null;
+  if (saved?.silent && video === same(devices.video, saved.video)) return { video, audio: null, silent: true };
   const audio = (saved?.audio && same(devices.audio, saved.audio)) || soundOf(video, devices.audio);
   return { video, audio };
 }
@@ -162,6 +165,8 @@ export function openCard(source: CardSource, choice: Choice, onState: (state: Ca
   async function openSound(wanted: Device) {
     const mine = current;
     const failed = () => {
+      // Another try, running at the same time, got the sound.
+      if (audio) return;
       problem = 'sound_stopped';
       tell();
     };

@@ -95,7 +95,8 @@
     choice = { video, audio: soundOf(video, devices!.audio) };
   }
   function pickSound(id: string) {
-    choice = { video: choice!.video, audio: devices!.audio.find((d) => d.id === id) ?? null };
+    const audio = devices!.audio.find((d) => d.id === id) ?? null;
+    choice = { video: choice!.video, audio, ...(!audio && { silent: true }) };
   }
 
   const fonts = subtitleFonts();

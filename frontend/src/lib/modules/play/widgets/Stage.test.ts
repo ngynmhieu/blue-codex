@@ -191,6 +191,20 @@ describe('Stage', () => {
     expect(screen.getByText('Súp xong rồi.')).toBeInTheDocument();
   });
 
+  it('throws away an answer for a picture from before the window was hidden', async () => {
+    const { container } = open();
+    await run(600);
+    let answer = (_: Reading) => {};
+    readPicture.mockReturnValueOnce(new Promise((done) => (answer = done))).mockReturnValue(new Promise(() => {}));
+    await run(300);
+    showWindow(false);
+    showWindow(true);
+    await run(150);
+    answer(reading({ subtitles: [line] }));
+    await settle();
+    expect(container).not.toHaveTextContent('Súp xong rồi.');
+  });
+
   it('tells about the reader, and forgets it after a good read', async () => {
     readPicture.mockResolvedValue(reading({}, { problem: 'Reading the text stopped. Trying again.' }));
     open();

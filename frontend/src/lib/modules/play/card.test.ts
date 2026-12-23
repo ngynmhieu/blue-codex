@@ -19,6 +19,13 @@ describe('choose', () => {
     expect(choose(PC, renamed)).toEqual({ video: CARD, audio: SOUND });
   });
 
+  it('keeps "No sound" for the card it was picked for', () => {
+    expect(choose(PC, { video: CARD, audio: null, silent: true })).toEqual({ video: CARD, audio: null, silent: true });
+    expect(choose(PC, { video: CARD, audio: null })).toEqual({ video: CARD, audio: SOUND });
+    const other = { video: device('old', 'Old card'), audio: null, silent: true };
+    expect(choose(PC, other)).toEqual({ video: CARD, audio: SOUND });
+  });
+
   it('never takes a saved device without a name for another one without a name', () => {
     const blank = device('x', '');
     expect(choose({ video: [blank], audio: [] }, { video: device('old', ''), audio: null })).toBeNull();
@@ -203,6 +210,25 @@ describe('openCard', () => {
     await settle();
     expect(last().problem).toBeNull();
     expect(f.videos.length).toBe(1);
+  });
+
+  it('says nothing about the sound when one of two tries got it', async () => {
+    const f = fakeSource();
+    f.source.audio = refuse('NotReadableError');
+    open(f);
+    await settle();
+    expect(last().problem).toBe('sound_stopped');
+    let tries = 0;
+    f.source.audio = async () => {
+      if (++tries > 1) throw new DOMException('', 'NotReadableError');
+      return new Track('audio');
+    };
+    f.change();
+    f.change();
+    await settle();
+    expect(tries).toBe(2);
+    expect(f.live(f.audios)).toBe(1);
+    expect(last().problem).toBeNull();
   });
 
   it('does not open sound for ever when it keeps ending', async () => {
