@@ -1,25 +1,59 @@
 //! App state shared by the commands, and where its files live on disk.
 
 use blue_codex_core::library::{games_dir, GameLibrary};
-use blue_codex_core::play::Session;
+use blue_codex_core::ocr::Picture;
+use blue_codex_core::play::{Reading, Session};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Everything the commands share. Lives in Tauri's managed state.
 pub struct AppState {
     pub library: GameLibrary,
-    /// The open Play session, if any.
-    play: Mutex<Option<Session>>,
+    play: Mutex<Play>,
+}
+
+/// The open Play session, if any. Sessions are numbered, so that a read or a
+/// close sent for an older one cannot touch the one that is open now.
+#[derive(Default)]
+struct Play {
+    /// The last number given out.
+    number: u64,
+    session: Option<Session>,
 }
 
 impl AppState {
     pub fn new(paths: AppPaths) -> Self {
-        Self { library: GameLibrary::new(paths.games_dir), play: Mutex::new(None) }
+        Self { library: GameLibrary::new(paths.games_dir), play: Mutex::default() }
     }
 
     /// Held for the whole read, so reads and closing take turns.
-    pub fn play(&self) -> MutexGuard<'_, Option<Session>> {
+    fn play(&self) -> MutexGuard<'_, Play> {
         self.play.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Replaces the open session, if any, and returns the new one's number.
+    pub fn open_play(&self, session: Session) -> u64 {
+        let mut play = self.play();
+        play.number += 1;
+        play.session = Some(session);
+        play.number
+    }
+
+    /// Fine when that session is not open any more.
+    pub fn close_play(&self, number: u64) {
+        let mut play = self.play();
+        if play.number == number {
+            play.session = None;
+        }
+    }
+
+    pub fn read(&self, number: u64, picture: Picture) -> Result<Reading, String> {
+        let mut play = self.play();
+        let current = play.number == number;
+        match &mut play.session {
+            Some(session) if current => Ok(session.read(picture)),
+            _ => Err("Play is not open.".into()),
+        }
     }
 }
 
@@ -38,6 +72,51 @@ pub fn app_paths(app_data_dir: &Path) -> AppPaths {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use blue_codex_core::ocr::{OcrEngine, TextLine};
+    use blue_codex_core::play::{Reader, Script, Translations};
+    use std::sync::Arc;
+
+    struct Blind;
+
+    impl OcrEngine for Blind {
+        fn read(&mut self, _: &Picture) -> Result<Vec<TextLine>, String> {
+            Ok(vec![])
+        }
+    }
+
+    fn state() -> AppState {
+        AppState::new(AppPaths { games_dir: "games".into() })
+    }
+
+    fn session() -> Session {
+        let script = Script::parse(r#"{"id":"l1","speaker":"Cook","sentences":[{"id":"l1.1","en":"No."}]}"#).unwrap();
+        let translations = Translations::parse("", &script).unwrap().0;
+        Session::new(Reader::new(script, translations, None), Arc::new(|| Ok(Box::new(Blind)))).unwrap()
+    }
+
+    fn read(state: &AppState, number: u64) -> Result<Reading, String> {
+        state.read(number, Picture::new(2, 2, vec![0; 4]).unwrap())
+    }
+
+    #[test]
+    fn a_late_close_leaves_the_new_session_open() {
+        let state = state();
+        let first = state.open_play(session());
+        let second = state.open_play(session());
+        state.close_play(first);
+        assert!(read(&state, second).is_ok());
+        state.close_play(second);
+        assert_eq!(read(&state, second).err().as_deref(), Some("Play is not open."));
+    }
+
+    #[test]
+    fn a_read_for_an_older_session_is_refused() {
+        let state = state();
+        let first = state.open_play(session());
+        let second = state.open_play(session());
+        assert_eq!(read(&state, first).err().as_deref(), Some("Play is not open."));
+        assert_ne!(first, second);
+    }
 
     #[test]
     fn games_live_in_the_app_data_folder() {

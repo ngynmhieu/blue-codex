@@ -59,6 +59,24 @@ describe('startReading', () => {
     expect(failing.onError).not.toHaveBeenCalled();
   });
 
+  it('stops when it is told to while an answer or an error is handled', async () => {
+    for (const read of [() => after(1), () => Promise.reject('no')]) {
+      const spies = { grab: vi.fn(() => picture), read: vi.fn(read), onReading: vi.fn(() => stop()), onError: vi.fn(() => stop()) };
+      const stop = startReading(spies);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(spies.grab).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('stops while there is no picture yet', async () => {
+    const loop = start(() => after(1), () => null);
+    await vi.advanceTimersByTimeAsync(300);
+    loop.stop();
+    const before = loop.grab.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(loop.grab).toHaveBeenCalledTimes(before);
+  });
+
   it('reports an error and goes on reading', async () => {
     let n = 0;
     const loop = start(() => (n++ === 0 ? Promise.reject('Play is not open.') : after(1)));

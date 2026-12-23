@@ -7,7 +7,7 @@
    */
   import { onMount } from 'svelte';
   import { errorText } from '$lib/shared/api';
-  import { closePlay, openFakeGame, readPicture, type FakeLine, type View } from '../api';
+  import { closePlay, openFakeGame, readPicture, type View } from '../api';
   import { HEIGHT, WIDTH, painter } from '../fake/draw';
   import { judge, type Result, type Run } from '../fake/judge';
   import { checks, type Check, type Frame } from '../fake/scenario';
@@ -27,6 +27,8 @@
   let times = $state.raw<(Timing & { ocr_ms: number })[]>([]);
   let act: { frame: Check['frame']; began: number } | null = null;
   let gone = false;
+  /** Ends the check that is running now. */
+  let stop = () => {};
 
   const middle = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
   const summary = (values: number[]) =>
@@ -41,17 +43,19 @@
     message = '';
     view = NOTHING;
     const record: Run = { readings: [], errors: [], openError: null };
+    let session = 0;
     try {
-      await openFakeGame(check.fault);
+      ({ session } = await openFakeGame(check.fault));
     } catch (e) {
       record.openError = message = errorText(e);
     }
     if (!record.openError) {
+      if (gone) return void closePlay(session);
       const began = performance.now();
       act = { frame: check.frame, began };
-      const stop = startReading({
+      const stopReading = startReading({
         grab: () => copy(video),
-        read: readPicture,
+        read: (picture) => readPicture(session, picture),
         onReading: (reading, timing) => {
           record.readings.push({ t: performance.now() - began, reading });
           view = reading.view;
@@ -63,11 +67,18 @@
           message = sentence;
         },
       });
-      await new Promise((done) => setTimeout(done, check.ms));
-      stop();
+      await new Promise<void>((done) => {
+        const timer = setTimeout(done, check.ms);
+        stop = () => {
+          clearTimeout(timer);
+          done();
+        };
+      });
+      stopReading();
       act = null;
       view = NOTHING;
-      await closePlay();
+      await closePlay(session);
+      if (gone) return;
     }
     results = { ...results, [check.id]: judge(check, record) };
     running = '';
@@ -102,13 +113,16 @@
     void video.play();
     // The game's own font must be there before the first line is typed.
     void Promise.all([openFakeGame(null), document.fonts.load('46px Literata')])
-      .then(([lines]: [FakeLine[], unknown]) => (all = checks(lines)))
+      .then(([game]) => {
+        all = checks(game.lines);
+        return closePlay(game.session);
+      })
       .catch((e) => (message = errorText(e)));
     return () => {
       gone = true;
       cancelAnimationFrame(next);
       stream.getTracks().forEach((track) => track.stop());
-      void closePlay();
+      stop();
     };
   });
 </script>

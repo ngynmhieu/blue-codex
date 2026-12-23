@@ -154,9 +154,14 @@ sequenceDiagram
 
 | Command | Sends | Returns |
 |---|---|---|
-| `read_picture` | raw grey bytes; headers `width`, `height` | `Reading` |
-| `close_play` | nothing | nothing |
-| `open_fake_game` | `fault`: null, `no_english`, `slow`, `hang` or `error` | the fake game's lines |
+| `read_picture` | raw grey bytes; headers `session`, `width`, `height` | `Reading` |
+| `close_play` | `session` | nothing |
+| `open_fake_game` | `fault`: null, `no_english`, `slow`, `hang` or `error` | `{ session, lines }`: the session's number and the fake game's lines |
+
+Every session has a number (`AppState::open_play` gives it out). Opening a new
+one replaces the old one. A read for an older number is refused ("Play is not
+open.") and a close for an older number does nothing, so leaving Play and
+opening it again at once is safe whatever order the calls arrive in.
 
 `open_fake_game` exists in development builds only. It opens a session on
 invented lines (`crates/blue-codex-core/fixtures/fake-game/`) with real Windows

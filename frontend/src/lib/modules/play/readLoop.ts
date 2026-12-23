@@ -36,6 +36,7 @@ export function startReading(o: {
       if (stopped) return;
       o.onError(errorText(e));
     }
+    if (stopped) return;
     timer = setTimeout(once, Math.max(0, READ_EVERY_MS - (performance.now() - began)));
   }
 

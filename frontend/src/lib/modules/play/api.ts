@@ -51,10 +51,12 @@ export interface Grey {
   bytes: Uint8Array;
 }
 
-export const readPicture = ({ width, height, bytes }: Grey) =>
-  invoke<Reading>('read_picture', bytes, { headers: { width: String(width), height: String(height) } });
+/** `session` is the number that opening Play returned. */
+export const readPicture = (session: number, { width, height, bytes }: Grey) =>
+  invoke<Reading>('read_picture', bytes, { headers: { session: String(session), width: String(width), height: String(height) } });
 
-export const closePlay = () => invoke<void>('close_play');
+/** Fine when that session is not open any more. */
+export const closePlay = (session: number) => invoke<void>('close_play', { session });
 
 /** A fault of the fake game's reader. */
 export type Fault = 'no_english' | 'slow' | 'hang' | 'error';
@@ -67,5 +69,10 @@ export interface FakeLine {
   vi: string;
 }
 
+export interface FakeGame {
+  session: number;
+  lines: FakeLine[];
+}
+
 /** Development builds only: opens Play on invented lines. */
-export const openFakeGame = (fault: Fault | null) => invoke<FakeLine[]>('open_fake_game', { fault });
+export const openFakeGame = (fault: Fault | null) => invoke<FakeGame>('open_fake_game', { fault });

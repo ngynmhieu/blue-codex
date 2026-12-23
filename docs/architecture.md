@@ -232,9 +232,9 @@ the game page, and Play sends each subtitle with its timings to the window.
 | library | `get_cover` | `number[]` (76,800 bytes) | A game's cover light map, 240×320, one byte per pixel |
 | library | `set_cover` | nothing | Validates and stores a cover light map and its settings (atomic) |
 | library | `remove_cover` | nothing | Deletes a game's cover; fine when there is none |
-| play | `read_picture` | `Reading` | Takes grey bytes as the raw body and the size in the headers `width` and `height`; returns the subtitles and marks to show now, the OCR time, restarts, and a problem sentence |
-| play | `close_play` | nothing | Ends the session |
-| play | `open_fake_game` | `FakeLine[]` | Development builds only: opens a session on invented lines, with one `fault` if asked |
+| play | `read_picture` | `Reading` | Takes grey bytes as the raw body and the size and session number in the headers `width`, `height` and `session`; returns the subtitles and marks to show now, the OCR time, restarts, and a problem sentence |
+| play | `close_play` | nothing | Ends the session with that number; a late close never ends a newer one |
+| play | `open_fake_game` | `{ session, lines }` | Development builds only: opens a session on invented lines, with one `fault` if asked |
 | library | `import_game` | `string` (the new game id) | Takes `source`, a folder path; copies it into `games/<id>` (temp folder, then rename), off the main thread (async); an error sentence otherwise |
 
 ### The window frame

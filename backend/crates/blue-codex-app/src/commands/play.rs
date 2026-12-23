@@ -7,7 +7,7 @@ use tauri::State;
 use tauri::ipc::{InvokeBody, Request};
 
 /// Reads one picture: grey bytes as the body, its size in the `width` and
-/// `height` headers. It runs off the main thread, so the window never waits.
+/// `height` headers, the session's number in `session`. It runs off the main thread, so the window never waits.
 #[tauri::command(async)]
 pub fn read_picture(state: State<'_, AppState>, request: Request<'_>) -> Result<Reading, String> {
     let InvokeBody::Raw(bytes) = request.body() else {
@@ -15,26 +15,23 @@ pub fn read_picture(state: State<'_, AppState>, request: Request<'_>) -> Result<
     };
     let header = |name| request.headers().get(name).and_then(|v| v.to_str().ok());
     let picture = picture_from(header("width"), header("height"), bytes.clone())?;
-    match state.play().as_mut() {
-        Some(session) => Ok(session.read(picture)),
-        None => Err("Play is not open.".into()),
-    }
+    let session = header("session").and_then(|v| v.parse().ok()).ok_or("The picture came without its session.")?;
+    state.read(session, picture)
 }
 
-/// Ends the session; fine when there is none.
+/// Ends that session; fine when it is not open any more.
 #[tauri::command(async)]
-pub fn close_play(state: State<'_, AppState>) {
-    *state.play() = None;
+pub fn close_play(state: State<'_, AppState>, session: u64) {
+    state.close_play(session);
 }
 
 /// Development builds only: opens Play on the fake game's invented script, with
 /// one fault built into its reader if asked. Returns the lines to act out.
 #[cfg(debug_assertions)]
 #[tauri::command(async)]
-pub fn open_fake_game(state: State<'_, AppState>, fault: Option<String>) -> Result<Vec<fake::FakeLine>, String> {
+pub fn open_fake_game(state: State<'_, AppState>, fault: Option<String>) -> Result<fake::FakeGame, String> {
     let (session, lines) = fake::open(fault.as_deref())?;
-    *state.play() = Some(session);
-    Ok(lines)
+    Ok(fake::FakeGame { session: state.open_play(session), lines })
 }
 
 fn picture_from(width: Option<&str>, height: Option<&str>, bytes: Vec<u8>) -> Result<Picture, String> {
@@ -66,6 +63,12 @@ pub mod fake {
         pub en: String,
         /// Empty for the line that is not translated.
         pub vi: String,
+    }
+
+    #[derive(Serialize)]
+    pub struct FakeGame {
+        pub session: u64,
+        pub lines: Vec<FakeLine>,
     }
 
     #[derive(Clone, Copy, PartialEq)]

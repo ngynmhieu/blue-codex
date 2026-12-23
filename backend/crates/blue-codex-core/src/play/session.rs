@@ -45,6 +45,7 @@ pub struct Session {
     last_try: Instant,
     limit: Duration,
     wait: Duration,
+    start: fn(MakeEngine) -> std::io::Result<Worker>,
 }
 
 /// A thread with its own engine. Dropping this drops the channels: a late
@@ -75,6 +76,7 @@ impl Session {
             last_try: now,
             limit: READ_LIMIT,
             wait: SLOW_TRIES,
+            start: Worker::start,
         })
     }
 
@@ -84,23 +86,31 @@ impl Session {
             return self.failed();
         }
         self.last_try = Instant::now();
-        let worker = self.worker.get_or_insert_with(|| Worker::start(self.make.clone()));
-        // When the thread is gone, both of these fail at once.
-        let _ = worker.pictures.send(picture);
-        match worker.answers.recv_timeout(self.limit) {
-            Ok(Ok(answer)) => {
+        match self.ask(picture) {
+            Some(answer) => {
                 self.failures = 0;
                 self.view = self.reader.step(self.began.elapsed(), answer.seen);
                 let ocr_ms = answer.ocr.as_millis() as u32;
                 Reading { view: self.view.clone(), ocr_ms, restarts: self.restarts, problem: None }
             }
-            _ => {
+            None => {
                 self.worker = None;
                 self.restarts += 1;
                 self.failures += 1;
                 self.failed()
             }
         }
+    }
+
+    /// The worker's answer, or nothing when it hangs, fails or cannot start.
+    fn ask(&mut self, picture: Picture) -> Option<Answer> {
+        if self.worker.is_none() {
+            self.worker = (self.start)(self.make.clone()).ok();
+        }
+        let worker = self.worker.as_ref()?;
+        // When the thread is gone, both of these fail at once.
+        let _ = worker.pictures.send(picture);
+        worker.answers.recv_timeout(self.limit).ok()?.ok()
     }
 
     /// One failure is forgiven. After that nothing is known to be on screen,
@@ -121,10 +131,10 @@ impl Session {
 }
 
 impl Worker {
-    fn start(make: MakeEngine) -> Worker {
+    fn start(make: MakeEngine) -> std::io::Result<Worker> {
         let (pictures, inbox) = channel::<Picture>();
         let (outbox, answers) = channel();
-        std::thread::spawn(move || {
+        std::thread::Builder::new().name("ocr".into()).spawn(move || {
             let mut engine = match make() {
                 Ok(engine) => engine,
                 Err(e) => {
@@ -142,8 +152,8 @@ impl Worker {
                     return;
                 }
             }
-        });
-        Worker { pictures, answers }
+        })?;
+        Ok(Worker { pictures, answers })
     }
 }
 
@@ -267,6 +277,14 @@ mod tests {
         assert_eq!((texts(&first), first.restarts), (vec![SOUP_VI], 1));
         assert!(texts(&read(&mut s)).is_empty());
         assert_eq!(texts(&read(&mut s)), [SOUP_VI]);
+    }
+
+    #[test]
+    fn a_thread_that_cannot_start_is_a_failed_read() {
+        let mut s = session(&[Reads(SOUP)]);
+        s.start = |_| Err(std::io::Error::other("no threads left"));
+        assert_eq!((read(&mut s).restarts, read(&mut s).restarts), (1, 2));
+        assert_eq!(read(&mut s).problem.as_deref(), Some(STOPPED));
     }
 
     #[test]

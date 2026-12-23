@@ -256,6 +256,8 @@ impl Reader {
                     open.subtitle = None;
                 }
                 open.problem = problem.filter(|_| open.subtitle.is_none());
+            } else if first {
+                open.subtitle = None;
             }
         }
         if now >= settled + MARK_AFTER {
@@ -647,6 +649,32 @@ mod tests {
             }
             assert_eq!((view.subtitles.len(), view.marks.len()), (expected, 0), "{text}");
         }
+    }
+
+    #[test]
+    fn text_off_paper_that_grows_into_something_unknown_loses_its_subtitle() {
+        let mut r = reader();
+        let mut view = View::default();
+        for n in 0..2 {
+            view = r.step(Duration::from_millis(250 * n), off_paper(LEAVES));
+        }
+        assert_eq!(texts(&view), [LEAVES_VI]);
+        for n in 2..4 {
+            view = r.step(Duration::from_millis(250 * n), off_paper("Nobody leaves the kitchen tonight. Purple elephants dance on every roof."));
+        }
+        assert!(view.subtitles.is_empty() && view.marks.is_empty());
+    }
+
+    #[test]
+    fn a_first_row_that_flashes_off_paper_is_only_wrong_for_one_read() {
+        // For one read the first row looks like a name above the second.
+        let mut r = reader();
+        let good = [(LOW, "Guard", BOTH)];
+        let before = play(&mut r, 0, &[&good, &good]);
+        assert_eq!(texts(&before), [BOTH_VI]);
+        let odd = [(LOW, LEAVES, "Somebody took the silver spoon.")];
+        assert_eq!(play(&mut r, 500, &[&odd]), before);
+        assert_eq!(play(&mut r, 750, &[&good, &good]), before);
     }
 
     #[test]
