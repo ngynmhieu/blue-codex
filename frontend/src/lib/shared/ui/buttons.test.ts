@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CELLS, cells, door, gear, screen } from './buttons';
+import { CELLS, CONSOLE, cells, console, door, gear, screen } from './buttons';
 
 const count = (tones: Int8Array, tone: number) => tones.filter((t) => t === tone).length;
 
@@ -17,6 +17,19 @@ describe('the pictures of the buttons', () => {
 
   it('fill with gold when they are lit', () => {
     for (const picture of [door, gear, screen(false)]) expect(count(cells(picture, 1), 2)).toBeGreaterThan(count(cells(picture, 0), 2) + 30);
+  });
+
+  it('click the controllers onto the console and light its screen', () => {
+    const at = (lit: number) => cells(console, lit, CONSOLE, false);
+    /** Columns with nothing in them, between the first and the last with something. */
+    const gaps = (tones: Int8Array) => {
+      const used = Array.from({ length: CONSOLE.w }, (_, x) => Array.from({ length: CONSOLE.h }, (_, y) => tones[y * CONSOLE.w + x]).some((t) => t >= 0));
+      return used.slice(used.indexOf(true), used.lastIndexOf(true)).filter((u) => !u).length;
+    };
+    expect(gaps(at(0))).toBe(4);
+    expect(gaps(at(1))).toBe(0);
+    expect(count(at(0), 1)).toBe(0);
+    expect(count(at(1), 1)).toBeGreaterThan(50);
   });
 
   it('grow the screen, and shrink it again in full screen', () => {

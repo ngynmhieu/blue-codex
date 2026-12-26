@@ -61,8 +61,7 @@ describe('GamePage', () => {
     const { unmount } = render(GamePage, { id: 'fft' });
     await screen.findByRole('heading', { level: 1 });
     expect(screen.getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/');
-    // You see where it leads without pointing at it.
-    expect(screen.getByText('Library')).toHaveClass('on');
+    expect(screen.queryByText('Library')).toBeNull();
     unmount();
     invokeMock.mockRejectedValue('No such game.');
     render(GamePage, { id: 'gone' });

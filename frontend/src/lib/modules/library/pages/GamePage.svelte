@@ -192,7 +192,7 @@
 </script>
 
 <main>
-  <div class="back"><DitherButton picture={door} label="Library" word="always" href="/" /></div>
+  <div class="door"><DitherButton picture={door} label="Library" href="/" /></div>
   {#if error}
     <PageShell><p class="error" role="alert">{error}</p></PageShell>
   {:else if brief}
@@ -253,7 +253,7 @@
 <style>
   main { position: relative; }
   /* Where the Play screen has its door too. */
-  .back { position: absolute; z-index: 2; left: 18px; top: 14px; }
+  .door { position: absolute; z-index: 2; left: 18px; top: 14px; }
   /* The title stands on the cover's dark foot; the pointer still reaches the picture beside it. */
   header { position: relative; margin-top: -72px; pointer-events: none; }
   header > :global(*) { pointer-events: auto; }

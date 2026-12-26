@@ -30,8 +30,8 @@ frontend/
 │     │  │                   pageCard, codexPage), pageText (writing on a page),
 │     │  │                   convert + lightmap (poster covers), numeral (a
 │     │  │                   chapter's lamp), wipe + threshold (page wipe maths)
-│     │  ├─ ui/              PageShell (page width + padding), LogoMark, DitherButton +
-│     │  │                   buttons (door, gear, screen), easedWheel (the eased mouse wheel)
+│     │  ├─ ui/              PageShell (page width + padding), LogoMark, DitherButton + DitherIcon +
+│     │  │                   buttons (door, gear, screen, console), easedWheel (the eased mouse wheel)
 │     │  └─ styles/          tokens.css, components.css (bc-*), app.css
 │     └─ modules/<feature>/  one vertical slice per feature
 │        ├─ api.ts           typed wrappers over backend/crates/blue-codex-app/src/commands/<feature>.rs

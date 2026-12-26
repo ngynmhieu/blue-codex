@@ -7,6 +7,8 @@
    */
   import { onMount, tick } from 'svelte';
   import { errorText } from '$lib/shared/api';
+  import { CONSOLE, console } from '$lib/shared/ui/buttons';
+  import DitherIcon from '$lib/shared/ui/DitherIcon.svelte';
   import { pickGameFolder } from '$lib/modules/library';
   import { checkPlay, updateGameText, type PlayCheck } from '../api';
   import { choose, plainName, soundOf, type CardSource, type Choice, type Devices } from '../card';
@@ -29,6 +31,7 @@
   let choice = $state.raw<Choice | null>(null);
   let cardError = $state('');
   let starting = $state(false);
+  let pointed = $state(false);
   let box: HTMLDivElement;
 
   const n = (v: number) => v.toLocaleString('en');
@@ -127,9 +130,10 @@
 </script>
 
 <div class="entry" bind:this={box}>
-  <button type="button" class="play" disabled={!choice || starting} onclick={start}>
-    <!-- An arrow in steps, like the dithered art. -->
-    <svg viewBox="0 0 18 20" aria-hidden="true"><path d="M0 0h3v2h3v2h3v2h3v2h3v4h-3v2h-3v2h-3v2h-3v2h-3z" /></svg>Play
+  <button type="button" class="play" disabled={!choice || starting} onclick={start}
+    onmouseenter={() => (pointed = true)} onmouseleave={() => (pointed = false)}
+    onfocus={(e) => (pointed ||= e.currentTarget.matches(':focus-visible'))} onblur={() => (pointed = false)}>
+    <DitherIcon picture={console} size={CONSOLE} cell={4} edge={false} lit={(pointed && !!choice) || starting} />Play
   </button>
 
   <div class="facts">
@@ -189,11 +193,11 @@
 
 <style>
   .entry { display: flex; align-items: center; gap: var(--space-8); margin-top: 26px; }
-  .play { flex: none; display: inline-flex; align-items: center; gap: 14px; height: 60px; padding: 0 34px 0 28px; border: 0; border-radius: var(--radius-xs); background: var(--gold); color: var(--on-gold); font-weight: 600; line-height: 1; cursor: pointer; transition: background-color var(--dur-hover) var(--ease-out); }
-  .play:hover:enabled { background: var(--gold-bright); }
-  .play:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  /* No plate: the gold console is the button, with its word. */
+  .play { flex: none; display: inline-flex; align-items: center; gap: 20px; padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--text-head); font-weight: 500; line-height: 1; cursor: pointer; transition: color var(--dur-hover) var(--ease-out); }
+  .play:hover:enabled { color: var(--gold); }
+  .play:focus-visible { outline: 2px solid var(--gold); outline-offset: 8px; }
   .play:disabled { opacity: 0.5; cursor: default; }
-  .play svg { width: 18px; height: 20px; fill: currentColor; }
   .facts { max-width: 70ch; color: var(--ink-muted); }
   b { font-weight: 500; color: var(--ink); }
   p { margin: 0; }

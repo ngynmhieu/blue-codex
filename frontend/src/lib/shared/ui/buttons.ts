@@ -1,7 +1,7 @@
 /**
- * The small pictures that are buttons: a door (back), a gear and a screen, drawn in
- * dither cells. `lit` goes from 0 (at rest) to 1 (pointed at): the door opens, the
- * gear turns, the screen grows. DitherButton.svelte draws and moves them.
+ * The small pictures that are buttons: a door (back), a gear, a screen and a console (Play),
+ * drawn in dither cells. `lit` goes from 0 (at rest) to 1 (pointed at): the door opens, the
+ * gear turns, the screen grows, the console comes together. DitherIcon.svelte draws and moves them.
  */
 import { BAYER8, tone } from '$lib/shared/dither';
 
@@ -60,16 +60,37 @@ export const screen = (full: boolean): Picture => (x, y, lit) => {
   return dx >= half.w - 2 || dy >= half.h - 2 ? 0.5 : lit;
 };
 
-/** The tone of every cell: 0 dark, 1 lapis, 2 gold, −1 nothing. A dark edge keeps the picture clear of a bright scene. */
-export function cells(picture: Picture, lit: number): Int8Array {
-  const { w, h } = CELLS;
+export const CONSOLE = { w: 30, h: 14 };
+
+/** A gold handheld console: the two controllers click onto it and its screen lights up. */
+export const console: Picture = (x, y, lit) => {
+  const dx = Math.abs(x + 0.5 - 15);
+  const dy = Math.abs(y + 0.5 - 7);
+  if (dx < 8) {
+    if (dx >= 6 || dy >= 5) return 1;
+    const arrow = x >= 13 && x + 0.5 - 13 < 4.5 - dy;
+    return arrow ? 1 : 0.5 * lit;
+  }
+  const out = dx - 8 - Math.round(2 * (1 - lit));
+  // The outer corners are round.
+  if (out < 0 || out >= 5 || (out > 2 && dy > 4 && Math.hypot(out - 2, dy - 4) > 3)) return null;
+  // A stick on each controller: high on the left one, low on the right one.
+  const stick = x < 15 ? y === 3 || y === 4 : y === 8 || y === 9;
+  return stick && out > 1 && out < 4 ? 0 : 1;
+};
+
+/**
+ * The tone of every cell: 0 dark, 1 lapis, 2 gold, −1 nothing. A dark `edge` keeps the
+ * picture clear of a bright scene.
+ */
+export function cells(picture: Picture, lit: number, { w, h } = CELLS, edge = true): Int8Array {
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? null : picture(x, y, lit));
   const tones = new Int8Array(w * h).fill(-1);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const bright = at(x, y);
       if (bright !== null) tones[y * w + x] = tone(bright, BAYER8[y & 7][x & 7]);
-      else if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => at(x + a, y + b) !== null))) tones[y * w + x] = 0;
+      else if (edge && [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => at(x + a, y + b) !== null))) tones[y * w + x] = 0;
     }
   }
   return tones;

@@ -140,7 +140,7 @@ flowchart TB
   dissolving into the night under the title. A tall poster does not fit, so a band of
   it shows; drag the picture up or down (or focus it and use the arrow keys) to
   choose which. A game without a cover shows the crest without gold.
-- **The door** at the top left of the cover, with the word "Library", leads back to the
+- **The door** at the top left of the cover leads back to the
   Library (`DitherButton`). It is there too while the game loads or cannot be opened.
 - **The title** is split at its first ": " or " - ": the name at 72 px, the rest under
   it at 40 px.

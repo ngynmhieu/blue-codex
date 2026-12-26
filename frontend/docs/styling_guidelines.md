@@ -85,8 +85,8 @@ drawn once, the page swap is instant, a lamp is lit or dark at once).
 
 Slow twinkle (the stars) is the only other motion that runs without input.
 
-The three buttons on the Play screen act out what they do (the door opens, the gear
-turns, the screen grows) and light up gold in about 0.4 s; at once under reduced motion.
+The dithered buttons act out what they do (the door opens, the gear turns, the screen
+grows, Play's console clicks together) and light up gold in about 0.4 s; at once under reduced motion.
 
 ## Shared building blocks
 
@@ -96,7 +96,7 @@ Code in `src/lib/shared/ui/` and `src/lib/app/`:
 |---|---|
 | `PageShell` | Wraps every route's page: centred, max 1280 px, side padding `--space-12`. Pages add no horizontal padding of their own. It does not run the page transition (the layout's `ThresholdOverlay` does, because it must outlive the page being left) |
 | `LogoMark` | The brand mark: the dithered codex logo lit by the Lantern, `size` in CSS pixels (dithering guide, "The logo"). It replaces the gold ◆ as the brand mark; the title bar shows it at `size={22}` |
-| `DitherButton` + `buttons.ts` | A button or link that is a small dithered picture acting out what it does: `door`, `gear`, `screen(full)`; `word` shows its label |
+| `DitherButton`, `DitherIcon` + `buttons.ts` | A button or link that is a small dithered picture acting out what it does: `door`, `gear`, `screen(full)`; `word` shows its label. `DitherIcon` is the picture alone, for a button of another shape: `console`, the gold object beside the word Play (cells of 4 px, no plate, no dark edge) |
 | `TopBar` (`lib/app/`) | The app's own title bar (see "The title bar" below): the brand (a link to the Library), an optional status slot (one `.bc-status`), the window buttons |
 | `WindowControls` (`lib/app/`) | Minimise, Maximise/Restore and Close, inside the TopBar |
 | `DitherCanvas` (`shared/dither/`) | All live imagery; see the dithering guide |
@@ -138,8 +138,8 @@ frontend guidelines, "App frame").
   Hieu turned down pictures made of many small parts, and a knob that looked like a clock.
 - **The door is the way back**, at the same place on both screens: from Play to the game's
   page, from there to the Library.
-- **In Play the word shows only when pointed at**, because the game comes first. On a game's
-  page "Library" always shows. Both in the 22 px serif with a dark shadow.
+- **In Play the word shows only when pointed at**, because the game comes first, in
+  the 22 px serif with a dark shadow. On a game's page the door has no word (Hieu).
 - **The settings stand beside the game, never over it**, on `--night-100`: a 40 px title,
   lapis labels, faint names of which the picked one is `--ink` with a gold diamond.
   No boxes, no `<select>`.

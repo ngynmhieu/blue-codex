@@ -58,8 +58,9 @@ frontend/src/lib/modules/play/
 ## Before playing
 
 `PlayEntry` stands under the title on a game's page
-([ADR-0030](../../../docs/adr/0030-a-games-page-starts-play.md)): the gold **Play**
-button and two lines.
+([ADR-0030](../../../docs/adr/0030-a-games-page-starts-play.md)): the **Play**
+button and two lines. The button is a gold handheld console with its word, on no plate:
+pointed at, its two controllers click on and its screen lights up; it stays so while Play starts.
 
 | Line | Usually | Otherwise, in the same place |
 |---|---|---|
