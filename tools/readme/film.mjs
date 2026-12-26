@@ -100,7 +100,11 @@ await withPage(SIZE, async ({ send, run, until, on }) => {
   // Play, straight from the page.
   await scroll(-100, 14);
   await wait(700);
-  await click('.play', 'Play', 900);
+  const play = await find('.play');
+  await move(play.x, play.y, 900);
+  // The console comes together.
+  await wait(900);
+  await click('.play', 'Play', 100);
   await until(`window.sceneTime() > 0`);
   await run(`document.getElementById('cursor').style.opacity = 0`);
   await until(`window.sceneTime() > window.sceneEnds - 300`);
