@@ -57,7 +57,7 @@ await withPage(SIZE, async ({ send, run, until, on }) => {
   await send('Page.navigate', { url: APP });
   await until(`document.querySelectorAll('a.card').length === 3`);
   // The development server prepares each page at its first visit; not on film.
-  for (const path of ['/games/the-silver-spoon', '/play', '/']) {
+  for (const path of ['/games/the-silver-spoon', '/play/the-silver-spoon', '/']) {
     await send('Page.navigate', { url: APP + path });
     await until(`document.readyState === 'complete' && document.querySelector('main, section')`);
     await wait(2500);
@@ -81,22 +81,26 @@ await withPage(SIZE, async ({ send, run, until, on }) => {
   await click('a.card', 'The Silver Spoon', 800);
   await until(`document.querySelector('[role=listbox]')`);
   await wait(1500);
-  // The Brief: who is who, the words, the story.
-  await scroll(100, 4);
+  // The game's page: who is who, the words, the story and its lamps.
+  await scroll(100, 6);
   await wait(900);
   await click('.star', 'Maid', 800);
   await wait(1700);
   await click('.star', 'Cook', 700);
   await wait(1900);
-  await click('[role=tab]', 'Glossary', 800);
+  await click('[role=tab]', 'Words', 800);
   await wait(1900);
   await click('[role=tab]', 'Story', 500);
-  await wait(1700);
-  // Play.
-  await click('header a, nav a, a', 'Play', 900);
-  await until(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Start' && !b.disabled)`);
-  await wait(1700);
-  await click('button', 'Start', 800);
+  await wait(900);
+  const next = await find('.head', 'Chapter 2');
+  await move(next.x - 200, next.y, 800);
+  await wait(1100);
+  await click('.head', 'Chapter 2', 300);
+  await wait(1900);
+  // Play, straight from the page.
+  await scroll(-100, 14);
+  await wait(700);
+  await click('.play', 'Play', 900);
   await until(`window.sceneTime() > 0`);
   await run(`document.getElementById('cursor').style.opacity = 0`);
   await until(`window.sceneTime() > window.sceneEnds - 300`);

@@ -74,10 +74,21 @@ const nameOrder = (chars: Character[]) =>
 
 const clamp = (v: number) => Math.min(MAX, Math.max(MIN, v));
 
+/** Half stretched to the margins, half evenly spaced: a crowded middle opens up, neighbours stay neighbours. */
+function spread(pts: Point[], axis: 'x' | 'y') {
+  const byPlace = [...pts].sort((a, b) => a[axis] - b[axis]);
+  const low = byPlace[0][axis];
+  const size = Math.max(byPlace[byPlace.length - 1][axis] - low, 1e-6);
+  byPlace.forEach((p, rank) => {
+    const k = ((p[axis] - low) / size + rank / (pts.length - 1)) / 2;
+    p[axis] = clamp(MIN + (MAX - MIN) * k);
+  });
+}
+
 /**
  * One position per character, in 0.08..0.92 on both axes. A force layout of 200 steps:
  * every pair pushes apart, each `skyLinks` pair pulls together like a spring, and a weak
- * pull keeps the sky centred. Starting points come from a hash of each name and the
+ * pull keeps the sky centred; then the result is spread over the whole box. Starting points come from a hash of each name and the
  * work is done in name order, so a character lands in the same place whatever the order
  * of `chars`.
  */
@@ -137,6 +148,10 @@ export function layoutSky(chars: Character[]): Point[] {
     }
   }
 
+  if (n > 2) {
+    spread(pts, 'x');
+    spread(pts, 'y');
+  }
   const out: Point[] = new Array(n);
   order.forEach((orig, k) => (out[orig] = pts[k]));
   return out;
@@ -166,4 +181,44 @@ export function nearestInDirection(points: Point[], from: number, dir: Direction
     }
   });
   return best;
+}
+
+/** Star indices, the most important name first: the active star, what Find matches, its people, the best connected. */
+export function nameOrderIn(n: number, links: [number, number][], active: number | null, matches: Set<number> | null): number[] {
+  const joined = new Array<number>(n).fill(0);
+  const near = new Set<number>();
+  for (const [a, b] of links) {
+    joined[a]++;
+    joined[b]++;
+    if (a === active) near.add(b);
+    if (b === active) near.add(a);
+  }
+  const weight = (i: number) => (i === active ? 4000 : 0) + (matches?.has(i) ? 2000 : 0) + (near.has(i) ? 1000 : 0) + joined[i];
+  return Array.from({ length: n }, (_, i) => i).sort((a, b) => weight(b) - weight(a) || a - b);
+}
+
+/** A name's place under its star in CSS pixels, as CastSky.svelte sets it. */
+const NAME = { perLetter: 10, pad: 12, top: 20, height: 24 };
+/** Half a star's visible size. */
+const STAR = 12;
+
+/** The names that can show without covering each other or another star, taken in `order`. */
+export function namesThatFit(points: Point[], names: string[], box: { width: number; height: number }, order: number[]): Set<number> {
+  if (!box.width || !box.height) return new Set(order);
+  const fits = new Set<number>();
+  const taken: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  const stars = points.map((p) => ({ x: p.x * box.width, y: p.y * box.height }));
+  for (const i of order) {
+    const { x, y } = stars[i];
+    const half = (names[i].length * NAME.perLetter + NAME.pad) / 2;
+    const r = { x0: x - half, x1: x + half, y0: y + NAME.top, y1: y + NAME.top + NAME.height };
+    const clear =
+      taken.every((t) => r.x1 < t.x0 || r.x0 > t.x1 || r.y1 < t.y0 || r.y0 > t.y1) &&
+      stars.every((s, j) => j === i || s.x + STAR < r.x0 || s.x - STAR > r.x1 || s.y + STAR < r.y0 || s.y - STAR > r.y1);
+    // The first is the star you are on: its name always shows.
+    if (!clear && fits.size) continue;
+    fits.add(i);
+    taken.push(r);
+  }
+  return fits;
 }

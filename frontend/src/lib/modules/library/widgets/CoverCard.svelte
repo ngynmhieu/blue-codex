@@ -48,7 +48,7 @@
     {#if game.error}
       <p class="error">{game.error}</p>
     {:else}
-      <p class="counts">{n(game.characters, 'character', 'characters')} · {n(game.terms, 'term', 'terms')} · {n(game.scenes, 'scene', 'scenes')}</p>
+      <p class="counts">{n(game.characters, 'person', 'people')}, {n(game.terms, 'word', 'words')}</p>
     {/if}
   </div>
 </a>
@@ -67,14 +67,14 @@
   .card:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: var(--radius-sm); }
   .cover { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--radius-sm); background: var(--night-100); border: 1px solid var(--line); }
   .body { display: flex; flex-direction: column; gap: var(--space-2); }
-  .status { font-family: var(--font-ui); font-stretch: 75%; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); }
+  .status { color: var(--ink-muted); }
   .glyph { color: var(--lapis); }
   .status.warn { color: var(--warn); }
-  .title { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 24px; line-height: 1.1; }
+  .title { font-weight: 600; font-size: var(--text); }
   .meter { height: 3px; background: var(--night-300); border-radius: var(--radius-full); overflow: hidden; }
   .fill { display: block; width: 0%; height: 100%; background: var(--gold); }
-  .counts { margin: 0; font-size: 13px; color: var(--ink-faint); }
-  .error { margin: 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
+  .counts { margin: 0; color: var(--ink-faint); }
+  .error { margin: 0; color: var(--warn); overflow-wrap: anywhere; }
   @media (prefers-reduced-motion: reduce) {
     .card { transition: none; }
   }

@@ -177,7 +177,7 @@
   /* The text lies over the sky; it lets the pointer through to the art's Lantern. */
   .text { position: absolute; inset: 0; pointer-events: none; }
   .intro { display: flex; flex-direction: column; gap: var(--space-3); padding-top: 62px; }
-  h1 { margin: 0; max-width: 520px; font-family: var(--font-display); font-weight: 500; font-size: 56px; line-height: 1.02; letter-spacing: -0.015em; }
+  h1 { font-size: var(--text-title); line-height: 1; }
   .muted { margin: 0; color: var(--ink-muted); }
   .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-8); padding: var(--space-8) 0; align-items: start; }
   .error { margin: var(--space-8) 0 0; color: var(--warn); }

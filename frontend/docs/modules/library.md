@@ -1,12 +1,12 @@
-# Library and the Brief page (frontend)
+# Library and a game's page (frontend)
 
 ## Overview
 
 - **Library** (`/`): the opening image (the hero), then the **shelf**: one
   `CoverCard` per game in
   the games folder (3:4 dithered cover, status, title, a progress meter at 0%
-  and the size of its Brief as "N characters · N terms · N scenes"). The whole
-  card is one link to the Brief and lifts 6px on hover or focus. The status
+  and the size of its Brief as "N people, N words"). The whole
+  card is one link to the game's page and lifts 6px on hover or focus. The status
   label above the title is one of three, picked in this order:
   - **Cannot read** (in `--warn`, with the reason under the title): the game
     has an `error`;
@@ -35,8 +35,7 @@ each sit in a `PageShell` and line up with the page column.
   [dithering_guidelines.md, Page scenes](../dithering_guidelines.md#page-scenes)).
 - **The text** ("Your library" label, the h1 "The codex that knows the
   story", and the count "N games · N with a Brief" or "No games yet") lies
-  over the sky, top-left in the column (62 px from the top, h1 56 px,
-  at most 520 px wide). The text layer has `pointer-events: none`, so the
+  over the sky, top-left in the column (62 px from the top, the h1 on one line). The text layer has `pointer-events: none`, so the
   pointer anywhere over the hero reaches the canvas's Lantern.
 - **The book's width:** the hero's `PageShell` holds a zero-height probe
   (`<div class="column">`) before the intro; its box is the content column
@@ -99,7 +98,7 @@ flowchart LR
 whose accessible name is "Add a game", holding a 3:4 box with
 `DitherCanvas scene={pageCard} cellPx={2} lantern` (one upright blank page,
 folded corner, a bold + in ink; no gold) and only the title "Add a game"
-under it, in the cover-title style (display face, 24 px), `--ink-muted`,
+under it, in `--ink-muted`,
 `--ink` on hover or focus. Like a cover card it lifts 6 px on hover or focus;
 the Lantern lights the page and the + grows. No instructions, no path.
 
@@ -117,70 +116,123 @@ the Lantern lights the page and the + grows. No instructions, no path.
 - The copy itself (checks, temp folder, rename) is in the backend doc:
   [backend/docs/modules/library.md, Importing a game](../../../backend/docs/modules/library.md#importing-a-game).
 
-- **Brief** (`/games/<id>`): read-only view of one game's Brief (ADR-0019).
-  - Header: a 3:4 cover on the left: the game's own cover (with its gold and
-    the lantern), or else the `crest` scene drawn through `withoutGold`, so it
-    stays dark and lapis. Under it, **Set cover** (no cover yet) or **Change
-    cover** and **Remove cover**; a failed removal shows its reason there.
-    Then the title, the game card, the register ("How to translate") and who
-    wrote it.
-  - Tabs **Cast**, **Glossary**, **Story**, each with its count.
-  - **Find** filters all three at once (names, English, Vietnamese, notes,
-    scene titles and summaries); the tab counts show how many match. In the
-    Cast's Sky view it does not remove stars: it dims the ones that do not
-    match (and their lines and names). With no match at all the sky stays,
-    every star dimmed, and the selection and panel are kept; a "Nothing
-    matches" line shows above the sky. A selected star keeps its gold even
-    when Find dims it. In List view it filters the cards, and "Nothing
-    matches" shows when none is left.
-  - Loading: each Brief load takes a sequence number and only the reply to
-    the newest load is used, so a slow reply (an earlier game, or an earlier
-    reload of the same one) never overwrites a newer Brief.
-  - **Cast** has a **Sky | List** segmented control (Sky by default, buttons
-    with `aria-pressed`).
-    - **Sky:** `CastSky` beside `CastPanel`. Every character is a star; a
-      line joins two characters when either has a form of address for the
-      other (by name or alias). Positions are computed, not stored: a force
-      layout seeded by the names, so the sky looks the same every visit and
-      does not depend on the order of the cast. The first character is
-      selected when the Brief opens. The selected star is the screen's one
-      gold thing and its lines are brighter; the other stars stay lapis and
-      twinkle slowly (drawn once under reduced motion). Names are HTML labels
-      over the canvas, a few px below each star, in `--ink` on a flat
-      `--night-100` chip (`--radius-xs`), dimmed to `--ink-faint` by Find.
-      The sky box has a fixed height (`clamp(560px, 70vh, 720px)`), not the
-      panel's: star positions are percentages, so a box that followed the
-      panel would move every star when the selection changes. The panel sits
-      at the top of its column and scrolls inside the same maximum height.
-    - **Keyboard:** the sky is one focusable listbox (`aria-activedescendant`
-      points at the selected star's option). The arrow keys select the nearest
-      star that way (sideways distance counts double; nothing happens when no
-      star lies that way), Enter or Space selects the active star, a click on
-      a name selects it.
-    - **Panel:** `CastPanel` (a polite live region) shows the selected
-      character's name with the gold `Gloss` growing under it, aliases,
-      description, what the story reveals and from which scene ("From
-      Partings"), and the table of forms of address: to whom, the word for
-      "I", the word for "you", and from which scene ("the start" when
-      always).
-    - **List:** `CastList`, a card per character with the same data, for
-      reading every table quickly.
-  - **Glossary:** terms grouped by kind, English beside the Vietnamese.
-  - **Story:** each chapter with its "story so far" and its scenes in order,
-    with their ids (the ids the Cast's "from" refers to).
+## A game's page (`/games/<id>`)
+
+`GamePage` shows one game: its cover, Play, and what Claude wrote about it
+(the Brief, read-only, ADR-0019). Everything uses one font in three sizes
+(ADR-0031).
 
 ```mermaid
-flowchart LR
-  BP[BriefPage<br/>brief, Find, selected, Sky/List] -->|characters, selected,<br/>matches, onselect| CS[CastSky<br/>listbox + names]
-  BP -->|character, sceneTitle| CP[CastPanel<br/>live region + Gloss]
-  BP -->|filtered characters| CL[CastList]
-  CS --> SKY[widgets/sky.ts<br/>skyLinks, layoutSky,<br/>nearestInDirection]
-  CS -->|points, links,<br/>selected, matches| SS[shared/dither<br/>skyScene]
-  SS --> DC[DitherCanvas<br/>animated twinkle]
-  CS --> DC
+flowchart TB
+  route["routes/games/[id]<br/>puts the two together"] -- "id" --> GP["GamePage<br/>brief, Find, tab"]
+  route -- "play snippet" --> PE["PlayEntry (Play module)<br/>button, Vietnamese?, card"]
+  PE --> GP
+  GP --> WC["WideCover<br/>drag up and down"]
+  GP --> T{"tab"}
+  T -- People --> CS["CastSky + Person"]
+  T -- Words --> W["Words"]
+  T -- Story --> ST["Story<br/>ChapterMark per chapter"]
+  T -- Notes --> N["how to translate, cover,<br/>update the game's text"]
+  GP <--> V[("settings.ts<br/>cover band, open chapters")]
 ```
 
-- **`widgets/sky.ts`** (pure, tested in `sky.test.ts`):
+- **The wide cover** (`WideCover`): the game's cover across the whole window,
+  dissolving into the night under the title. A tall poster does not fit, so a band of
+  it shows; drag the picture up or down (or focus it and use the arrow keys) to
+  choose which. A game without a cover shows the crest without gold.
+- **The door** at the top left of the cover, with the word "Library", leads back to the
+  Library (`DitherButton`). It is there too while the game loads or cannot be opened.
+- **The title** is split at its first ": " or " - ": the name at 72 px, the rest under
+  it at 40 px.
+- **Play** is filled in by the route ([play.md, Before playing](play.md#before-playing),
+  [ADR-0030](../../../docs/adr/0030-a-games-page-starts-play.md)). The Library
+  module knows nothing about the capture card.
+- **Four tabs** in a bar that stays under the title bar while you scroll: **People**,
+  **Words**, **Story**, each with its count, and **Notes**. Picking one slides the gold
+  line to it at once, while dithered cells cover the old content in the direction of
+  travel and uncover the new one (`TabWipe`, 340 ms together). A tab opened from far down
+  another one starts at its top. Under reduced motion it changes at once.
+- **Find** (beside the tabs) works on all tabs at once and the counts follow it. On
+  People it dims the stars that do not match instead of removing them; the selection
+  and its details stay. On Story it filters the scenes of open chapters only.
+- **Loading:** each load takes a number and only the reply to the newest one is
+  used, so a slow reply never replaces a newer game.
+
+**Nothing gives the story away.** Hieu plays these games. So a page shows what is true
+at the start and covers the rest:
+
+| Covered | What shows instead | Uncover |
+|---|---|---|
+| Every chapter but the first | "Chapter 2" and its number of scenes, never its real title | click the row; remembered per game |
+| What the story changes about a person: arc notes, forms of address from a later scene, notes on them | one line, "Show what the story changes" | click it; covered again with the next person |
+| A match of Find in a covered chapter | nothing | open the chapter |
+| The game's summary (`card`) | nothing: it is written for the translator | read `game.json` |
+
+A title without a number ("The king dies") is covered as "A chapter" (`chapterName` in
+`chapter.ts`).
+
+### People
+
+`CastSky` beside `Person`. Every person is a star; a line joins two who have a form
+of address for each other (by name or alias). Places are computed, not stored, from
+the names, so the sky looks the same at every visit. The first person is selected on
+arrival. The selected star is gold and its lines are brighter; the others stay lapis
+and twinkle slowly (drawn once under reduced motion). The sky has no frame and lies
+on the page itself. Its height is fixed (`clamp(560px, 70vh, 720px)`), because the
+places are percentages and must not move when the text beside it changes.
+
+- **Names** stand on a flat night chip under each star, so no dot runs through the
+  letters. In a large cast only names with room show, the important ones first: the
+  selected person, what Find matches, the people they speak with, then whoever has
+  the most lines. Pointing at a star shows its name.
+- **Keyboard:** the sky is one focusable listbox (`aria-activedescendant` points at
+  the selected star). The arrow keys select the nearest star that way, Enter or Space
+  selects the active one.
+- **Person** (a polite live region): name, other names, who they are, and a table of
+  the words they use: speaking to, *I*, *you*.
+
+### Words
+
+The fixed terms, kind by kind, set like a dictionary: English, a dotted line,
+Vietnamese; a note under it. Two columns, one in a narrow window.
+
+### Story
+
+One row per chapter: a big dithered numeral (a diamond for a prologue), the title,
+how many scenes, and Show or Cover. The whole row is the button. An open chapter
+shows its "story so far" and its scenes in order.
+
+**The numeral is a lamp** (`ChapterMark`, `lamp()` in `shared/dither/numeral.ts`).
+Covered, it is dim lapis. Pointing at the row (or reaching it with the keyboard)
+lets gold light rise from its foot to the middle; opening the chapter fills it, and
+it stays lit. Only the inside of the letter changes, never the night around it.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Dark: covered
+  Dark --> Half: pointer or focus on the row
+  Half --> Dark: it leaves
+  Half --> Full: click
+  Full --> Half: click again
+  Full --> Dark: covered while the pointer is away
+```
+
+### Notes
+
+How to translate this game (`register`), who wrote the Brief and when, and three
+actions: Set or Change cover, Remove cover (a failure shows its reason there), and
+Update the game's text, which the route hands to `PlayEntry`.
+
+### What it remembers
+
+`settings.ts` keeps, per game, the cover's band and the open chapters, in the window's
+local storage (`blue-codex.library`). It is how the page looks, not part of the game,
+so it is not in the game's folder. Anything damaged becomes its default.
+
+## The sky's geometry
+
+`widgets/sky.ts` (pure, tested in `sky.test.ts`):
+
   - `skyLinks(chars)`: the sorted, unique pairs `[a, b]` (a < b) of
     characters joined by a form of address. A name or alias shared by
     several characters belongs to the first in name order, so the lines
@@ -188,14 +240,17 @@ flowchart LR
   - `layoutSky(chars)`: one point per character in 0.08..0.92. 200 steps of
     a force layout: every pair pushes apart (strength divided by the cast
     size), each link pulls like a spring (rest length shrinking with the
-    square root of the cast size), and a weak pull to the centre. Start
+    square root of the cast size), and a weak pull to the centre. Then each axis
+    is spread: half stretched to the margins, half evenly spaced, so a big cast
+    does not pile up in the middle. Start
     points come from an FNV-1a hash of each name and the work runs in name
     order, so the result is deterministic and order-free.
   - `nearestInDirection(points, from, dir)`: the star the arrow key moves
     to, or null.
+  - `nameOrderIn` and `namesThatFit`: which names are important, and which of them
+    can show without covering each other or another star.
 - **`shared/dither/scenes/sky.ts`**: `skyScene(points, links, selected,
-  matches)` returns the Scene: a black sky (a faint horizon band along the
-  bottom only, so no dot lattice) with 40 small faint twinkling stars, thin
+  matches)` returns the Scene: a black sky (nothing but stars on it) with 40 small faint twinkling stars, thin
   lines (solid to 0.0015, gone by 0.004; L 0.26, 0.38 from the selected star,
   0.12 to unmatched stars) and the cast stars (a small core with a halo of
   0.12, σ² 0.0008; lapis at most, the selected one gold).
@@ -210,7 +265,7 @@ backend only validates and stores it (`set_cover`, `get_cover`,
 nothing is written before Save.
 
 - **Cover editor** (`widgets/CoverEditor.svelte`, props `id`, `initial`,
-  `onsaved`, `oncancel`): a modal `<dialog>` opened from the Brief header.
+  `onsaved`, `oncancel`): a modal `<dialog>` opened from a game's Notes tab.
   - Drop a poster on the box or click to choose one. It is decoded with
     `createImageBitmap` and kept in memory only while the editor is open; a
     file that is not a picture shows a message. Each load has a token: a
@@ -241,30 +296,29 @@ nothing is written before Save.
     `DEFAULT_COVER` (fine, gold 5%, brightness 0, contrast 1.2, detail 0.6).
     Changing a cover means choosing a poster again, since the old poster was
     not kept.
-  - Save calls `setCover(id, map, settings)` and then `onsaved`; the Brief
-    page closes the editor and reloads the Brief, which reloads the header
+  - Save calls `setCover(id, map, settings)` and then `onsaved`; the game's
+    page closes the editor and reloads the Brief, which reloads the wide
     cover, and focuses the cover button once the reloaded Brief shows it
     (Set cover has become Change cover). Remove cover reloads the same way
     and focuses Set cover. An error stays in the dialog (`errorText`, `role="alert"`).
     Escape or Cancel closes without writing anything. Tab and Shift+Tab wrap
     inside the dialog.
 - **Loading a cover** (`widgets/cover.svelte.ts`, `useCover(id, cover,
-  fallback)`): used by `CoverCard` and the Brief header with getters for the
+  fallback)`): used by `CoverCard` and `GamePage` with getters for the
   game id and its `cover` settings. When the settings are set it calls
   `getCover` once, and again only when the id or the settings object
   changes (a reloaded Brief brings a new object, so a saved cover shows at
   once). New settings for the same game keep the old cover on screen until
-  the new map arrives, so the header does not flash the crest; the cover is
+  the new map arrives, so the page does not flash the crest; the cover is
   dropped at once only when the id changes or the cover is removed. It gives the `scene` (`lightMapScene(map, gold)`), the `cellPx` from
-  the pixel setting, and `own` (true once the cover loaded, which turns the
+  the pixel setting, `map` (the bytes and the gold amount, for `WideCover`), and `own` (true once the cover loaded, which turns the
   lantern on). With no cover, while loading, or when `getCover` fails it
   gives the fallback: `withoutGold(crest)` on the shelf (a module-level
-  value in `CoverCard`, so its identity is stable for the key) and in the
-  header. On the Library the hero's Vietnamese line is the one gold thing, so the
+  value in `CoverCard`, so its identity is stable for the key). On the Library the hero's Vietnamese line is the one gold thing, so the
   shelf crests do not reach gold. The canvas is keyed on the scene, since `DitherCanvas` reads
   `cellPx` and `lantern` when it mounts.
-- An uploaded cover keeps its gold wherever it is drawn, on the shelf and in
-  the Brief header: it is the game's picture, and its gold amount is set by
+- An uploaded cover keeps its gold wherever it is drawn, on the shelf and across
+  the game's page: it is the game's picture, and its gold amount is set by
   the Gold slider (a plateau at the cut turns gold whole, see the tone map).
   The crest fallback is always drawn without gold.
 
@@ -277,7 +331,7 @@ sequenceDiagram
   participant D as shared/dither
   participant A as api.ts
   participant R as Rust (set_cover / get_cover)
-  participant V as CoverCard / Brief header
+  participant V as CoverCard / GamePage
   E->>E: createImageBitmap(poster), crop + settings
   E->>D: cropTo → 240×320 RGBA → toLightMap
   D-->>E: 76,800 bytes; lightMapScene → live preview
@@ -292,9 +346,8 @@ sequenceDiagram
 Backend: `backend/docs/modules/library.md`. Screens follow board S1 of the
 design canvas (https://claude.ai/artifact/HWL9wkXJk7bvYvjjM2u6UT).
 
-**Play** (`/play`) is still a placeholder; Phase 2 builds it (ADR-0022). In
-Phase 2 the Brief page also gains the game's translation progress and the
-agent server switch (ADR-0021).
+Later the game's page also gains the translation's progress and the agent server
+switch (ADR-0021).
 
 ## Structure
 
@@ -302,30 +355,31 @@ agent server switch (ADR-0021).
 lib/modules/library/
 ├─ api.ts                 listGames, getBrief, getCover/setCover/removeCover, pickGameFolder, importGame + the types (snake_case, as in Rust)
 ├─ index.ts               export * from './api'
+├─ settings.ts            what the page remembers per game: cover band, open chapters (+ settings.test.ts)
 ├─ widgets/
 │  ├─ CoverCard.svelte    a game on the Library shelf, with its cover (+ CoverCard.test.ts)
 │  ├─ AddGameCard.svelte  the last shelf tile: pageCard art, folder picker → import (+ AddGameCard.test.ts)
 │  ├─ CoverEditor.svelte  poster → cover dialog: crop, settings, live preview, Save (+ CoverEditor.test.ts)
 │  ├─ cover.svelte.ts     useCover: fetch a game's cover once, fall back to the crest
-│  ├─ CastSky.svelte      the Cast as a sky: canvas, names, keyboard (+ CastSky.test.ts)
-│  ├─ CastPanel.svelte    the selected character's details (live region)
-│  ├─ sky.ts              sky links, force layout, arrow-key neighbour (+ sky.test.ts)
-│  ├─ CastList.svelte     characters, arc notes, forms of address (the List view)
-│  ├─ GlossaryList.svelte terms grouped by kind
-│  └─ StoryOutline.svelte chapters and scenes
+│  ├─ WideCover.svelte    the cover across a game's page, moved by dragging
+│  ├─ CastSky.svelte      the people as a sky: canvas, names, keyboard (+ CastSky.test.ts)
+│  ├─ Person.svelte       the selected person's details (live region)
+│  ├─ sky.ts              sky links, layout, which names fit, arrow-key neighbour (+ sky.test.ts)
+│  ├─ TabWipe.svelte      the dithered change between tabs
+│  ├─ Words.svelte        terms grouped by kind
+│  ├─ Story.svelte        chapters, covered or open
+│  ├─ ChapterMark.svelte  a chapter's numeral, lit like a lamp
+│  └─ chapter.ts          what a covered chapter may say, and its numeral (+ chapter.test.ts)
 └─ pages/
-   ├─ LibraryPage.svelte  route / (full-width hero, own PageShell for text and shelf) (+ LibraryPage.test.ts: shelf, reload errors, hero writing)
-   ├─ BriefPage.svelte    route /games/[id] (+ BriefPage.test.ts)
+   ├─ LibraryPage.svelte  route / (full-width hero, own PageShell for text and shelf) (+ LibraryPage.test.ts)
+   ├─ GamePage.svelte     route /games/[id] (own PageShell under the wide cover) (+ GamePage.test.ts)
    └─ index.ts
-routes/games/[id]/+page.svelte   passes page.params.id to BriefPage
-(art is live: the hero draws `codexPage`, the Add card `pageCard`, the cards and the Brief header draw the game's cover (`lightMapScene`) or `withoutGold(crest)`, the Cast sky draws `skyScene`, all with DitherCanvas, see dithering_guidelines.md)
+routes/games/[id]/+page.svelte   GamePage with Play's PlayEntry inside it
 ```
 
 ## Notes
 
-- Vietnamese renderings use `--font-read` in `--ink` (the English beside
-  them is muted) so the choices to review stand out. The Brief page keeps
-  gold for the selected star and its Gloss only: the register box, "story so
-  far" and arc labels use night and lapis.
+- Vietnamese stands in `--ink` and the English beside it is muted, so the choices to
+  review stand out.
 - Scene ids are shown as titles through the Story's scene list; an id that is
   not in the Story is shown as is.

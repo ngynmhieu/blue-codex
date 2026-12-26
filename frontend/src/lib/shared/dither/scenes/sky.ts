@@ -1,4 +1,4 @@
-import { g2, horizon, rnd, smooth } from './math';
+import { g2, rnd, smooth } from './math';
 import type { Scene } from './types';
 
 /** Distance from (px, py) to the segment (ax, ay)–(bx, by). */
@@ -23,7 +23,7 @@ const STAR_R2 = 0.003;
 const STAR_DY = Math.sqrt(STAR_R2);
 
 /**
- * The Cast sky (Brief page): the characters as stars at `points` (0..1), joined by lines
+ * The Cast sky (a game's People): the characters as stars at `points` (0..1), joined by lines
  * for `links`. Every star stays in the lapis tone and twinkles slowly; only the
  * `selected` star reaches gold, and its lines are brighter. When `matches` is set (Find),
  * stars outside it and lines that touch them are dimmed.
@@ -49,7 +49,7 @@ export function skyScene(
   const faint = Array.from({ length: FAINT }, (_, i) => ({ x: rnd(i + 300), y: rnd(i + 400), s: 0.4 + rnd(i + 500) }));
 
   return (x, y, t, _light, a) => {
-    let L = horizon(y);
+    let L = 0;
     for (let i = 0; i < FAINT; i++) {
       const f = faint[i];
       if (Math.abs(y - f.y) > 0.02) continue;

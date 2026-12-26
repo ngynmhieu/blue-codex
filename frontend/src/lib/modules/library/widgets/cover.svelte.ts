@@ -5,6 +5,8 @@ import { getCover, type CoverSettings } from '../api';
 export interface CoverView {
   readonly scene: Scene;
   readonly cellPx: 3 | 4;
+  /** The game's own light map and gold amount, for another way to draw it. */
+  readonly map: { bytes: Uint8Array; gold: number } | null;
   /** True once the game's own cover has loaded (it then takes the lantern). */
   readonly own: boolean;
 }
@@ -20,7 +22,7 @@ export interface CoverView {
  */
 export function useCover(id: () => string, cover: () => CoverSettings | null, fallback: () => Scene = () => crest): CoverView {
   /** The loaded cover; scene and cell size change together. */
-  let shown = $state.raw<{ scene: Scene; cellPx: 3 | 4 } | null>(null);
+  let shown = $state.raw<{ scene: Scene; cellPx: 3 | 4; map: { bytes: Uint8Array; gold: number } } | null>(null);
 
   // Deriveds compare by identity, so a re-render with the same id and settings object
   // does not run the effect (and fetch) again.
@@ -40,7 +42,11 @@ export function useCover(id: () => string, cover: () => CoverSettings | null, fa
     getCover(want).then(
       (map) => {
         if (!live) return;
-        shown = { scene: lightMapScene(map, settings.gold), cellPx: coverCellPx(settings.pixel) };
+        shown = {
+          scene: lightMapScene(map, settings.gold),
+          cellPx: coverCellPx(settings.pixel),
+          map: { bytes: map, gold: settings.gold },
+        };
         shownId = want;
       },
       () => {
@@ -59,6 +65,9 @@ export function useCover(id: () => string, cover: () => CoverSettings | null, fa
     },
     get cellPx() {
       return shown?.cellPx ?? 4;
+    },
+    get map() {
+      return shown?.map ?? null;
     },
     get own() {
       return shown !== null;

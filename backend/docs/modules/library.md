@@ -26,7 +26,7 @@ games/<id>/
 ```
 
 `examples.json` is optional style examples written with the Brief. The
-library does not read it, so the Brief page does not show it.
+library does not read it, so the game's page does not show it.
 
 The file format in full, and how scene ids make forms of address change over
 the story, is in `tools/brief/README.md`.
@@ -34,7 +34,7 @@ the story, is in `tools/brief/README.md`.
 ```mermaid
 sequenceDiagram
   participant L as LibraryPage.svelte
-  participant B as BriefPage.svelte
+  participant B as GamePage.svelte
   participant C as app: commands/library.rs
   participant G as core: library::GameLibrary
   participant F as %APPDATA%/…/games/

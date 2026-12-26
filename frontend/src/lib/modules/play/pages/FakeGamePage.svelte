@@ -163,7 +163,7 @@
         {@const result = results[check.id]}
         <tr>
           <td>
-            <button type="button" class="bc-btn bc-btn--ghost" disabled={!!running} onclick={() => run(check)}>Run</button>
+            <button type="button" class="bc-link" disabled={!!running} onclick={() => run(check)}>Run</button>
           </td>
           <td>{check.title}</td>
           <td class:bad={result && !result.pass}>
@@ -177,9 +177,9 @@
 </main>
 
 <style>
-  main { max-width: 1200px; margin: 0 auto; padding: var(--space-6); font-family: var(--font-ui); }
+  main { max-width: 1200px; margin: 0 auto; padding: var(--space-6); }
   header { display: flex; justify-content: space-between; align-items: end; }
-  h1 { margin: var(--space-2) 0 var(--space-4); font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: 1; }
+  h1 { margin: var(--space-2) 0 var(--space-4); }
   .runs { display: flex; gap: var(--space-2); margin-bottom: var(--space-4); }
   .screen { --stage-height: 484px; max-width: 860px; height: 484px; margin: 0 auto; background: var(--night-000); }
   .bad { color: var(--warn); }

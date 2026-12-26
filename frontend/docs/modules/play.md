@@ -3,14 +3,17 @@
 ## Overview
 
 Play shows the game from the capture card, plays its sound, and puts the
-Vietnamese over the picture for each English line. The page (`/play`) starts with a
-setup and then shows the stage. Reading and the card are independent: a fault on
+Vietnamese over the picture for each English line. It starts from a game's page and
+goes straight to the picture (`/play/<id>`); Leave goes back to that page. Reading and the card are independent: a fault on
 one side never stops the other.
 
 ```mermaid
 flowchart LR
-  setup["Setup.svelte<br/>game, card, hero's name"] -- "Start" --> page["PlayPage.svelte<br/>owns the reading session"]
+  entry["PlayEntry.svelte<br/>on the game's page"] -- "saves the card and<br/>the hero's name" --> saved[("settings.ts")]
+  entry -- "Play" --> page["PlayPage.svelte<br/>owns the reading session"]
+  saved --> page
   page --> stage["Stage.svelte"]
+  side["Settings.svelte"] --> stage
   card["card.ts<br/>opens and recovers the card"] -- "picture + sound" --> stage
   stage --> video["the video"]
   video --> copy["picture.ts<br/>pictureCopier()"]
@@ -48,40 +51,103 @@ frontend/src/lib/modules/play/
 │  ├─ draw.ts       painter(): one moment of it → a canvas
 │  └─ judge.ts      judge(): the reader's answers → passed, or what went wrong
 ├─ testCard.ts   a card for the unit tests
-├─ widgets/      Setup, Stage, Subtitles
-└─ pages/        PlayPage, FakeGamePage
+├─ widgets/      Stage, Subtitles, Settings (beside the game) and its PickList
+└─ pages/        PlayEntry (Play's part of a game's page), PlayPage, FakeGamePage
 ```
 
-## The setup screen
+## Before playing
 
-| Row | Shows | Problems, in the same row |
+`PlayEntry` stands under the title on a game's page
+([ADR-0030](../../../docs/adr/0030-a-games-page-starts-play.md)): the gold **Play**
+button and two lines.
+
+| Line | Usually | Otherwise, in the same place |
 |---|---|---|
-| Game | only when there are several; the last one played comes first | |
-| Card | the card it found; every camera is in the list | none found, not sure which, Windows refuses (Retry) |
-| Sound | the input that belongs to the card, or "No sound" | |
-| Hero's name | only for a game with a hero to name; remembered per game | |
-| Text | how many sentences are translated | no script, damaged (the previous copy is used), translations that do not match, Windows cannot read English |
+| Vietnamese | "Vietnamese ready", or "12 of 6,071 sentences in Vietnamese" | "No Vietnamese yet. You can still play." with **Add it**; a script that cannot be read; damaged (the previous copy is used); translations that do not match; Windows cannot read English |
+| Card | "UGREEN 25854, with sound" | none found (it shows up by itself when plugged in); which one is it? (each device is a link); Windows refuses (Retry) |
 
-**Only a missing card stops Start.** Anything else costs the subtitles, not the game.
-"Update the game's text" takes a new script and translations from a folder
-([how](../../../backend/docs/modules/play.md)). A card plugged in now shows up by
-itself. Start waits until the picked game was looked at (so the saved hero's name is
-used), and up to 2 seconds for the subtitle letters to load.
+**Only a missing card stops Play.** Anything else costs the subtitles, not the game.
+
+It asks only what it cannot know:
+
+```mermaid
+flowchart TB
+  open["the game's page opens"] --> known{"is it clear which<br/>device is the card?"}
+  known -- no --> ask["names every device"] --> play
+  known -- yes --> play["Play pressed"]
+  play --> name{"a hero to name, translations<br/>that use it, and never asked?"}
+  name -- yes --> hero["asks what you named the hero"] --> play2["Play pressed again"] --> go
+  name -- no --> go["the picture"]
+```
+
+- **There is nothing to change here.** The page says which card it will use; another card,
+  another sound or another name for the hero is changed beside the running game ("The
+  settings", below), where you see and hear the difference.
+- **The camera stays off while you look at the page.** The web view hides the names and
+  ids of devices until the app has used a camera. Until then the page trusts the card used
+  before. Play looks for real; if the card is gone, the page says so and stays.
+- **Add it**, and "Update the game's text" under Notes, take a new script and
+  translations from a folder ([how](../../../backend/docs/modules/play.md)).
+- A quick Play waits until the game was looked at (so the saved hero's name is used),
+  and up to 2 seconds for the subtitle letters to load.
 
 ## The stage
 
 The picture fills the space under the title bar, or the whole screen, with black
 beside it when the shape differs. The controls stand at the top, because the
-subtitles need the bottom, and hide with the mouse pointer after 3 seconds.
+subtitles need the bottom, and hide with the mouse pointer after 3 seconds (not while
+the settings are open).
+
+| Button (`shared/ui`: `buttons.ts`, `DitherButton`) | At rest | Pointed at |
+|---|---|---|
+| Leave | a closed door | it opens, gold light falls on the step |
+| Settings | a gear | it turns by two teeth and turns gold; it stays so while the settings are open |
+| Full screen | a small screen | it grows and fills with gold; in full screen it is large and shrinks |
+
+The word shows beside the button only when you point at it or reach it with the keyboard.
+A dark edge around each picture keeps it visible on a bright scene.
 
 | Key | Does |
 |---|---|
 | F, or double click | full screen on and off (Esc also leaves it) |
 | M | mute |
+| Esc, or a click on the picture | closes the settings |
 
-`PlayPage` opens the reading session while the picture already shows. If it does not
+### The settings
+
+The gear opens them, and the game steps aside: the picture shrinks to the left and
+`Settings` stands beside it (440 px, at most half the width), uncovered by dither cells.
+Neither the game nor a subtitle is covered, and both go on. Every change counts at once
+([ADR-0032](../../../docs/adr/0032-play-settings-stand-beside-the-game.md)).
+
+```mermaid
+flowchart LR
+  side["Settings.svelte"] -- "card, sound" --> stage["Stage.svelte"]
+  side -- volume --> stage
+  side -- "hero's name" --> page["PlayPage.svelte"]
+  stage -- "another card: close, open" --> card["card.ts"]
+  stage -- "another sound: listen()" --> card
+  stage -- "the choice" --> page
+  page -- saves --> saved[("settings.ts")]
+  page -- "another name:<br/>a new session" --> rust["Rust: open_play"]
+```
+
+| Setting | What it lists | A change |
+|---|---|---|
+| Card | every camera Windows has | opens that card, with its own sound |
+| Sound | "The card's own sound" if it has one, every other sound input, "No sound" | only the sound changes; the picture goes on |
+| Volume | a bar; it says "Volume, muted" while muted | moving it also ends mute |
+| The hero's name | only when the game has a hero and translations | counts when you leave the field or press Enter; subtitles start again with it. Empty means the name in the game's text |
+
+A gold diamond slides to what you pick (`PickList`). A device that is plugged in or out
+changes the lists while they are open. The stage never saves the choice itself, so the fake
+game cannot replace your real card.
+
+`PlayPage` reads the saved card and hero's name and opens the reading session while the picture already shows. If it does not
 open, the reason shows for 12 seconds and the game goes on without subtitles. Every
 session that was opened is closed when you leave, even one that opens too late.
+
+Opened by its address before a card was ever chosen, it goes back to the game's page.
 
 While the stage is open the PC and its screen stay awake (a controller does not
 count as using the PC).
@@ -128,6 +194,8 @@ stateDiagram-v2
   Opening --> InUse: another program has it
   Opening --> NotAllowed: Windows refuses
   Opening --> Disconnected: no such device
+  Playing --> Opening: another card is picked
+  Playing --> Playing: another sound is picked
   Playing --> Disconnected: the picture's track ends
   Disconnected --> Playing: looked every 2 s, and when<br/>Windows reports a device
   Disconnected --> InUse: there again, but refused 3 times

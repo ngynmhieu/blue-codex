@@ -31,7 +31,7 @@ boundary between modules, or reverses an earlier record.
 | [0009](0009-personal-data-stays-out-of-the-repo.md) | Personal data and binaries stay out of the repo | Accepted |
 | [0010](0010-feature-modules-frontend-backend.md) | Feature modules on both sides, with docs per module | Accepted; backend layout superseded by 0018 |
 | [0011](0011-tauri-commands-and-events.md) | The UI talks to Rust through Tauri commands and events | Accepted |
-| [0012](0012-visual-style.md) | Night-blue and gold design system with dithered imagery | Accepted; extended by 0024 |
+| [0012](0012-visual-style.md) | Night-blue and gold design system with dithered imagery | Accepted; extended by 0024, type replaced by 0031 |
 | [0013](0013-phone-photo-over-lan.md) | Phase 1 input is a phone photo over the home LAN | Superseded by 0022 |
 | [0014](0014-automatic-knowledge-no-review-step.md) | Knowledge is built automatically, with no review step | Superseded by 0019 and 0020 |
 | [0015](0015-corrections-mark-glosses-stale.md) | Corrections are stored as examples and mark glosses stale | Superseded by 0020 |
@@ -49,3 +49,6 @@ boundary between modules, or reverses an earlier record.
 | [0027](0027-sentences-and-whole-script-search.md) | Translations are stored per sentence, and every search covers the whole script | Accepted |
 | [0028](0028-read-the-whole-picture.md) | The reader reads the whole picture, one read at a time | Accepted |
 | [0029](0029-the-window-owns-the-card.md) | The window owns the capture card, and sound is opened apart from the picture | Accepted |
+| [0030](0030-a-games-page-starts-play.md) | A game's page starts Play, and asks only what it cannot know | Accepted |
+| [0031](0031-one-typeface-three-sizes.md) | One typeface in three sizes | Accepted |
+| [0032](0032-play-settings-stand-beside-the-game.md) | Play's settings stand beside the game, and count at once | Accepted; fills in ADR-0030 |

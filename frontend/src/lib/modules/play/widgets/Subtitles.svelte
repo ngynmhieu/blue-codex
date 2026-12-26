@@ -113,12 +113,12 @@
     transition: text-shadow var(--dur-hover);
   }
   .line {
-    margin: 0; padding: 0 130px; font-family: var(--font-read); font-weight: 500; line-height: 1.32;
+    margin: 0; padding: 0 130px; font-family: var(--font-subtitle); font-weight: 500; line-height: 1.32;
     color: var(--subtitle-ink); text-wrap: balance; animation: come var(--dur-hover) ease-out;
   }
-  .line b { margin-right: 0.2em; font: 700 1.139em/1 var(--font-display); letter-spacing: 0.01em; color: var(--gold-bright); }
+  .line b { margin-right: 0.2em; font: 700 1.139em/1 var(--font); letter-spacing: 0.01em; color: var(--gold-bright); }
   .older, .older b { color: var(--subtitle-old); }
-  .mark { font-family: var(--font-ui); font-size: 26px; font-stretch: 75%; color: var(--subtitle-mark); }
+  .mark { font-family: var(--font-mark); font-size: 26px; font-stretch: 75%; color: var(--subtitle-mark); }
   .probe { position: absolute; left: 0; right: 0; visibility: hidden; text-align: center; animation: none; }
   @keyframes come { from { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .line { animation: none; } .words { transition: none; } }

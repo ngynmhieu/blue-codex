@@ -16,20 +16,22 @@ description: Use when building or restyling any Blue Codex screen or component â
    layout specific to that component.
 4. Colours only through `var(--token)`. A missing colour is a new token in
    `tokens.css`, never a literal in a component.
-5. Fonts by role: display = Cormorant Garamond, UI = Mona Sans at
-   `font-stretch: 75%` for labels and buttons, Vietnamese reading = Literata,
-   paths/URLs only = JetBrains Mono. **Never** a terminal or monospace look.
+5. One font in three sizes (ADR-0031): Cormorant Garamond for everything, 72 / 40 /
+   22 px (`--text-title`, `--text-head`, `--text`). Never add a font or a size; use
+   colour and weight. Only the subtitles over the game have their own fonts.
+   **Never** a terminal or monospace look, no small capitals.
 6. Motion: 150 ms hovers (`--dur-hover`), 700 ms reveals (`--dur-reveal`),
-   plus only the four named motions: Lantern (`lantern` on `DitherCanvas`),
-   Threshold (the layout's `ThresholdOverlay`, never per page), Gloss
-   (`shared/ui/Gloss`) and Depth (far layer cell 4, near layer cell 3).
+   plus only the five named motions: Lantern (`lantern` on `DitherCanvas`),
+   Threshold (the layout's `ThresholdOverlay`, never per page), Lamp
+   (`ChapterMark`, light rising in a big numeral), Travel (the line
+   under the tabs, the diamond in Play's lists) and Depth (far layer cell 4, near layer cell 3).
    Never particle effects. Visible gold focus outline on everything
    interactive. Respect `prefers-reduced-motion`.
-7. Frame: every route wraps its page in `shared/ui/PageShell` (`wide` for the
-   Brief; the Library places its own, so its opening image spans the full width); the TopBar is in the layout. **One gold thing per screen**
-   (exempt: the brand diamond, the active-tab underline and focus outline,
-   and an uploaded cover; the written Vietnamese line on the Library, the selected star on
-   the Brief); status labels stay
+7. Frame: every page sits in `shared/ui/PageShell` (the Library and a game's page
+   place their own, so their image spans the full width); the TopBar is in the layout. **One gold thing per screen**
+   (exempt: the brand diamond, the picked tab's line and focus outline,
+   and an uploaded cover; the written Vietnamese line on the Library, on a
+   game's page Play, the selected star, the opened chapters); status labels stay
    muted, art that must not compete goes through `withoutGold`.
    The window has no system frame: the TopBar is the app's own 44 px title bar
    (`--titlebar-h`, same surface as the page, no line, drag region, `WindowControls`

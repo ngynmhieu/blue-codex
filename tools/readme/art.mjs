@@ -16,7 +16,7 @@ async function studio(FRAMES, LOOP) {
   const { BAYER8, tone, readPalette, book, bookCutout } = await import('/src/lib/shared/dither/index.ts');
   const { rnd, g2, smooth } = await import('/src/lib/shared/dither/scenes/math.ts');
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  await Promise.all(['500 150px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 20px "Mona Sans Variable"'].map((f) => document.fonts.load(f)));
+  await Promise.all(['500 150px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"'].map((f) => document.fonts.load(f)));
 
   function paint(ctx, scene, width, height, cell, ground) {
     const colours = readPalette(ground);
@@ -78,10 +78,8 @@ async function studio(FRAMES, LOOP) {
     paint(ctx, scene, W, H, 4, 'night');
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = css('--lapis');
-    ctx.font = '600 21px "Mona Sans Variable"';
-    ctx.fontStretch = 'semi-condensed';
-    ctx.letterSpacing = '4px';
-    ctx.fillText('ENGLISH ON SCREEN. VIETNAMESE BENEATH.', 98, 212);
+    ctx.font = '500 44px "Cormorant Garamond"';
+    ctx.fillText('English on screen. Vietnamese beneath.', 97, 212);
     ctx.fillStyle = css('--ink');
     ctx.font = '500 158px "Cormorant Garamond"';
     ctx.letterSpacing = '-3px';
@@ -171,8 +169,8 @@ const work = mkdtempSync(join(tmpdir(), 'blue-codex-art-'));
 mkdirSync(MEDIA, { recursive: true });
 const out = (name) => fileURLToPath(new URL(name, MEDIA));
 await withPage({ width: 1280, height: 800 }, async ({ send, run, until }) => {
-  await send('Page.navigate', { url: `${APP}/play` });
-  await until(`document.readyState === 'complete' && document.querySelector('section')`);
+  await send('Page.navigate', { url: `${APP}/` });
+  await until(`document.readyState === 'complete' && document.querySelector('main')`);
   const tiles = await run(`(${studio})(${FPS * LOOP_S}, ${LOOP_S})`);
   for (let n = 0; n < FPS * LOOP_S; n++) writeFileSync(join(work, `${String(n).padStart(3, '0')}.png`), Buffer.from(await run(`bannerFrame(${n})`), 'base64'));
   for (const [name, data] of Object.entries(tiles)) writeFileSync(out(`${name}.png`), Buffer.from(data, 'base64'));

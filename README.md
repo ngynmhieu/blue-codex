@@ -15,12 +15,12 @@
 
 <p align="center">
   <a href="docs/media/walkthrough.mp4">
-    <img src="docs/media/walkthrough.webp" width="100%" alt="A walk through Blue Codex: the Library, the Brief of a game with its cast drawn as a constellation, then the game itself with Vietnamese subtitles under each English line.">
+    <img src="docs/media/walkthrough.webp" width="100%" alt="A walk through Blue Codex: the Library, a game's page with its cast drawn as a constellation, then the game itself with Vietnamese subtitles under each English line.">
   </a>
 </p>
 
 <p align="center">
-  <sub>The Library, a game's Brief, then Play. <a href="docs/media/walkthrough.mp4">Watch the film in full quality.</a><br>
+  <sub>The Library, a game's page, then Play. <a href="docs/media/walkthrough.mp4">Watch the film in full quality.</a><br>
   <i>The Silver Spoon</i> is a small game invented for this film, and its subtitles are scripted.</sub>
 </p>
 

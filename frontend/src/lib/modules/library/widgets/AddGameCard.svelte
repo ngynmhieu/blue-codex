@@ -58,8 +58,8 @@
   .card:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: var(--radius-sm); }
   .card[aria-busy='true'] { cursor: progress; }
   .page { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--radius-sm); background: var(--night-100); }
-  .title { font-family: var(--font-display); font-weight: 500; font-size: 24px; line-height: 1.1; }
-  .error { margin: 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
+  .title { line-height: 1.1; }
+  .error { margin: 0; color: var(--warn); overflow-wrap: anywhere; }
   @media (prefers-reduced-motion: reduce) {
     .card { transition: none; }
   }

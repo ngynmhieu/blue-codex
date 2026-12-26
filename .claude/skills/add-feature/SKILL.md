@@ -41,8 +41,8 @@ and the spec section for the feature in `docs/superpowers/specs/`.
 3. `widgets/` for components (+ `X.test.ts` beside each), `pages/<Name>Page.svelte`
    and `pages/index.ts`.
 4. Route: `frontend/src/routes/<path>/+page.svelte` that only imports and
-   renders the page. Add a TopBar entry in `lib/app/TopBar.svelte` and the
-   `active` case in `routes/+layout.svelte` if it is a top-level section.
+   renders the page. The title bar has no section links (ADR-0030): say how the
+   user reaches the new page.
 5. Other modules are used only through `$lib/modules/<other>`.
 
 ## 4. Docs (part of the feature, not an afterthought — CLAUDE.md Rule 1)

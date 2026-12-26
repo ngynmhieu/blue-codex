@@ -251,7 +251,7 @@
           <span>Zoom <b>×{crop.zoom.toFixed(1)}</b></span>
           <input type="range" min="1" max="4" step="0.1" value={crop.zoom} oninput={(e) => moveTo(crop.cx, crop.cy, +e.currentTarget.value)} />
         </label>
-        <label class="bc-btn bc-btn--ghost again">
+        <label class="bc-link again">
           Choose another poster
           <input class="file" type="file" accept="image/*" aria-label="Choose another poster" onchange={(e) => load(e.currentTarget.files?.[0])} />
         </label>
@@ -311,38 +311,35 @@
     border-radius: var(--radius-sm);
     background: var(--night-200);
     color: var(--ink);
-    font-family: var(--font-ui);
   }
   dialog::backdrop { background: var(--night-000); opacity: 0.85; }
   .editor { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-8); }
   .left, .right { display: flex; flex-direction: column; gap: var(--space-4); }
-  h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: 1; }
   .stage { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--radius-sm); background: var(--night-100); border: 1px solid var(--line); }
   .crop { position: absolute; inset: 0; cursor: grab; touch-action: none; }
   .crop:active { cursor: grabbing; }
   .crop:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
   .pick { position: absolute; inset: 0; cursor: pointer; border-radius: var(--radius-sm); }
   .pick:focus-within { border-color: var(--gold); }
-  .pick-title { font-family: var(--font-display); font-size: 24px; color: var(--ink); }
+  .pick-title { color: var(--ink); }
   .file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   .again { position: relative; align-self: flex-start; }
   .again:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
   .field { display: flex; flex-direction: column; gap: var(--space-2); }
-  .name, .slider span { font-size: 14px; color: var(--ink-muted); }
+  .name, .slider span { color: var(--ink-muted); }
   .slider { display: flex; flex-direction: column; gap: var(--space-2); }
   .slider span { display: flex; justify-content: space-between; }
   .slider b { color: var(--ink); font-weight: 500; }
   .slider input { accent-color: var(--lapis); }
   .slider input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); overflow: hidden; }
-  .seg button { appearance: none; border: 0; background: transparent; color: var(--ink-muted); min-height: 36px; padding: 0 16px; font-family: var(--font-ui); font-stretch: 75%; font-weight: 500; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out); }
+  .seg button { appearance: none; border: 0; background: transparent; color: var(--ink-muted); min-height: 36px; padding: 0 16px; cursor: pointer; transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out); }
   .seg button + button { border-left: 1px solid var(--line-strong); }
   .seg button:hover { color: var(--ink); }
   .seg button[aria-pressed='true'] { background: var(--field-500); color: var(--ink); }
   .seg button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-  .note { margin: 0; font-size: 13px; color: var(--ink-faint); }
+  .note { margin: 0; color: var(--ink-faint); }
   .error { margin: 0; color: var(--warn); }
   .actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: auto; }
-  .bc-btn:disabled { opacity: 0.5; cursor: default; }
   @media (max-width: 760px) { .editor { grid-template-columns: 1fr; } }
 </style>

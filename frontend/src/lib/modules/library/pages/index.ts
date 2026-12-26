@@ -1,2 +1,2 @@
 export { default as LibraryPage } from './LibraryPage.svelte';
-export { default as BriefPage } from './BriefPage.svelte';
+export { default as GamePage } from './GamePage.svelte';

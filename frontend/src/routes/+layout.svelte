@@ -2,7 +2,6 @@
   import '$lib/shared/styles/app.css';
   import TopBar from '$lib/app/TopBar.svelte';
   import ThresholdOverlay from '$lib/app/ThresholdOverlay.svelte';
-  import { page } from '$app/state';
   import { afterNavigate } from '$app/navigation';
   import { onMount } from 'svelte';
   import { guardFileDrops } from '$lib/app/fileDrop';
@@ -27,16 +26,10 @@
     content.scrollTo?.(0, 0);
     content.focus({ preventScroll: true });
   });
-
-  const active = $derived.by(() => {
-    const p = page.url.pathname;
-    if (p.startsWith('/play')) return 'play';
-    return 'library';
-  });
 </script>
 
 <div class="frame">
-  <TopBar {active} />
+  <TopBar />
   <div class="content" tabindex="-1" bind:this={content}>
     {@render children()}
   </div>

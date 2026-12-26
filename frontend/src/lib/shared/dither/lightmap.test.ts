@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COVER_H, COVER_W } from './convert';
-import { lightMapScene } from './lightmap';
+import { bandShare, lightMapScene, wideCover } from './lightmap';
 
 const N = COVER_W * COVER_H;
 /** A ramp: 0 at the top-left to 255 at the bottom-right, row by row. */
@@ -71,5 +71,21 @@ describe('lightMapScene', () => {
     const gold = s(0.999, 0.999, 0, dark, 0.75);
     expect(gold).toBeGreaterThanOrEqual(0.82);
     expect(s(0.999, 0.999, 0, { x: 0.999, y: 0.999, on: 1 }, 0.75)).toBe(gold);
+  });
+});
+
+describe('wideCover', () => {
+  const at = (top: number, y: number, map = ramp) => wideCover(map, 0)(top)(0.5, y, 0, dark, 3.2);
+
+  it('shows a band as wide as the cover: its top at 0, its bottom at 1', () => {
+    expect(bandShare(3.2)).toBeCloseTo(0.234, 3);
+    expect(at(0, 0)).toBeLessThan(0.01);
+    expect(at(1, 0)).toBeGreaterThan(at(0, 0) + 0.3);
+  });
+  it('dissolves into the night at its foot', () => {
+    const grey = new Uint8Array(N).fill(120);
+    expect(at(0.5, 0.2, grey)).toBeGreaterThan(0.2);
+    expect(at(0.5, 0.7, grey)).toBeLessThan(at(0.5, 0.2, grey));
+    expect(at(0.5, 0.95, grey)).toBe(0);
   });
 });

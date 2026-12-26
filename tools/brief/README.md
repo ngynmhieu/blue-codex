@@ -30,7 +30,7 @@ flowchart LR
   claude --> cast["characters.json<br/>Cast"]
   claude --> terms["terms.json<br/>Glossary"]
   claude --> story["summaries.json<br/>Story, scene ids in play order"]
-  game & cast & terms & story --> app["copied to the app data folder<br/>→ Library → Brief page"]
+  game & cast & terms & story --> app["copied to the app data folder<br/>→ Library → the game's page"]
 ```
 
 **How time works.** Scene ids in `summaries.json` give the story order. A
@@ -64,11 +64,11 @@ into its own redirected AppData instead):
 Copy-Item -Recurse -Force data\games\fft\* "$env:APPDATA\dev.hieu.bluecodex\games\fft"
 ```
 
-Then reopen the Brief page. Keep the game's `cover.bin` and `cover.json`:
+Then reopen the game's page. Keep the game's `cover.bin` and `cover.json`:
 the command above does not touch them.
 
 **Covers are not part of the Brief files.** A game's cover is set in the app
-(Brief page, Set cover: drop a poster, crop, adjust, Save), which writes
+(the game's page, Notes, Set cover: drop a poster, crop, adjust, Save), which writes
 `cover.bin` and `cover.json` into the game's folder in the app data folder.
 Do not write them by hand or copy a poster in, and leave them alone when you
 update a Brief (the Brief files are `game.json` and `knowledge/`). The poster

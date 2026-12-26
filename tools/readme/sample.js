@@ -38,11 +38,11 @@
       ['cold soup', 'súp nguội', 'idioms', 'The Cook’s word for any disaster.'], ['to count the plates', 'đếm đĩa', 'idioms', 'To be bored.'], ['by the kettle!', 'thề có cái ấm!', 'idioms'],
     ].map(([en, vi, kind, note = null]) => ({ en, vi, kind, note })),
     chapters: [
-      { id: 'c1', title: 'Before the soup', story_so_far: 'The house is quiet. The table is set for nine, and there are eight spoons.', scenes: [
+      { id: 'c1', title: 'Chapter 1: Before the soup', story_so_far: 'The house is quiet. The table is set for nine, and there are eight spoons.', scenes: [
         { id: 's1', title: 'The kitchen', summary: 'The Cook counts the spoons twice. The Guard closes the door.' },
         { id: 's2', title: 'By the window', summary: 'The Maid remembers a candle that went out by itself.' },
         { id: 's3', title: 'The baker’s boy', summary: 'Bread arrives. So does a new suspect.' }] },
-      { id: 'c2', title: 'After the candle', story_so_far: 'Everyone has a story, and the cat has the best view.', scenes: [
+      { id: 'c2', title: 'Chapter 2: After the candle', story_so_far: 'Everyone has a story, and the cat has the best view.', scenes: [
         { id: 's4', title: 'The cold pantry', summary: 'Somebody has been counting the plates.' },
         { id: 's5', title: 'A small lamp', summary: 'The Cook tells whose spoon it was.' },
         { id: 's6', title: 'The bread basket', summary: 'Something shines under the bread.' }] },

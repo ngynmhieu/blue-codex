@@ -50,6 +50,8 @@ export function fakeSource() {
   const videos: Track[] = [];
   const audios: Track[] = [];
   const opened: string[] = [];
+  /** Sound devices that were asked for. */
+  const heard: string[] = [];
   let changed = () => {};
   const source: Fake = {
     devices: PC,
@@ -63,7 +65,8 @@ export function fakeSource() {
       videos.push(track);
       return track as unknown as MediaStreamTrack;
     },
-    openAudio: async () => {
+    openAudio: async (id: string) => {
+      heard.push(id);
       const track = await source.audio();
       audios.push(track);
       return track as unknown as MediaStreamTrack;
@@ -74,7 +77,7 @@ export function fakeSource() {
     },
   };
   const live = (tracks: Track[]) => tracks.filter((t) => t.readyState === 'live').length;
-  return { source, videos, audios, opened, live, change: () => changed() };
+  return { source, videos, audios, opened, heard, live, change: () => changed() };
 }
 
 export const CHOICE: Choice = { video: CARD, audio: SOUND };

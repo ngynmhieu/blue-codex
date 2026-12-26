@@ -154,10 +154,10 @@ flowchart LR
 | Component | Status | Responsibility | Doc |
 |---|---|---|---|
 | `routes/` | built | URLs only; each page mounts one module page | [frontend_guidelines](../frontend/docs/frontend_guidelines.md) |
-| `lib/app/` | built | Shell: TopBar (the app's own title bar: logo, Library, Play, status slot, drag region, WindowControls for Minimise / Maximise-Restore / Close, ADR-0025), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
-| `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes (and the dithered scroll bar in `app.css`); `dither/` (the live Canvas 2D art engine, scenes and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `Gloss`, `LogoMark`, `easedWheel` for the eased mouse wheel) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
-| `lib/modules/library` | built | Library (`/`): a full-width written codex page (`codexPage`), game cards with their covers and the Add a game card (folder picker → `import_game`); Brief (`/games/<id>`): Cast, Glossary, Story with search, and the cover editor (poster → dithered light map; with the import, one of the two things the UI writes) | [library](../frontend/docs/modules/library.md) |
-| `lib/modules/play` | built | Play (`/play`): `Setup` (game, card, sound, hero's name, state of the text), then `Stage` (the card's picture and sound, subtitles over it, one message when something is wrong). Opens and recovers the card, copies the picture to the reader about 4 times a second. The fake game (`/dev/fake-game`, development only) plays 27 checks on the real stage | [play](../frontend/docs/modules/play.md) |
+| `lib/app/` | built | Shell: TopBar (the app's own title bar: brand, status slot, drag region, WindowControls for Minimise / Maximise-Restore / Close, ADR-0025), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
+| `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes (and the dithered scroll bar in `app.css`); `dither/` (the live Canvas 2D art engine, scenes and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `LogoMark`, `easedWheel` for the eased mouse wheel) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
+| `lib/modules/library` | built | Library (`/`): a full-width written codex page (`codexPage`), game cards with their covers and the Add a game card (folder picker → `import_game`); a game's page (`/games/<id>`): the wide cover, Play, and the Brief in four tabs (People, Words, Story, Notes) with search, later story covered; the cover editor (poster → dithered light map; with the import, one of the two things the UI writes) | [library](../frontend/docs/modules/library.md) |
+| `lib/modules/play` | built | `PlayEntry` on a game's page (the Play button, whether the Vietnamese is ready, which card; asks only what it cannot know, ADR-0030), then `/play/<id>`: `Stage` (the card's picture and sound, subtitles over it, one message when something is wrong; settings for card, sound, volume and the hero's name beside the game, ADR-0032). Opens and recovers the card, copies the picture to the reader about 4 times a second. The fake game (`/dev/fake-game`, development only) plays 27 checks on the real stage | [play](../frontend/docs/modules/play.md) |
 
 ### Commands and events (the contract between the two sides)
 
@@ -204,7 +204,7 @@ snake_case in Rust. Payload fields stay snake_case on both sides.
 
 ```mermaid
 sequenceDiagram
-  participant P as BriefPage.svelte
+  participant P as GamePage.svelte
   participant A as library/api.ts
   participant C as get_brief (app: commands/library.rs)
   participant G as core: library::GameLibrary
@@ -213,7 +213,7 @@ sequenceDiagram
   C->>G: brief(id)
   alt the game's files read
     G-->>C: Ok(Brief)
-    C-->>P: promise resolves → render Cast, Glossary, Story
+    C-->>P: promise resolves → render People, Words, Story
   else missing or broken
     G-->>C: Err("… is not valid: …")
     C-->>P: promise rejects → the sentence is shown on the page
@@ -255,7 +255,7 @@ flowchart TB
   subgraph win["Tauri window (decorations: false)"]
     subgraph bar["TopBar · data-tauri-drag-region"]
       direction LR
-      brand["LogoMark + Blue Codex"] --- nav["Library · Play"] --- drag["spacer (drag)"] --- status["status"] --- ctl["WindowControls"]
+      brand["LogoMark + Blue Codex"] --- drag["spacer (drag)"] --- status["status"] --- ctl["WindowControls"]
     end
     content[".content · overflow-y: auto<br/>dithered scroll bar, easeWheel"]
     overlay["ThresholdOverlay · from --titlebar-h down"]
@@ -272,7 +272,7 @@ writes its Brief (Cast with forms of address, Glossary, Story) as JSON files
 under `data/games/<id>/` (ADR-0019); Hieu may correct them. Put into the
 app data folder (`games/<id>/`) with the Add a game card (next flow), the
 Brief is shown read-only (the cover is the only thing besides the import
-that the app writes): Library → Open Brief (`list_games`, `get_brief`). The
+that the app writes): Library → the game's page (`list_games`, `get_brief`). The
 format is in `tools/brief/README.md`.
 
 **Add a game (built, ADR-0026).** The Library's last card opens the system
@@ -300,12 +300,12 @@ sequenceDiagram
   U->>U: reload list_games
 ```
 
-**Cover (built).** On the Brief page, Set cover opens the cover editor: Hieu
+**Cover (built).** On a game's page, under Notes, Set cover opens the cover editor: Hieu
 drops a poster, crops it to 3:4 and tunes the look with a live dithered
 preview. The conversion runs in the frontend (`shared/dither/convert.ts`);
 only the 240×320 light map and its settings go to Rust, on Save
-(`set_cover`). The poster itself is never stored. The shelf and the Brief
-header fetch the map (`get_cover`) and dither it live with a lantern
+(`set_cover`). The poster itself is never stored. The shelf and the game's
+page fetch the map (`get_cover`) and dither it live with a lantern
 (`shared/dither/lightmap.ts`); details in the
 [library module doc](../frontend/docs/modules/library.md#covers).
 
@@ -347,9 +347,10 @@ sequenceDiagram
 
 **Play (built; ADR-0022, ADR-0023, ADR-0027, ADR-0028, ADR-0029).**
 
-1. The setup checks the game's text (`check_play`) and finds the card. Start
-   shows the card's picture and sound, scaled for the monitor, and opens a
-   reading session (`open_play`). Without one the game still plays.
+1. The game's page checks the game's text (`check_play`) and finds the card. Play
+   goes straight to `/play/<id>` and shows the card's picture and sound, scaled for the monitor, and opens a
+   reading session (`open_play`). Without one the game still plays. The settings beside
+   the game change the card or the sound at once; another hero's name opens a new session.
 2. About four times a second it copies the whole picture as grey bytes and sends
    it to Rust. It sends the next one only after the answer.
 3. Windows OCR reads the words, and they are grouped into speech bubbles.
@@ -379,6 +380,7 @@ flowchart LR
 
 | Data | Location | In git? |
 |---|---|---|
+| The card, volume and hero names; per game the cover's band and open chapters | the window's local storage | no |
 | Code, docs | repo | yes |
 | Games, their Briefs and covers (`games/<id>/`, cover in `cover.bin` + `cover.json`), their script and translations by sentence; missed lines (planned) | `%APPDATA%\dev.hieu.bluecodex\` | no |
 | A game's Brief, working copy (cast, glossary, story), its script and its translations | `data/games/<game>/`, `data/source/` | no (gitignored) |

@@ -35,7 +35,7 @@ describe('CoverCard', () => {
 
   it('shows the Brief size and the status', () => {
     render(CoverCard, { game: game() });
-    expect(screen.getByText('25 characters · 84 terms · 136 scenes')).toBeInTheDocument();
+    expect(screen.getByText('25 people, 84 words')).toBeInTheDocument();
     expect(screen.getByText('Brief ready')).toBeInTheDocument();
   });
 
@@ -57,12 +57,12 @@ describe('CoverCard', () => {
 
   it('uses singular nouns for a count of one', () => {
     render(CoverCard, { game: game({ characters: 1, terms: 1, scenes: 1 }) });
-    expect(screen.getByText('1 character · 1 term · 1 scene')).toBeInTheDocument();
+    expect(screen.getByText('1 person, 1 word')).toBeInTheDocument();
   });
 
   it('hides the counts line when the game cannot be read', () => {
     render(CoverCard, { game: game({ error: 'bad' }) });
-    expect(screen.queryByText(/characters ·/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/people,/)).not.toBeInTheDocument();
   });
 
   it('does not fetch a cover when the game has none', () => {

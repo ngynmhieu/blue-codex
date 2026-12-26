@@ -3,15 +3,13 @@
 @import "@fontsource/cormorant-garamond/600.css";
 @import "@fontsource/cormorant-garamond/700.css";
 @import "@fontsource-variable/literata/wght.css";
-@import "@fontsource-variable/literata/wght-italic.css";
 @import "@fontsource-variable/mona-sans/wdth.css";
-@import "@fontsource/jetbrains-mono/400.css";
 @import "./tokens.css";
 @import "./components.css";
 
 /* The window does not scroll: the layout's `.content` box under the title bar does. */
 html, body { height: 100%; margin: 0; overflow: hidden; }
-body { background: var(--night-100); font-family: var(--font-ui); }
+body { background: var(--night-100); font-family: var(--font); }
 
 /* The dithered scroll bar ("5B"), everywhere: a 2 px dotted rail (2 px on, 4 px off)
    down the middle of a 12 px gutter, and a thumb that shows as an 8 px wide checker
@@ -29,10 +27,3 @@ body { background: var(--night-100); font-family: var(--font-ui); }
 }
 ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: var(--lapis); background-clip: padding-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
-
-/* Fontsource variable packages register "Mona Sans Variable" / "Literata Variable";
-   tokens.css keeps the design system's family names, so prepend the bundled names. */
-:root {
-  --font-ui: "Mona Sans Variable", "Mona Sans", "Segoe UI", system-ui, sans-serif;
-  --font-read: "Literata Variable", Literata, Georgia, serif;
-}

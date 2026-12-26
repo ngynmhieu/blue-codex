@@ -26,7 +26,7 @@ flowchart LR
 - `sample.js` runs in the page before the app. It stands in for the Rust
   backend and the capture card with *The Silver Spoon*, a game invented for
   the film, and two more invented covers.
-- `film.mjs` walks through the Library, a Brief and Play.
+- `film.mjs` walks through the Library, a game's page and Play.
 - `art.mjs` draws with `$lib/shared/dither`, so the art follows
   [the dithering guidelines](../../frontend/docs/dithering_guidelines.md).
 

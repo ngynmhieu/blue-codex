@@ -31,6 +31,13 @@ or `_`. The app copies it into its own data folder. If the folder is not a
 game folder, or a game with that id exists already, it says so in a sentence
 and changes nothing.
 
+## Play
+
+Open the game in the Library and press **Play**. The line beside the button says
+whether the Vietnamese is there and which capture card is used. It asks for the card
+only when it cannot tell, and once for the name you gave the hero. **Leave** goes back
+to the game, and the door on the game's page (or the name Blue Codex in the title bar) goes to the Library.
+
 How to write a Brief: [tools/brief](../tools/brief/README.md). How to prepare
 the script and its translations for Play:
 [tools/script](../tools/script/README.md).

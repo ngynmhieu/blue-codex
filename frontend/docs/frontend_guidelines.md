@@ -2,9 +2,9 @@
 
 SvelteKit in SPA mode (`adapter-static`, `ssr = false`), Svelte 5 runes,
 TypeScript. It runs inside the Tauri window and talks to the Rust core only
-through Tauri commands and events. Two sections today: **Library** (games and
-their Briefs) and **Play** (the capture card's picture with Vietnamese
-subtitles, ADR-0022).
+through Tauri commands and events. Two features today: **Library** (the games and
+each game's page) and **Play** (the capture card's picture with Vietnamese
+subtitles, ADR-0022), which starts from a game's page (ADR-0030).
 
 ## Layout
 
@@ -16,11 +16,11 @@ frontend/
 │  │  ├─ +layout.svelte      global CSS; TopBar row + .content scroll box (easeWheel);
 │  │  │                      ThresholdOverlay; guardFileDrops
 │  │  ├─ +page.svelte        → library (the Library page)
-│  │  ├─ games/[id]/         → library (the Brief page)
-│  │  ├─ play/               → play (the setup, then the game)
+│  │  ├─ games/[id]/         → library (a game's page) with play's PlayEntry in it
+│  │  ├─ play/[id]/          → play (the game's picture)
 │  │  └─ dev/                development only: icons, fake-game (go home when installed)
 │  └─ lib/
-│     ├─ app/                app shell: TopBar (the title bar: logo, tabs, status slot, drag
+│     ├─ app/                app shell: TopBar (the title bar: brand, status slot, drag
 │     │                      region), WindowControls (window buttons), ThresholdOverlay
 │     │                      (the page transition), fileDrop (and later global stores, status)
 │     ├─ shared/             business-agnostic: api helpers, styles, dither engine, generic ui
@@ -28,9 +28,10 @@ frontend/
 │     │  ├─ dither/          the live art engine: DitherCanvas, engine (one loop), bayer, palette,
 │     │  │                   cells, scenes/ (book, gem, crest, stars, sky, withoutGold,
 │     │  │                   pageCard, codexPage), pageText (writing on a page),
-│     │  │                   convert + lightmap (poster covers), threshold (page wipe maths)
-│     │  ├─ ui/              PageShell (page width + padding), Gloss (gold rule), LogoMark,
-│     │  │                   easedWheel (the eased mouse wheel)
+│     │  │                   convert + lightmap (poster covers), numeral (a
+│     │  │                   chapter's lamp), wipe + threshold (page wipe maths)
+│     │  ├─ ui/              PageShell (page width + padding), LogoMark, DitherButton +
+│     │  │                   buttons (door, gear, screen), easedWheel (the eased mouse wheel)
 │     │  └─ styles/          tokens.css, components.css (bc-*), app.css
 │     └─ modules/<feature>/  one vertical slice per feature
 │        ├─ api.ts           typed wrappers over backend/crates/blue-codex-app/src/commands/<feature>.rs
@@ -43,14 +44,16 @@ frontend/
 ## Rules
 
 1. **Routes stay thin.** A `+page.svelte` imports its page from
-   `$lib/modules/<feature>/pages` and renders it. No logic, no styles.
+   `$lib/modules/<feature>/pages` and renders it. No logic, no styles. When a page
+   needs a piece of another feature, the route puts them together: `games/[id]` hands
+   Play's `PlayEntry` to the Library's `GamePage` as a snippet, so neither module
+   knows the other's screens.
 2. **One feature, one folder.** Everything a feature needs (API wrappers,
    types, widgets, pages, tests) lives under `lib/modules/<feature>/`.
 3. **Cross-module imports go through `index.ts`.** Inside a module, use
    relative imports (`../api`, `../widgets/X.svelte`). From another module,
    import only `$lib/modules/<other>` — never its `widgets/` or `pages/`.
-   Example: a Play page that needs a game's Brief would use `getBrief` from
-   `$lib/modules/library`.
+   Example: Play uses `pickGameFolder` from `$lib/modules/library`.
 4. **`index.ts` exports API and types, not pages.** Pages are mounted only by
    routes via `pages/index.ts`. This keeps modules from importing each other's
    screens and avoids import cycles.
@@ -78,11 +81,11 @@ npm run dev       # Vite alone on :1420 (no Rust; use the root `npm run dev` for
 
 ## App frame
 
-Every route wraps its page in `shared/ui/PageShell` (max 1280 px, 1440 with `wide`,
+Every route wraps its page in `shared/ui/PageShell` (max 1280 px,
 side padding `--space-12`); pages themselves add no horizontal page padding. The
-one exception is the Library: its route renders `LibraryPage` bare, and the page
-uses `PageShell` itself around its title text and its shelf, so its opening image
-can span the full content width while the text lines up with the column.
+exceptions are the Library and a game's page: they use `PageShell` themselves around
+their text, so their image can span the full width while the text lines up with the
+column.
 `PageShell` owns only width and padding. The page transition is not in it,
 because it has to outlive the page being left (ADR-0024).
 
@@ -97,8 +100,8 @@ flowchart TB
   bar --> content --> page
 ```
 
-- **`app/TopBar`** is the title bar: `LogoMark size={22}` and "Blue Codex",
-  the Library and Play links, a spacer, the optional status, then
+- **`app/TopBar`** is the title bar: `LogoMark size={22}` and "Blue Codex"
+  (one link, to the Library), a spacer, the optional status, then
   `app/WindowControls` (Minimise, Maximise/Restore, Close through
   `getCurrentWindow()` from `@tauri-apps/api/window`; the middle label follows
   `isMaximized()` and is read again on every resize; outside Tauri the buttons
@@ -131,7 +134,7 @@ flowchart TB
   Ctrl+wheel (zoom), sideways wheels, reduced motion, a wheel over an open
   modal `<dialog>` (the cover editor is one, and sits inside the content box
   in the DOM), and a wheel over an inner scroll box that can still scroll
-  that way (the Brief's panel). When idle it re-reads `scrollTop`, so a scroll made by anything else
+  that way. When idle it re-reads `scrollTop`, so a scroll made by anything else
   is where the next notch starts, and a glide stops if the box moves under it.
 
 `+layout.svelte` also mounts
@@ -142,5 +145,4 @@ and bottom edges and the overlay clips the overhang. It lives in the layout so i
 reduced motion. The layout also calls `app/fileDrop.ts` (`guardFileDrops`): a file
 dropped outside a drop box is cancelled at the window, so WebView2 does not open it
 in place of the app (Tauri's own drop handling is off so drop boxes work; see
-`modules/library.md`, cover editor). `shared/ui/Gloss` is the gold dithered rule that grows from the centre
-when `active` turns true.
+`modules/library.md`, cover editor).

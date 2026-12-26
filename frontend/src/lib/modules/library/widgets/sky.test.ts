@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Character } from '../api';
-import { layoutSky, nearestInDirection, skyLinks } from './sky';
+import { layoutSky, nameOrderIn, namesThatFit, nearestInDirection, skyLinks } from './sky';
 
 const char = (name: string, aliases: string[] = [], to: string[] = []): Character => ({
   name,
@@ -68,6 +68,38 @@ describe('layoutSky', () => {
     const [r, d, , o] = layoutSky([ramza, delita, alma, ovelia]);
     const dist = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y);
     expect(dist(r, d)).toBeLessThan(dist(d, o));
+  });
+});
+
+it('a crowd fills the sky instead of piling up in the middle', () => {
+  const hub = char('Hub');
+  const crowd = [hub, ...Array.from({ length: 29 }, (_, i) => char(`Person ${i}`, [], ['Hub']))];
+  const pts = layoutSky(crowd);
+  for (const axis of ['x', 'y'] as const) {
+    const v = pts.map((p) => p[axis]).sort((a, b) => a - b);
+    expect(v[0]).toBeCloseTo(0.08);
+    expect(v[29]).toBeCloseTo(0.92);
+    expect(v[22] - v[7]).toBeGreaterThan(0.3); // the middle half is spread too
+  }
+});
+
+describe('the names that show', () => {
+  const box = { width: 800, height: 600 };
+
+  it('come by importance: the active star, what Find matches, its people, then the best connected', () => {
+    const links: [number, number][] = [[0, 1], [0, 2], [0, 3], [3, 4]];
+    expect(nameOrderIn(6, links, 4, null)).toEqual([4, 3, 0, 1, 2, 5]);
+    expect(nameOrderIn(6, links, 4, new Set([5]))).toEqual([4, 5, 3, 0, 1, 2]);
+  });
+
+  it('never cover each other or another star', () => {
+    const pts = [{ x: 0.5, y: 0.5 }, { x: 0.52, y: 0.5 }, { x: 0.5, y: 0.56 }, { x: 0.1, y: 0.1 }];
+    const names = ['Ramza', 'Delita', 'Alma', 'Ovelia'];
+    expect(namesThatFit(pts, names, box, [1, 0, 2, 3])).toEqual(new Set([1, 2, 3]));
+  });
+
+  it('are all of them before the sky has a size', () => {
+    expect(namesThatFit([{ x: 0, y: 0 }, { x: 0, y: 0 }], ['A', 'B'], { width: 0, height: 0 }, [0, 1]).size).toBe(2);
   });
 });
 

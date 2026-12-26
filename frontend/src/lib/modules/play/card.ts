@@ -52,7 +52,7 @@ const TRIES_AFTER_LOSS = 3;
 const SOUND_LASTED_MS = 5000;
 
 /** The device itself, or the same one after Windows gave it a new id. */
-const same = (devices: Device[], wanted: Device) =>
+export const same = (devices: Device[], wanted: Device) =>
   devices.find((d) => d.id === wanted.id) ?? devices.find((d) => d.label && d.label === wanted.label);
 
 /** The browser adds the USB number to a name: "UGREEN 25854 (3188:1000)". */
@@ -90,6 +90,8 @@ export interface Card {
   retry(): void;
   /** Closes the card and opens it again. */
   reopen(): void;
+  /** Another sound for the same picture; null for none. */
+  listen(sound: Device | null): void;
   close(): void;
 }
 
@@ -101,6 +103,8 @@ export function openCard(source: CardSource, choice: Choice, onState: (state: Ca
   let closed = false;
   let video: MediaStreamTrack | null = null;
   let audio: MediaStreamTrack | null = null;
+  /** The sound that is wanted. */
+  let sound = choice.audio;
   let stream: MediaStream | null = null;
   let problem: Problem | null = null;
   let size: CardState['size'] = null;
@@ -159,11 +163,13 @@ export function openCard(source: CardSource, choice: Choice, onState: (state: Ca
       if (mine === current) fail(problemOf(e));
       return;
     }
-    if (choice.audio) void openSound(choice.audio);
+    if (sound) void openSound(sound);
   }
 
   async function openSound(wanted: Device) {
     const mine = current;
+    /** The card was opened again, or another sound was picked. */
+    const old = () => mine !== current || wanted !== sound;
     const failed = () => {
       // Another try, running at the same time, got the sound.
       if (audio) return;
@@ -172,11 +178,11 @@ export function openCard(source: CardSource, choice: Choice, onState: (state: Ca
     };
     try {
       const device = same((await source.list()).audio, wanted);
-      if (mine !== current) return;
+      if (old()) return;
       if (!device) return failed();
       const track = await source.openAudio(device.id);
       // Two tries may run at once when devices come and go; one track is enough.
-      if (mine !== current || audio) return track.stop();
+      if (old() || audio) return track.stop();
       audio = track;
       const began = performance.now();
       track.addEventListener('ended', () => {
@@ -190,12 +196,12 @@ export function openCard(source: CardSource, choice: Choice, onState: (state: Ca
       problem = null;
       tell();
     } catch {
-      if (mine === current) failed();
+      if (!old()) failed();
     }
   }
 
   function retry() {
-    if (stream && problem === 'sound_stopped' && choice.audio) void openSound(choice.audio);
+    if (stream && problem === 'sound_stopped' && sound) void openSound(sound);
     else reopen();
   }
 
@@ -219,6 +225,17 @@ export function openCard(source: CardSource, choice: Choice, onState: (state: Ca
   return {
     retry,
     reopen,
+    listen(next) {
+      sound = next;
+      if (audio) {
+        stream?.removeTrack(audio);
+        audio.stop();
+        audio = null;
+      }
+      if (problem === 'sound_stopped') problem = null;
+      tell();
+      if (stream && sound) void openSound(sound);
+    },
     close() {
       closed = true;
       current++;

@@ -84,9 +84,9 @@ flowchart LR
     E[engine.ts<br/>one loop, 30 fps,<br/>skips off screen, idles when<br/>nothing needs a draw,<br/>still when reduced motion] <--> D
   end
   D --> LIB[Library: codexPage hero,<br/>pageCard, CoverCard]
-  D --> BRIEF[Brief: header cover, CastSky]
-  T[threshold.ts<br/>coverAmount] --> TO[app/ThresholdOverlay.svelte<br/>in the layout] --> ALL[every route change]
-  G[ui/Gloss.svelte<br/>uses bayer, cells, palette] --> BRIEF
+  D --> BRIEF[A game's page: WideCover,<br/>CastSky, ChapterMark]
+  T[threshold.ts<br/>coverAmount] --> WI[wipe.ts<br/>covers and uncovers a canvas] --> TO[app/ThresholdOverlay.svelte<br/>in the layout] --> ALL[every route change]
+  WI --> TW[library/TabWipe.svelte] --> TABS[a game's tabs]
 ```
 
 **The scene contract.** A `Scene` is a function
@@ -108,8 +108,8 @@ test for anything with logic.
 `2L > t`, and the lowest threshold is 0.5/64, so *any* L above about 0.004
 lights cells in the regular Bayer lattice; a soft base glow over the whole
 canvas reads as a dot grid, not as a sky. The open sky in `stars` and
-`skyScene` is therefore 0, with only a faint horizon band along the bottom
-fifth (`horizon(y) = 0.12·smooth(0.8, 1, y)` in `scenes/math.ts`). Stars stay
+`skyScene` is therefore 0. `stars` alone has a faint horizon band along the bottom
+fifth; `skyScene` has none, because on a page a band looks like a line that means something (`horizon(y) = 0.12·smooth(0.8, 1, y)` in `scenes/math.ts`). Stars stay
 small dots, a halo is a small soft ring (in the Cast sky: 0.12 with
 σ² = 0.0008) and lines are thin (solid to 0.0015, gone by 0.004). Time-driven
 detail in a canvas that is not `animated` freezes at a random moment, so
@@ -150,7 +150,8 @@ stateDiagram-v2
 
 - **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, `pageCard` (the "Add a game" card), the factory `codexPage(text, half)` for the Library's opening image (both in "Page scenes" below), the factory `codexLogo(parts)` for the brand mark ("The logo" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (1 to 4 device pixels per cell: 3 or 4 for art, 1 or 2 for the small logo), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
 - **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`, idles when nothing needs a draw); the palette is read from the tokens by `palette.ts`. When a canvas redraws is in "The engine" above.
-- **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with.
+- **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with, and `wideCover(map, gold)(top)` draws a band of it across a whole window: smoothed, because it is much enlarged, and fading into the night at its foot (`intoNight`).
+- **Big marks:** `numeral.ts` draws a chapter's Roman numeral (or a diamond) as a lamp. `letters(text)` draws the glyphs once and says which cells are inside; `lamp(shape, level)` gives them dim lapis (L about 0.2) or, from the foot up to `level`, gold (L about 0.9, with a soft edge). Cells outside the letters stay 0, so nothing around the mark ever lights.
 - The PNGs `hero-codex.png` and `art-gem.png` are no longer shipped in `static/art/`; the live scenes `book` and `gem` replaced them. The generators in `tools/dither/` remain the reference for new scenes.
 - Art panels use `--radius-sm` and the dark tone as their background, so edges never flash white while loading.
 
@@ -459,7 +460,7 @@ flowchart LR
 - Don't dither text or UI. Dithering is for imagery only.
 - **No particle effects:** no scattering pixels, no dust that gathers on
   scroll, no cells that fly about. Hieu tried it in a mockup and rejected it
-  ("so ugly", ADR-0024). Motion is the lantern, the Threshold wipe, the gloss
+  ("so ugly", ADR-0024). Motion is the lantern, the Threshold wipe, the lamp
   and slow twinkle, nothing else.
 - Don't make a second gold thing on a screen (see
   [styling_guidelines.md](styling_guidelines.md#one-gold-thing-per-screen)); wrap art that

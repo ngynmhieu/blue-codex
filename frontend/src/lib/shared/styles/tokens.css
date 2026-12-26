@@ -37,8 +37,11 @@
   --radius-sm: 4px;
   --radius-lg: 16px;
   --radius-full: 999px;
-  --font-display: "Cormorant Garamond", Georgia, serif;
-  --font-ui: "Mona Sans", "Segoe UI", system-ui, sans-serif;
-  --font-read: Literata, Georgia, serif;
-  --font-code: "JetBrains Mono", Consolas, monospace;
+  /* One font for the whole app, in three sizes. Subtitles have their own two. */
+  --font: "Cormorant Garamond", Georgia, serif;
+  --text-title: 72px;
+  --text-head: 40px;
+  --text: 22px;
+  --font-subtitle: "Literata Variable", Georgia, serif;
+  --font-mark: "Mona Sans Variable", "Segoe UI", sans-serif;
 }

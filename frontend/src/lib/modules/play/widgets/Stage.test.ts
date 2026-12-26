@@ -8,7 +8,7 @@ vi.mock('../picture', () => ({ pictureCopier: () => grab }));
 
 import type { Grey, Reading, View } from '../api';
 import { loadSettings } from '../settings';
-import { CHOICE, PC, Stream, Track, fakeSource, refuse, settle } from '../testCard';
+import { CARD, CHOICE, MIC2, PC, SOUND, WEBCAM, Stream, Track, fakeSource, refuse, settle } from '../testCard';
 import Stage from './Stage.svelte';
 
 const GAME: Grey = { width: 1920, height: 1080, bytes: Uint8Array.from({ length: 5000 }, (_, n) => n % 200) };
@@ -248,6 +248,8 @@ describe('Stage', () => {
     stage.requestFullscreen = vi.fn(async () => {});
     await fireEvent.keyDown(window, { key: 'm' });
     expect(video.muted).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByText('Volume, muted')).toBeInTheDocument();
     await fireEvent.input(screen.getByLabelText('Volume'), { target: { value: '0.3' } });
     expect(video.volume).toBeCloseTo(0.3);
     expect(video.muted).toBe(false);
@@ -271,6 +273,66 @@ describe('Stage', () => {
     expect(stage).toHaveClass('resting');
     await fireEvent.mouseMove(stage);
     expect(stage).not.toHaveClass('resting');
+  });
+
+  it('opens the settings beside the game, and keeps the controls there', async () => {
+    const { container } = open();
+    await settle();
+    const button = screen.getByRole('button', { name: 'Settings' });
+    const side = container.querySelector('aside')!;
+    expect(side.inert).toBe(true);
+    await fireEvent.click(button);
+    await settle();
+    expect(side.inert).toBe(false);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('radio', { name: 'UGREEN 25854' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: "The card's own sound" })).toBeChecked();
+    await run(4000);
+    expect(container.querySelector('.stage')).not.toHaveClass('resting');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(side.inert).toBe(true);
+    await fireEvent.click(button);
+    await fireEvent.click(container.querySelector('video')!);
+    expect(side.inert).toBe(true);
+  });
+
+  it('changes the card and the sound while the game runs', async () => {
+    const onpick = vi.fn();
+    const { source, opened, heard, videos, live } = open(undefined, { onpick });
+    await settle();
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await settle();
+    await fireEvent.click(screen.getByRole('radio', { name: 'Microphone (MCHOSE V9 Turbo+)' }));
+    await settle();
+    expect(heard).toEqual([SOUND.id, MIC2.id]);
+    expect(videos.length).toBe(1);
+    expect(onpick).toHaveBeenLastCalledWith({ video: CARD, audio: MIC2 });
+    await fireEvent.click(screen.getByRole('radio', { name: 'No sound' }));
+    expect(onpick).toHaveBeenLastCalledWith({ video: CARD, audio: null, silent: true });
+    let arrive = (_: Track) => {};
+    source.video = () => new Promise((done) => (arrive = done));
+    await fireEvent.click(screen.getByRole('radio', { name: 'UGREEN Camera 4K' }));
+    expect(live(videos)).toBe(0);
+    expect(screen.getByText('Opening the capture card…')).toBeInTheDocument();
+    await settle();
+    arrive(new Track('video'));
+    await settle();
+    expect(opened).toEqual([CARD.id, WEBCAM.id]);
+    expect(live(videos)).toBe(1);
+    expect(onpick.mock.lastCall![0]).toMatchObject({ video: WEBCAM });
+  });
+
+  it('changes the name of the hero once it is written, if there is one', async () => {
+    const onhero = vi.fn();
+    const { rerender } = open(undefined, { onhero });
+    expect(screen.queryByLabelText("The hero's name")).toBeNull();
+    await rerender({ hero: 'Pip' });
+    const field = screen.getByLabelText("The hero's name");
+    expect(field).toHaveValue('Pip');
+    await fireEvent.input(field, { target: { value: ' Hiếu ' } });
+    expect(onhero).not.toHaveBeenCalled();
+    await fireEvent.change(field);
+    expect(onhero).toHaveBeenCalledWith('Hiếu');
   });
 
   it('keeps the PC awake while it is open', async () => {

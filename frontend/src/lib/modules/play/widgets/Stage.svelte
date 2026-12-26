@@ -1,27 +1,35 @@
 <script lang="ts">
   /**
    * The game on screen: the card's picture and sound, the subtitles over it, one
-   * message when something is wrong, and controls that hide. It keeps the card
-   * open (card.ts), watches the picture (watch.ts) and sends it to the reader
+   * message when something is wrong, controls that hide, and the settings beside it.
+   * It keeps the card open (card.ts), watches the picture (watch.ts) and sends it to the reader
    * (readLoop.ts). A null `session` plays without subtitles.
    */
   import { onMount } from 'svelte';
   import { readPicture, type Reading, type View } from '../api';
-  import { FULL, openCard, type Card, type CardSource, type CardState, type Choice } from '../card';
+  import { FULL, openCard, same, type Card, type CardSource, type CardState, type Choice } from '../card';
   import { messageFor } from '../messages';
   import { pictureCopier } from '../picture';
   import { startReading, type Timing } from '../readLoop';
   import { loadSettings, saveSettings } from '../settings';
+  import { door, gear, screen } from '$lib/shared/ui/buttons';
+  import DitherButton from '$lib/shared/ui/DitherButton.svelte';
   import { pictureWatch, type Watched } from '../watch';
+  import Settings from './Settings.svelte';
   import Subtitles from './Subtitles.svelte';
 
-  let { source, choice, session, notice = null, onleave, onreading, onerror }: {
+  let { source, choice, session, notice = null, hero = null, onleave, onpick, onhero, onreading, onerror }: {
     source: CardSource;
     choice: Choice;
     session: number | null;
     /** Why there are no subtitles; shown for a while. */
     notice?: string | null;
+    /** The hero's name, to change it; null when there is none. */
+    hero?: string | null;
     onleave: () => void;
+    /** Another card or sound was picked. */
+    onpick?: (choice: Choice) => void;
+    onhero?: (name: string) => void;
     onreading?: (reading: Reading, timing: Timing) => void;
     onerror?: (message: string) => void;
   } = $props();
@@ -48,6 +56,12 @@
   let muted = $state(saved.muted);
   let resting = $state(false);
   let full = $state(false);
+  let settings = $state(false);
+  /** The card and sound in use; the settings change them. */
+  let using = $derived(choice);
+  /** Which of the two buttons on the right shows its word. */
+  let pointed = $state({ settings: false, full: false });
+  const screenPicture = $derived(screen(full));
   /** Passing messages that had their time. */
   let seen = $state({ notice: false, size: false });
 
@@ -164,8 +178,8 @@
     resting_at = setTimeout(rest, REST_AFTER_MS);
   }
   function rest() {
-    // Someone who moves with the keyboard still needs to see where they are.
-    if (stage.querySelector(':focus-visible')) moved();
+    // Someone who changes settings, or moves with the keyboard, still needs the controls.
+    if (settings || stage.querySelector(':focus-visible')) moved();
     else resting = true;
   }
 
@@ -177,9 +191,19 @@
     ({ volume, muted } = { volume, muted, ...change });
     saveSettings({ volume, muted });
   }
+  function pick(next: Choice) {
+    const samePicture = !!card && !!same([next.video], using.video);
+    using = next;
+    onpick?.(next);
+    if (samePicture) return card!.listen(next.audio);
+    card?.close();
+    cardChanged({ stream: null, problem: null, size: null });
+    card = openCard(source, next, cardChanged);
+  }
   function keyPressed(e: KeyboardEvent) {
     if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
-    const field = e.target instanceof Element && e.target.closest('input:not([type=range]), select, textarea');
+    if (e.key === 'Escape') settings = false;
+    const field = e.target instanceof Element && e.target.closest('input:not([type=range], [type=radio]), select, textarea');
     if (field) return;
     const key = e.key.toLowerCase();
     if (key === 'f') toggleFull();
@@ -206,7 +230,7 @@
       });
     };
     nextFrame();
-    card = openCard(source, choice, cardChanged);
+    card = openCard(source, using, cardChanged);
     const stopReading = startReading({ grab, read: (grey) => readPicture(session!, grey), onReading: read, onError: readFailed });
     const checking = setInterval(check, CHECK_EVERY_MS);
 
@@ -249,65 +273,61 @@
 <svelte:window onkeydown={keyPressed} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="stage" class:resting bind:this={stage} bind:clientWidth={width} bind:clientHeight={height} onmousemove={moved} onfocusin={moved}>
-  <!-- svelte-ignore a11y_media_has_caption -->
-  <video
-    bind:this={video}
-    playsinline
-    ondblclick={toggleFull}
-    onresize={() => video.videoWidth && (real = { width: video.videoWidth, height: video.videoHeight })}
-  ></video>
-  {#if video}<Subtitles {view} {video} {box} />{/if}
+<div class="stage" class:resting class:settings bind:this={stage} onmousemove={moved} onfocusin={moved}>
+  <div class="game" bind:clientWidth={width} bind:clientHeight={height}>
+    <!-- svelte-ignore a11y_media_has_caption, a11y_click_events_have_key_events -->
+    <video
+      bind:this={video}
+      playsinline
+      onclick={() => (settings = false)}
+      ondblclick={toggleFull}
+      onresize={() => video.videoWidth && (real = { width: video.videoWidth, height: video.videoHeight })}
+    ></video>
+    {#if video}<Subtitles {view} {video} {box} />{/if}
 
-  <div class="top">
-    <div class="controls">
-      <button type="button" class="bc-btn control" onclick={leave}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>Leave
-      </button>
-      <span class="space"></span>
-      <button type="button" class="bc-btn control" aria-pressed={muted} onclick={() => setSound({ muted: !muted })} title="Mute (M)">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M2 6v4h3l3 3V3L5 6z" />
-          {#if muted}<path d="M11 6l4 4M15 6l-4 4" />{:else}<path d="M11 5.5a3.5 3.5 0 010 5M13 3.5a6.4 6.4 0 010 9" />{/if}
-        </svg>Mute
-      </button>
-      <input
-        type="range" min="0" max="1" step="0.05" aria-label="Volume" value={muted ? 0 : volume}
-        oninput={(e) => setSound({ volume: Number(e.currentTarget.value), muted: false })}
-      />
-      <button type="button" class="bc-btn control" onclick={toggleFull} title="Full screen (F)">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d={full ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4'} />
-        </svg>{full ? 'Leave full screen' : 'Full screen'}
-      </button>
-    </div>
-    {#if message}
-      <div class="message" role="status">
-        <p>{message.text}</p>
-        {#if message.retry}<button type="button" class="bc-btn bc-btn--outline" onclick={retry}>Retry</button>{/if}
+    <div class="top">
+      <div class="controls">
+        <DitherButton picture={door} label="Leave" word onclick={leave} />
+        <span class="words right" aria-hidden="true">
+          <span class:on={pointed.settings}>Settings</span>
+          <span class:on={pointed.full}>{full ? 'Leave full screen' : 'Full screen'}</span>
+        </span>
+        <DitherButton picture={gear} label="Settings" held={settings} expanded={settings} onclick={() => (settings = !settings)} bind:pointed={pointed.settings} />
+        <DitherButton picture={screenPicture} label={full ? 'Leave full screen' : 'Full screen'} keys="F" onclick={toggleFull} bind:pointed={pointed.full} />
       </div>
-    {:else if !shown.stream}
-      <p class="opening">Opening the capture card…</p>
-    {/if}
+      {#if message}
+        <div class="message" role="status">
+          <p>{message.text}</p>
+          {#if message.retry}<button type="button" class="bc-btn bc-btn--outline" onclick={retry}>Retry</button>{/if}
+        </div>
+      {:else if !shown.stream}
+        <p class="opening">Opening the capture card…</p>
+      {/if}
+    </div>
   </div>
+  <Settings
+    open={settings} {source} choice={using} {volume} {muted} {hero} {onhero}
+    onpick={pick} onvolume={(volume) => setSound({ volume, muted: false })}
+  />
 </div>
 
 <style>
-  .stage { position: relative; width: 100%; height: var(--stage-height, calc(100vh - var(--titlebar-h))); overflow: hidden; background: var(--night-000); }
+  .stage { --side: min(440px, 50%); position: relative; width: 100%; height: var(--stage-height, calc(100vh - var(--titlebar-h))); overflow: hidden; background: var(--night-000); }
   .stage:fullscreen { height: 100vh; }
   .resting { cursor: none; }
+  /* The game steps aside for the settings, so they cover neither it nor the subtitles. */
+  .game { position: absolute; inset: 0; transition: right 420ms var(--ease-out); }
+  .settings .game { right: var(--side); }
   video { display: block; width: 100%; height: 100%; object-fit: contain; }
-  .top { position: absolute; inset: 0 0 auto; padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; align-items: center; gap: var(--space-3); pointer-events: none; }
-  .controls { display: flex; align-items: center; gap: var(--space-2); width: 100%; pointer-events: auto; transition: opacity var(--dur-hover) var(--ease-out); }
+  .top { position: absolute; inset: 0 0 auto; padding: 14px 18px; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); pointer-events: none; }
+  .controls { display: flex; align-items: center; gap: 10px; width: 100%; pointer-events: auto; transition: opacity var(--dur-hover) var(--ease-out); }
   .resting .controls { opacity: 0; pointer-events: none; }
-  .space { flex: 1; }
-  .control { gap: 8px; background: var(--night-100); color: var(--ink); }
-  .control:hover { background: var(--night-300); }
-  svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-  input[type='range'] { width: 120px; accent-color: var(--lapis); }
-  input[type='range']:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .words { display: grid; flex: 1; align-items: center; font-family: var(--font-display); font-size: 22px; font-weight: 500; color: var(--ink); text-shadow: 0 0 2px var(--night-000), 0 0 2px var(--night-000), 0 0 3px var(--night-000), 0 0 6px var(--night-000), 0 0 14px var(--night-000); pointer-events: none; }
+  .words span { grid-area: 1 / 1; white-space: nowrap; opacity: 0; transition: opacity 200ms, translate 300ms var(--ease-out); }
+  .right span { justify-self: end; translate: 8px 0; }
+  .words .on { opacity: 1; translate: none; }
   .message { display: flex; align-items: center; gap: var(--space-4); max-width: 760px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--night-200); color: var(--ink); pointer-events: auto; }
-  .message p, .opening { margin: 0; font-size: 15px; line-height: 1.5; }
+  .message p, .opening { margin: 0; }
   .opening { color: var(--ink-muted); }
-  @media (prefers-reduced-motion: reduce) { .controls { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .game, .controls, .words span { transition: none; } }
 </style>

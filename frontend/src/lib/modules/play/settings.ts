@@ -9,8 +9,6 @@ export interface PlaySettings {
   /** 0 to 1. */
   volume: number;
   muted: boolean;
-  /** The game played last. */
-  game: string | null;
   /** The player's name for the hero, by game. */
   heroes: Record<string, string>;
 }
@@ -32,7 +30,6 @@ export function loadSettings(): PlaySettings {
     choice: isChoice(s.choice) ? s.choice : null,
     volume: typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1 ? s.volume : 1,
     muted: s.muted === true,
-    game: typeof s.game === 'string' ? s.game : null,
     heroes: isObject(s.heroes) && Object.values(s.heroes).every((name) => typeof name === 'string') ? (s.heroes as Record<string, string>) : {},
   };
 }

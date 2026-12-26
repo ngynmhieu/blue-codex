@@ -11,7 +11,7 @@ copy in the app.
 
 | File | Holds |
 |---|---|
-| `tokens.css` | CSS variables: colours, spacing, radii, font stacks |
+| `tokens.css` | CSS variables: colours, spacing, radii, the font and its three sizes |
 | `components.css` | Motion variables, `body`, and the shared `bc-*` classes |
 | `app.css` | Font imports + the two files above; imported once by `+layout.svelte` |
 
@@ -22,30 +22,37 @@ copy in the app.
 2. **Reuse `bc-*` before writing CSS.** Buttons, tabs, labels, status dots,
    fields and line cards already exist. Add a new `bc-*` class only when two
    features need it; otherwise style inside the component's `<style>`.
+   Never use `<select>`: Windows draws its menu.
 3. **Spacing and radii from tokens:** `--space-*`, `--radius-*`.
-4. **Fonts by role:**
-   - `--font-display` (Cormorant Garamond): page titles, hero text.
-   - `--font-ui` (Mona Sans, `font-stretch: 75%` for labels and buttons): UI.
-   - `--font-read` (Literata): Vietnamese reading text.
-   - `--font-code` (JetBrains Mono): file paths and URLs only.
+4. **One font, three sizes** ([ADR-0031](../../docs/adr/0031-one-typeface-three-sizes.md)).
+   Cormorant Garamond (`--font`) for everything, Vietnamese included.
+   `--text-title` (72 px) for a page's title, `--text-head` (40 px, what `h1`-`h3` get by
+   themselves), `--text` (22 px, what everything else inherits). Do not set another
+   font or size in a component; use colour and weight (400 for the two large sizes, 500
+   for text, 600 for a name or a main button). No capitals, no letter spacing.
+   Only the subtitles over the game differ (below).
 5. **Motion:** `--dur-hover` (150 ms) with `--ease-out` for hovers,
    `--dur-reveal` (700 ms) with `--ease-reveal` for reveals. Beyond those,
-   only the four motions below exist; do not add a fifth.
+   only the five motions below exist.
+   Nothing on the page may be there only for decoration: a line, a band or a dot
+   has to mean something.
 6. **Contrast:** lines that carry meaning use `--line-strong` (3:1 or better).
    Focus is always visible: `outline: 2px solid var(--gold)`.
 7. **Surfaces:** flat night grounds and 1 px lapis lines. No gradients, glass
    or shadows inside the app. Dithered art and UI are never mixed: text is
    never dithered.
 8. **One gold thing per screen** (see below).
-9. **Every page sits in `PageShell`** (the Library places it itself, so its
-   opening image can span the full width while its text and shelf keep the
+9. **Every page sits in `PageShell`** (the Library and a game's page place it
+   themselves, so their image can span the full width while the text keeps the
    column) and starts from the shared classes and
    the dither engine; a new screen should not need anything invented.
 
 ## One gold thing per screen
 
 Gold marks the single thing the eye should land on: the Vietnamese line
-written on the Library's opening page, the selected star on the Brief, the current subtitle in Play (later).
+written on the Library's opening page, the speaker's name in Play. A game's page has
+one in each view: **Play** at the top, the selected star among the People, the lit
+numerals of the chapters you opened.
 Everything else stays night, lapis and ink. Exemptions: the brand mark (`LogoMark`) in
 the title bar and elsewhere, and an uploaded cover (artwork Hieu chose; gold is its brightest
 part). So:
@@ -55,27 +62,31 @@ part). So:
   (`pageCard`) has no gold, and a game without its own cover shows
   `withoutGold(crest)` on the shelf.
 - Card status labels are muted ink with a lapis diamond, never gold.
-- The fallback crest in the Brief header is drawn with `withoutGold(crest)`.
+- The fallback crest across a game's page is drawn without gold too.
 - Controls do not borrow gold: sliders use `accent-color: var(--lapis)`; only
   a real drop box (`bc-drop`, the cover editor's) turns gold on hover.
-- On the Brief the selected star is the gold thing; it keeps its gold when
-  Find dims it. The Cast panel's Gloss belongs to that same selection.
-- The TopBar's active-tab underline and the gold focus outline are chrome and
+- The selected star keeps its gold when Find dims it.
+- Links and quiet actions (`bc-link`) are lapis, never gold.
+- The gold line under the picked tab and the gold focus outline are chrome and
   count as the system's own marks, not a screen's gold thing.
 
-## The four motions
+## The five motions
 
 Each has one job. All of them stop under `prefers-reduced-motion` (art is
-drawn once, the page swap is instant, the gloss appears whole).
+drawn once, the page swap is instant, a lamp is lit or dark at once).
 
 | Motion | What it does | Where | Code |
 |---|---|---|---|
 | **Lantern** | The art's light follows the pointer (or keyboard focus on the link or button around the art) softly, then eases back to the centre and rests | Hero book, uploaded covers | `lantern` prop of `DitherCanvas` |
-| **Threshold** | One page hands over to the next through the Bayer pattern: night cells cover the old page left to right (225 ms), then uncover the new one (225 ms) | Every route change; the only page transition | `app/ThresholdOverlay.svelte`, `shared/dither/threshold.ts` |
-| **Gloss** | A dithered gold rule draws itself under the line that matters, from the centre out, in 900 ms | The selected character on the Brief; the current subtitle in Play | `shared/ui/Gloss.svelte` |
+| **Threshold** | One page hands over to the next through the Bayer pattern: night cells cover the old page left to right (225 ms), then uncover the new one (225 ms). Between tabs the same, below the tabs only, faster (170 ms each) and in the direction of travel. Play's settings are uncovered the same way (460 ms) | Every route change; the tabs on a game's page; Play's settings | `app/ThresholdOverlay.svelte`, `library/widgets/TabWipe.svelte`, `shared/dither/wipe.ts` |
+| **Lamp** | Gold light rises from the foot of a big dithered numeral: half way when you point at its row, all the way when it is open; it sinks when it goes dark (700 ms) | The chapters on a game's page | `modules/library/widgets/ChapterMark.svelte`, `shared/dither/numeral.ts` |
+| **Travel** | The gold line under the tabs slides to the picked one, its front edge ahead of its back edge (260 and 460 ms); a gold diamond slides to the picked name (380 ms) | The tabs on a game's page; the lists in Play's settings | `modules/library/pages/GamePage.svelte`, `modules/play/widgets/PickList.svelte` |
 | **Depth** | Far layers dither with bigger pixels (cell 4) than near ones (cell 3) | Heroes, where a scene has a background and a subject | two stacked `DitherCanvas` boxes |
 
 Slow twinkle (the stars) is the only other motion that runs without input.
+
+The three buttons on the Play screen act out what they do (the door opens, the gear
+turns, the screen grows) and light up gold in about 0.4 s; at once under reduced motion.
 
 ## Shared building blocks
 
@@ -83,10 +94,10 @@ Code in `src/lib/shared/ui/` and `src/lib/app/`:
 
 | Piece | Use |
 |---|---|
-| `PageShell` | Wraps every route's page: centred, max 1280 px (`wide`: 1440), side padding `--space-12`. Pages add no horizontal padding of their own. It does not run the page transition (the layout's `ThresholdOverlay` does, because it must outlive the page being left) |
-| `Gloss` | The gold rule under the line that matters (`active` turns it on) |
+| `PageShell` | Wraps every route's page: centred, max 1280 px, side padding `--space-12`. Pages add no horizontal padding of their own. It does not run the page transition (the layout's `ThresholdOverlay` does, because it must outlive the page being left) |
 | `LogoMark` | The brand mark: the dithered codex logo lit by the Lantern, `size` in CSS pixels (dithering guide, "The logo"). It replaces the gold ◆ as the brand mark; the title bar shows it at `size={22}` |
-| `TopBar` (`lib/app/`) | The app's own title bar (see "The title bar" below): logo, Library and Play tabs, an optional status slot (one `.bc-status`), the window buttons |
+| `DitherButton` + `buttons.ts` | A button or link that is a small dithered picture acting out what it does: `door`, `gear`, `screen(full)`; `word` shows its label |
+| `TopBar` (`lib/app/`) | The app's own title bar (see "The title bar" below): the brand (a link to the Library), an optional status slot (one `.bc-status`), the window buttons |
 | `WindowControls` (`lib/app/`) | Minimise, Maximise/Restore and Close, inside the TopBar |
 | `DitherCanvas` (`shared/dither/`) | All live imagery; see the dithering guide |
 
@@ -98,11 +109,9 @@ The window has no system frame (ADR-0025); `TopBar` is the title bar.
   `--night-100`, exactly the page's surface, and no border or shadow under
   it: the bar and the page read as one object. Nothing scrolls under it (the
   layout's content box starts below it).
-- **Left:** `LogoMark size={22}`, then "Blue Codex" in Cormorant Garamond
-  600, 19 px; then the Library and Play links (UI font, 75 % width, 12 px,
-  uppercase, `0.12em` tracking, `--ink-muted`; `--ink` on hover and when
-  current). The current link has a 2 px gold underline 8 px above the bar's
-  bottom edge, inset to the text.
+- **Left:** the brand: `LogoMark size={22}` and "Blue Codex" (weight 600). It is a link to
+  the Library. There are no section links: the Library is the only section, and you play
+  from a game's page (ADR-0030).
 - **Middle:** an empty spacer that, with the bar itself, is the drag region.
 - **Right:** the optional status, then the window buttons: 46 px wide, the
   full bar height, 10 px line icons in `currentColor` (1 px stroke),
@@ -122,6 +131,20 @@ gutter less a 2 px transparent border either side
 component. Mouse-wheel scrolling of the content box glides (`easedWheel`,
 frontend guidelines, "App frame").
 
+## The dithered buttons, and Play's settings
+
+- **A button is one solid object**, 22×20 cells of 3 px in the three tones, with a dark
+  edge instead of a box behind it: a door, a gear, a plain screen (`shared/ui/buttons.ts`).
+  Hieu turned down pictures made of many small parts, and a knob that looked like a clock.
+- **The door is the way back**, at the same place on both screens: from Play to the game's
+  page, from there to the Library.
+- **In Play the word shows only when pointed at**, because the game comes first. On a game's
+  page "Library" always shows. Both in the 22 px serif with a dark shadow.
+- **The settings stand beside the game, never over it**, on `--night-100`: a 40 px title,
+  lapis labels, faint names of which the picked one is `--ink` with a gold diamond.
+  No boxes, no `<select>`.
+- **The volume bar** is a lapis checker up to an ink thumb, then a dotted rail.
+
 ## Subtitles over the game
 
 The one place where text lies on a moving picture (`play/widgets/Subtitles.svelte`).
@@ -135,12 +158,12 @@ Hieu chose this look; the game picture comes first.
 - **Film placement:** centred at the bottom, two rows at most, 36 px on a picture of
   1920×1080. The whole layer is scaled with the picture, so full screen and display
   scaling need nothing more.
-- **Text:** warm white Literata (`--subtitle-ink`), the speaker's name in gold
+- **Text:** warm white Literata (`--font-subtitle`, `--subtitle-ink`), the speaker's name in gold
   Cormorant. An older line is dimmed (`--subtitle-old`).
 - **English words are never covered.** `place.ts` moves the subtitle down when the
   English stands low. If there is no room, the older line goes first, then the
   letters shrink to 24 px at the least, then nothing is shown.
-- **A mark** ("No translation yet") uses the UI font in `--subtitle-mark`, so it does not
+- **A mark** ("No translation yet") uses Mona Sans in `--subtitle-mark`, so it does not
   look like something a character said.
 
 ## Tokens at a glance
@@ -155,7 +178,6 @@ Hieu chose this look; the game picture comes first.
 
 ## Shared classes
 
-`bc-label` (lapis; `--gold` modifier), `bc-btn` (`--primary`, `--outline`, `--ghost`,
-`--inverse`), `bc-tabs` + `bc-tab` (`aria-selected`), `bc-status`
-(`data-state="ok|warn|off"`), `bc-field`, `bc-line` (`--quiet`), `bc-drop` (a drop box: dashed, gold on hover or `data-over="true"`),
-`bc-feature`, `bc-faq`, `bc-reveal`.
+`bc-label` (lapis), `bc-btn` (`--primary`, `--outline`), `bc-link` (a quiet action
+among text: lapis, no box), `bc-tabs` + `bc-tab` (`aria-selected`; a `<span>` inside is
+its count; the page draws the moving line), `bc-status` (`data-state="ok|warn|off"`), `bc-drop` (a drop box: dashed, gold on hover or `data-over="true"`).

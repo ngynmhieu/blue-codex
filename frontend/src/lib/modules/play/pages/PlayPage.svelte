@@ -1,47 +1,63 @@
 <script lang="ts">
-  /** Play: the setup, then the game with its subtitles. This page owns the reading session. */
-  import { onDestroy } from 'svelte';
+  /**
+   * The game with its subtitles, at once: the game's page has already chosen the card
+   * and the hero's name (settings.ts). This page owns the reading session
+   * and saves what the settings beside the game change.
+   */
+  import { onMount } from 'svelte';
   import { errorText } from '$lib/shared/api';
-  import PageShell from '$lib/shared/ui/PageShell.svelte';
-  import { closePlay, openPlay } from '../api';
-  import type { Choice } from '../card';
+  import { checkPlay, closePlay, openPlay } from '../api';
   import { realDevices } from '../devices';
-  import Setup, { type Start } from '../widgets/Setup.svelte';
+  import { loadSettings, saveSettings } from '../settings';
   import Stage from '../widgets/Stage.svelte';
 
+  let { game, onleave }: { game: string; onleave: () => void } = $props();
+
   const source = realDevices();
-  let choice = $state.raw<Choice | null>(null);
+  const { choice, heroes } = loadSettings();
   let session = $state<number | null>(null);
   let notice = $state<string | null>(null);
-  /** Counts sittings, so a session that opens too late is closed again. */
-  let sitting = 0;
+  /** The hero's name in the game's text; null when no translation can use another one. */
+  let scriptHero = $state<string | null>(null);
+  let yours = $derived(heroes[game] ?? '');
+  const hero = $derived(scriptHero && (yours || scriptHero));
 
-  async function start(chosen: Start) {
-    const mine = ++sitting;
-    choice = chosen.choice;
-    notice = null;
-    if (!chosen.game) return;
+  let gone = false;
+  let latest = 0;
+  /** Rust keeps only the newest session, so another name just opens a new one. */
+  async function openSession() {
+    const mine = ++latest;
+    session = null;
     try {
-      const number = await openPlay(chosen.game, chosen.hero);
-      if (mine === sitting) session = number;
-      else void closePlay(number);
+      const number = await openPlay(game, yours || null);
+      if (gone) void closePlay(number);
+      else if (mine === latest) session = number;
     } catch (e) {
       // The picture and the sound go on without subtitles.
-      if (mine === sitting) notice = errorText(e);
+      if (!gone && mine === latest) notice = errorText(e);
     }
   }
 
-  function leave() {
-    sitting++;
-    if (session !== null) void closePlay(session);
-    session = null;
-    choice = null;
+  function rename(name: string) {
+    if (name === hero || name === yours) return;
+    yours = name;
+    saveSettings({ heroes: { ...loadSettings().heroes, [game]: name } });
+    void openSession();
   }
-  onDestroy(leave);
+
+  onMount(() => {
+    // Opened by its address, before any card was chosen: the game's page asks for it.
+    if (!choice) return onleave();
+    void openSession();
+    checkPlay(game).then(
+      (check) => (scriptHero = check.translated ? check.hero_name : null),
+      () => {},
+    );
+    return () => {
+      gone = true;
+      if (session !== null) void closePlay(session);
+    };
+  });
 </script>
 
-{#if choice}
-  <Stage {source} {choice} {session} {notice} onleave={leave} />
-{:else}
-  <PageShell><Setup {source} onstart={start} /></PageShell>
-{/if}
+{#if choice}<Stage {source} {choice} {session} {notice} {hero} {onleave} onpick={(choice) => saveSettings({ choice })} onhero={rename} />{/if}

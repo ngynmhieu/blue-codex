@@ -212,6 +212,51 @@ describe('openCard', () => {
     expect(f.videos.length).toBe(1);
   });
 
+  it('changes the sound without touching the picture', async () => {
+    const f = fakeSource();
+    const card = open(f);
+    await settle();
+    card.listen(MIC1);
+    expect(f.live(f.audios)).toBe(0);
+    await settle();
+    expect(f.heard).toEqual([SOUND.id, MIC1.id]);
+    expect(last().stream!.getTracks()).toEqual([f.videos[0], f.audios[1]]);
+    card.listen(null);
+    await settle();
+    expect(last()).toMatchObject({ problem: null });
+    expect(last().stream!.getTracks()).toEqual([f.videos[0]]);
+    // It stays without sound after the card was opened again.
+    card.reopen();
+    await settle();
+    expect([f.live(f.videos), f.live(f.audios)]).toEqual([1, 0]);
+  });
+
+  it('keeps only the sound picked last', async () => {
+    const f = fakeSource();
+    const answers: ((t: Track) => void)[] = [];
+    f.source.audio = () => new Promise((done) => answers.push(done));
+    const card = open(f);
+    await settle();
+    card.listen(MIC1);
+    await settle();
+    answers[1](new Track('audio'));
+    await settle();
+    answers[0](new Track('audio'));
+    await settle();
+    expect(f.live(f.audios)).toBe(1);
+    expect(last().stream!.getTracks()[1]).toBe(f.audios[0]);
+  });
+
+  it('forgets a lost sound when another one is picked', async () => {
+    const f = fakeSource();
+    f.source.audio = refuse('NotReadableError');
+    const card = open(f);
+    await settle();
+    expect(last().problem).toBe('sound_stopped');
+    card.listen(null);
+    expect(last().problem).toBeNull();
+  });
+
   it('says nothing about the sound when one of two tries got it', async () => {
     const f = fakeSource();
     f.source.audio = refuse('NotReadableError');
