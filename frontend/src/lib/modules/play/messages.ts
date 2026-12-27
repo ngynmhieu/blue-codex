@@ -8,7 +8,6 @@ export interface Situation {
   picture: Watched;
   /** A sentence about the reader. */
   reader: string | null;
-  wrongScript: boolean;
   size: CardState['size'];
 }
 
@@ -29,12 +28,11 @@ const CARD: Record<Problem, Message> = {
   sound_stopped: { text: 'The sound stopped.', retry: true },
 };
 
-export function messageFor({ card, picture, reader, wrongScript, size }: Situation): Message | null {
+export function messageFor({ card, picture, reader, size }: Situation): Message | null {
   if (card && card !== 'sound_stopped') return CARD[card];
   if (picture === 'frozen') return CARD.stopped;
   if (picture === 'no_picture') return { text: 'No picture from the Switch.', retry: false };
   if (reader) return { text: reader, retry: false };
-  if (wrongScript) return { text: "These lines are not in this game's text. Is this the right game?", retry: false };
   if (card) return CARD[card];
   if (size?.width && (size.width !== FULL.width || size.height !== FULL.height)) {
     const text = `The card sends ${size.width}×${size.height}, not ${FULL.width}×${FULL.height}. Subtitles may be missed. If the colours look pale, turn HDR off on the Switch.`;

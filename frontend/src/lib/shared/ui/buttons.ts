@@ -1,7 +1,7 @@
 /**
- * The small pictures that are buttons: a door (back), a gear, a screen and a console (Play),
- * drawn in dither cells. `lit` goes from 0 (at rest) to 1 (pointed at): the door opens, the
- * gear turns, the screen grows, the console comes together. DitherIcon.svelte draws and moves them.
+ * The small pictures that are buttons: a door (back), a gear, a speech bubble, a screen and a
+ * console (Play), drawn in dither cells. `lit` goes from 0 (at rest) to 1 (pointed at): the door opens, the
+ * gear turns, the bubble fills with text, the screen grows, the console comes together. DitherIcon.svelte draws and moves them.
  */
 import { BAYER8, tone } from '$lib/shared/dither';
 
@@ -48,6 +48,18 @@ export const gear: Picture = (x, y, lit) => {
   const off = angle - Math.round(angle / TOOTH) * TOOTH;
   const tooth = away * Math.cos(off) < 8.9 && Math.abs(away * Math.sin(off)) < 2.05;
   return away < 7 || tooth ? mix(0.5, 1, lit) : null;
+};
+
+/** A speech bubble with two rows of text; they are typed to the end. */
+export const speech: Picture = (x, y, lit) => {
+  const dx = Math.abs(x + 0.5 - MIDDLE.x);
+  const dy = Math.abs(y + 0.5 - 8);
+  const corner = Math.hypot(Math.max(0, dx - 6), Math.max(0, dy - 3)) > 3;
+  const tail = y >= 14 && y < 18 && x >= 5 && x < 11 - (y - 14);
+  if (tail) return mix(0.5, 1, lit);
+  if (dx >= 9 || dy >= 6 || corner) return null;
+  const row = y === 5 || y === 6 ? mix(13, 17, lit) : y === 9 || y === 10 ? mix(10, 14, lit) : 0;
+  return x >= 5 && x < row ? 0 : mix(0.5, 1, lit);
 };
 
 /** A plain screen that grows; in full screen it is large and shrinks. */

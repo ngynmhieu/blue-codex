@@ -29,6 +29,7 @@ backend/crates/blue-codex-core/src/play/
 ├─ mod.rs       module doc and public names
 ├─ bubbles.rs   group(): words in a picture → speech bubbles
 ├─ reader.rs    Reader: follows bubbles over time → View (subtitles, marks)
+├─ log.rs       Log: what was read and shown, one file per sitting
 ├─ session.rs   Session: a worker thread with a time limit, restarted when it fails
 ├─ game_text.rs GameText: loads a game's text, updates it, falls back to the previous copy
 ├─ script.rs    Script → Line → Sentence; loads script/lines.jsonl
@@ -111,7 +112,7 @@ stateDiagram-v2
 
 | Mark reason | Meaning |
 |---|---|
-| `not_found` | not in the script |
+| `not_found` | not in the script (the window shows nothing for it) |
 | `unsure` | several places fit, with different Vietnamese |
 | `not_translated` | found, but some sentence has no Vietnamese yet |
 
@@ -150,6 +151,49 @@ sequenceDiagram
 - **No English in Windows** is found when the session opens, before playing.
 - A panic inside the engine is caught in development builds only. The release
   build ends the program on any panic, so this code must return errors.
+
+### What was heard
+
+`Reading.heard` lists the texts on the screen after each read, each with its bubble's
+number, speaker, English, Vietnamese and `state`: `reading`, `found`, `not_found`, `unsure`,
+`not_translated` or `off_paper` (finished, but not on a speech bubble). It comes from
+`Reader::heard()` and is what the list beside the game shows. Text that is not on paper is in
+it only when it is finished and has 12 letters or more.
+
+The game draws a name's big first letter over the bubble's edge, so OCR loses it
+("wordsman"). `heard()` gives the script's name once the line is found; before that
+`full_name` completes a name that lost up to 3 letters, when only one speaker fits. The log
+keeps the name as OCR read it.
+
+### The log
+
+Every sitting of Play on a real game writes `logs/play-<time>.jsonl` in the app data
+folder, to find out why a line got no subtitle or a wrong one (ADR-0033).
+
+```mermaid
+flowchart LR
+  ocr["OCR + group()"] -- "everything read" --> log["play::Log"]
+  reader["Reader"] -- "subtitles, marks" --> log
+  fail["a failed read"] -- why --> log
+  log --> same{"same as the<br/>row before?"}
+  same -- no --> file["logs/play-….jsonl"]
+  same -- yes --> nothing["no row"]
+```
+
+The first row names the game and when it began (milliseconds since 1970; the file name
+has the same number). Then one row for each read that says something new:
+
+| Field | Meaning |
+|---|---|
+| `at` | seconds since Play opened |
+| `ocr_ms`, `picture` | how long the OCR took; the picture's width and height |
+| `read` | every block of text seen: `speaker`, `text`, `on_paper`, `area` (left, top, right, bottom) |
+| `shown` | the subtitles on the screen after this read |
+| `marks` | finished lines without a subtitle: `reason` and the sentence `ids` they may be |
+| `failed` | alone with `at`: a read without an answer, and why |
+
+The newest 10 logs are kept. A log that cannot be written never stops Play. It holds
+**game text**, so it stays on this computer. The fake game writes none.
 
 **Commands** (`commands/play.rs`):
 

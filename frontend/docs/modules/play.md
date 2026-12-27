@@ -13,7 +13,7 @@ flowchart LR
   entry -- "Play" --> page["PlayPage.svelte<br/>owns the reading session"]
   saved --> page
   page --> stage["Stage.svelte"]
-  side["Settings.svelte"] --> stage
+  side["Settings.svelte<br/>HeardList.svelte"] --> stage
   card["card.ts<br/>opens and recovers the card"] -- "picture + sound" --> stage
   stage --> video["the video"]
   video --> copy["picture.ts<br/>pictureCopier()"]
@@ -41,6 +41,7 @@ frontend/src/lib/modules/play/
 ├─ settings.ts   what Play remembers
 ├─ place.ts      which subtitles fit, where, and how large
 ├─ shadow.ts     how strong the shadow behind the words must be
+├─ heard.ts      the last texts read and what became of them
 ├─ messages.ts   what the stage says when something is wrong
 ├─ fonts.ts      loads the subtitle letters before playing
 ├─ picture.ts    a video's picture → grey bytes
@@ -51,7 +52,7 @@ frontend/src/lib/modules/play/
 │  ├─ draw.ts       painter(): one moment of it → a canvas
 │  └─ judge.ts      judge(): the reader's answers → passed, or what went wrong
 ├─ testCard.ts   a card for the unit tests
-├─ widgets/      Stage, Subtitles, Settings (beside the game) and its PickList
+├─ widgets/      Stage, Subtitles, Settings and HeardList (the panels beside the game, on Side), PickList
 └─ pages/        PlayEntry (Play's part of a game's page), PlayPage, FakeGamePage
 ```
 
@@ -97,11 +98,12 @@ flowchart TB
 The picture fills the space under the title bar, or the whole screen, with black
 beside it when the shape differs. The controls stand at the top, because the
 subtitles need the bottom, and hide with the mouse pointer after 3 seconds (not while
-the settings are open).
+a panel is open).
 
 | Button (`shared/ui`: `buttons.ts`, `DitherButton`) | At rest | Pointed at |
 |---|---|---|
 | Leave | a closed door | it opens, gold light falls on the step |
+| What the app reads | a speech bubble | its two rows of text are typed to the end and it turns gold; it stays so while its panel is open |
 | Settings | a gear | it turns by two teeth and turns gold; it stays so while the settings are open |
 | Full screen | a small screen | it grows and fills with gold; in full screen it is large and shrinks |
 
@@ -112,13 +114,43 @@ A dark edge around each picture keeps it visible on a bright scene.
 |---|---|
 | F, or double click | full screen on and off (Esc also leaves it) |
 | M | mute |
-| Esc, or a click on the picture | closes the settings |
+| Esc, or a click on the picture | closes the panel beside the game |
+
+### The panels beside the game
+
+The speech bubble opens "What the app reads", the gear opens the settings. The game steps
+aside: the picture shrinks to the left and the panel stands beside it (`Side`: 440 px, at most
+half the width), uncovered by dither cells. Neither the game nor a subtitle is covered, and
+both go on. One panel is open at a time; the other button changes to its panel, and the
+same button closes it.
+
+### What the app reads
+
+`HeardList` shows the last 30 texts, newest first, live. Each has the speaker, the English as it
+was read (so a misread word shows) and its Vietnamese, or one of:
+
+| It says | Meaning |
+|---|---|
+| Reading… | still being typed, or not read often enough |
+| Not found in the script | finished, and no line of the script fits |
+| Fits several lines of the script | and their Vietnamese differs |
+| No translation yet | found, but not translated |
+| Not in a speech bubble, so left out | finished text of 12 letters or more on no paper: a menu, a sign |
+| Gone before it was finished | it closed while it was being read |
+
+```mermaid
+flowchart LR
+  rust["Rust: Reader::heard()<br/>on the screen now"] -- "Reading.heard" --> loop["readLoop.ts"]
+  loop --> keep["heard.ts: keep()<br/>and the lines that have gone"] --> list["HeardList.svelte"]
+```
+
+Another session begins an empty list. The log
+([backend, The log](../../../backend/docs/modules/play.md#the-log)) has everything, also
+short menu words.
 
 ### The settings
 
-The gear opens them, and the game steps aside: the picture shrinks to the left and
-`Settings` stands beside it (440 px, at most half the width), uncovered by dither cells.
-Neither the game nor a subtitle is covered, and both go on. Every change counts at once
+Every change counts at once
 ([ADR-0032](../../../docs/adr/0032-play-settings-stand-beside-the-game.md)).
 
 ```mermaid
@@ -163,9 +195,13 @@ count as using the PC).
 | The picture stopped | no new frame for 2 s, and again after reopening it once (while it reopens: "Opening the capture card…") | Retry; goes away when frames come |
 | No picture from the Switch | one flat colour for 3 s, and no line on it | goes away with the picture |
 | Reading the text stopped / Subtitles stopped | the reader fails | keeps trying |
-| These lines are not in this game's text | 8 unknown lines in a row | goes away with a known line |
 | The sound stopped | it ended and did not open again | Retry |
 | The card sends 1280×720 | any size but 1920×1080 | shown for 12 s |
+
+**A line that is not in the script says nothing on the screen**, however many come: menus
+and signs are read too, and the message was in the way (Hieu). The log has them
+([backend, The log](../../../backend/docs/modules/play.md#the-log)). A line with no
+translation yet, or one that fits several places, still gets a small mark.
 
 HDR cannot be seen from the window, so the size message also says to turn it off
 when the colours look pale.

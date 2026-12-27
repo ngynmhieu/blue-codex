@@ -14,7 +14,7 @@ function run(ms: number, shows: (t: number) => string[], more: (t: number) => Pa
     const texts = shows(t);
     const subtitles: Shown[] = texts.map((text, n) => ({ bubble: n, speaker: '', text, area, older: n < texts.length - 1 }));
     const view = { subtitles, marks: [] as Mark[], wrong_script: false, ...more(t) };
-    readings.push({ t, reading: { view, ocr_ms: 30, restarts: 0, problem: null, ...reading } });
+    readings.push({ t, reading: { view, heard: [], ocr_ms: 30, restarts: 0, problem: null, ...reading } });
   }
   return { readings, errors: [] as string[], openError: null };
 }

@@ -9,6 +9,7 @@ use super::script::Script;
 use super::translations::{HeroName, Subtitle, Translations, subtitle};
 use crate::ocr::Area;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 /// How long the reader keeps trying before it marks a finished line.
@@ -18,6 +19,8 @@ const MARK_AFTER: Duration = Duration::from_secs(1);
 const KEEP_UNSEEN: Duration = Duration::from_secs(1);
 /// Reads in a row without a bubble before it counts as closed.
 const MISSES_TO_CLOSE: usize = 2;
+/// OCR loses at most this many letters at the start of a name, and leaves at least as many.
+const NAME_CUT: usize = 3;
 /// Unknown lines in a row before the script itself is in doubt.
 const WRONG_SCRIPT_AFTER: usize = 8;
 
@@ -58,6 +61,31 @@ pub enum Reason {
     NotFound,
     Unsure,
     NotTranslated,
+}
+
+/// A text on the screen and what became of it, for the list beside the game.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Heard {
+    pub bubble: u64,
+    /// The script's name for the speaker, when it is known; else as it was read.
+    pub speaker: Option<String>,
+    /// The English as it was read.
+    pub text: String,
+    pub vi: Option<String>,
+    pub state: HeardState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HeardState {
+    /// Still being typed, or not read often enough.
+    Reading,
+    Found,
+    NotFound,
+    Unsure,
+    NotTranslated,
+    /// Finished, but not on a speech bubble's paper, so it was left out.
+    OffPaper,
 }
 
 /// A bubble being followed.
@@ -108,6 +136,8 @@ pub struct Reader {
     translations: Translations,
     finder: Finder,
     hero: Option<HeroName>,
+    /// Every speaker once: the name to compare, and as the game shows it.
+    names: BTreeMap<String, String>,
     open: Vec<Open>,
     leaving: Vec<Leaving>,
     next_number: u64,
@@ -118,7 +148,13 @@ pub struct Reader {
 impl Reader {
     pub fn new(script: Script, translations: Translations, hero: Option<HeroName>) -> Reader {
         let finder = Finder::with_hero(&script, hero.as_ref());
+        let names = script.lines.iter().map(|line| {
+            let name = line.speaker.split('(').next().unwrap_or_default().trim();
+            let name = hero.as_ref().map_or_else(|| name.to_string(), |h| h.apply(name));
+            (speaker_key(&name), name)
+        });
         Reader {
+            names: names.collect(),
             script,
             translations,
             finder,
@@ -138,6 +174,34 @@ impl Reader {
             self.look_up(now, n);
         }
         self.view(now)
+    }
+
+    /// The texts on the screen after the last step. Short or unfinished text that is not on
+    /// paper is left out: menus are full of it.
+    pub fn heard(&self) -> Vec<Heard> {
+        let worth = |o: &&Open| o.seen.on_paper || o.subtitle.is_some() || (o.settled.is_some() && o.key.len() >= SHORT_KEY);
+        self.open.iter().filter(worth).map(|o| self.heard_from(o)).collect()
+    }
+
+    fn heard_from(&self, open: &Open) -> Heard {
+        let found = open.subtitle.as_ref().map(|s| s.speaker.clone()).filter(|name| !name.is_empty());
+        let read = || open.seen.speaker.as_ref().map(|read| self.full_name(read));
+        Heard { speaker: found.or_else(read), ..open.heard() }
+    }
+
+    /// The game draws a name's big first letter over the bubble's edge, and OCR loses it
+    /// ("wordsman"). Such a name becomes the one speaker's it can be the rest of.
+    fn full_name(&self, read: &str) -> String {
+        let cut = speaker_key(read);
+        if let Some(name) = self.names.get(&cut) {
+            return name.clone();
+        }
+        let whole = |name: &&String| name.ends_with(&cut) && name.chars().count() <= cut.chars().count() + NAME_CUT;
+        let mut fits = self.names.keys().filter(whole);
+        match (fits.next(), fits.next()) {
+            (Some(one), None) if cut.chars().count() >= NAME_CUT => self.names[one].clone(),
+            _ => read.to_string(),
+        }
     }
 
     /// Matches what was seen to the open bubbles, and opens and closes them.
@@ -358,6 +422,24 @@ impl Open {
         self.other = None;
     }
 
+    fn heard(&self) -> Heard {
+        let state = match (&self.subtitle, &self.problem) {
+            (Some(_), _) => HeardState::Found,
+            (None, Some((Reason::NotFound, _))) => HeardState::NotFound,
+            (None, Some((Reason::Unsure, _))) => HeardState::Unsure,
+            (None, Some((Reason::NotTranslated, _))) => HeardState::NotTranslated,
+            (None, None) if self.settled.is_some() && !self.seen.on_paper => HeardState::OffPaper,
+            (None, None) => HeardState::Reading,
+        };
+        Heard {
+            bubble: self.number,
+            speaker: self.seen.speaker.clone(),
+            text: self.seen.text.clone(),
+            vi: self.subtitle.as_ref().map(|s| s.text.clone()),
+            state,
+        }
+    }
+
     fn is_unknown(&self) -> bool {
         self.seen.on_paper && matches!(self.problem, Some((Reason::NotFound, _)))
     }
@@ -457,6 +539,49 @@ mod tests {
         assert_eq!(texts(&view), [LEAVES_VI]);
         assert_eq!(view.subtitles[0].speaker, "Guard");
         assert!(!view.subtitles[0].older);
+    }
+
+    #[test]
+    fn tells_what_became_of_each_text() {
+        let at = |place, text, on_paper| SeenBubble { on_paper, ..bubble(place, "", text) };
+        let seen = || {
+            vec![
+                at(LOW, LEAVES, true),
+                at(HIGH, "The window was open all night.", true),
+                at((0.0, 0.0), "Nothing like this is written.", true),
+                at((0.0, 300.0), "Press any button to go on.", false),
+                at((0.0, 400.0), "Items", false),
+            ]
+        };
+        let states = |r: &Reader| r.heard().iter().map(|h| h.state).collect::<Vec<_>>();
+        let mut r = reader();
+        r.step(Duration::ZERO, seen());
+        // Text off the paper counts only once it is finished.
+        assert_eq!(states(&r), [HeardState::Reading; 3]);
+        r.step(Duration::from_millis(250), seen());
+        use HeardState::*;
+        assert_eq!(states(&r), [Found, NotTranslated, NotFound, OffPaper]);
+        assert_eq!((r.heard()[0].text.as_str(), r.heard()[0].vi.as_deref()), (LEAVES, Some(LEAVES_VI)));
+    }
+
+    #[test]
+    fn a_name_without_its_first_letters_is_made_whole() {
+        // The game draws a big first letter over the bubble's edge, and OCR loses it.
+        let name = |read: &str, text: &str, reads: u64| {
+            let mut r = reader();
+            for n in 0..reads {
+                step(&mut r, 250 * n, &[(LOW, read, text)]);
+            }
+            r.heard()[0].speaker.clone().unwrap()
+        };
+        // Still typing: the only speaker who fits, or what was read.
+        assert_eq!(name("uard", "Nobody", 1), "Guard");
+        assert_eq!(name("ard", "Nobody", 1), "Guard");
+        assert_eq!(name("guard", "Nobody", 1), "Guard");
+        assert_eq!(name("ok", "No, wait", 1), "ok");
+        assert_eq!(name("Baker", "No, wait", 1), "Baker");
+        // Found: the line says who speaks.
+        assert_eq!(name("rd", LEAVES, 2), "Guard");
     }
 
     #[test]

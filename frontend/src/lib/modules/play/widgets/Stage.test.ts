@@ -15,7 +15,7 @@ const GAME: Grey = { width: 1920, height: 1080, bytes: Uint8Array.from({ length:
 const BLACK: Grey = { ...GAME, bytes: new Uint8Array(5000) };
 const line = { bubble: 1, speaker: 'Cook', text: 'Súp xong rồi.', area: { left: 0, top: 700, right: 9, bottom: 750 }, older: false };
 const reading = (view: Partial<View> = {}, more: Partial<Reading> = {}): Reading => ({
-  view: { subtitles: [], marks: [], wrong_script: false, ...view }, ocr_ms: 5, restarts: 0, problem: null, ...more,
+  view: { subtitles: [], marks: [], wrong_script: false, ...view }, heard: [], ocr_ms: 5, restarts: 0, problem: null, ...more,
 });
 
 let frames: (() => void)[];
@@ -294,6 +294,37 @@ describe('Stage', () => {
     await fireEvent.click(button);
     await fireEvent.click(container.querySelector('video')!);
     expect(side.inert).toBe(true);
+  });
+
+  it('lists what it reads and what became of it, beside the game', async () => {
+    const said = { bubble: 1, speaker: 'Cook', text: 'The soup is ready.', vi: null, state: 'reading' as const };
+    readPicture.mockResolvedValue(reading({}, { heard: [said] }));
+    const { rerender } = open();
+    await fireEvent.click(screen.getByRole('button', { name: 'What the app reads' }));
+    await run(600);
+    const list = screen.getByRole('complementary', { name: 'What the app reads' });
+    expect(list).toHaveTextContent('Cook The soup is ready. Reading…');
+    readPicture.mockResolvedValue(reading({}, { heard: [{ ...said, state: 'found', vi: 'Súp xong rồi.' }] }));
+    await run(600);
+    expect(list).toHaveTextContent('Cook The soup is ready. Súp xong rồi.');
+    readPicture.mockResolvedValue(reading());
+    await run(600);
+    expect(list).toHaveTextContent('Súp xong rồi.');
+    await rerender({ session: 8 });
+    expect(list).toHaveTextContent('Nothing yet.');
+  });
+
+  it('has one panel beside the game at a time', async () => {
+    const { container } = open();
+    await settle();
+    const [settings, heard] = container.querySelectorAll('aside');
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    await press('Settings');
+    expect([settings.inert, heard.inert]).toEqual([false, true]);
+    await press('What the app reads');
+    expect([settings.inert, heard.inert]).toEqual([true, false]);
+    await press('What the app reads');
+    expect([settings.inert, heard.inert]).toEqual([true, true]);
   });
 
   it('changes the card and the sound while the game runs', async () => {

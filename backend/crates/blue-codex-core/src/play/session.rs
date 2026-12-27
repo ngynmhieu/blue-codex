@@ -2,7 +2,8 @@
 //! the reader's engine when it hangs or fails.
 
 use super::bubbles::{SeenBubble, group};
-use super::reader::{Reader, View};
+use super::log::Log;
+use super::reader::{Heard, Reader, View};
 use crate::ocr::{OcrEngine, Picture};
 use serde::Serialize;
 use std::sync::Arc;
@@ -25,6 +26,8 @@ pub type MakeEngine = Arc<dyn Fn() -> Result<Box<dyn OcrEngine>, String> + Send 
 #[derive(Debug, Clone, Serialize)]
 pub struct Reading {
     pub view: View,
+    /// Every text on the screen and what became of it.
+    pub heard: Vec<Heard>,
     /// Time the OCR took; 0 when it gave no answer.
     pub ocr_ms: u32,
     /// Engines replaced since the session began.
@@ -46,6 +49,7 @@ pub struct Session {
     limit: Duration,
     wait: Duration,
     start: fn(MakeEngine) -> std::io::Result<Worker>,
+    log: Option<Log>,
 }
 
 /// A thread with its own engine. Dropping this drops the channels: a late
@@ -77,7 +81,14 @@ impl Session {
             limit: READ_LIMIT,
             wait: SLOW_TRIES,
             start: Worker::start,
+            log: None,
         })
+    }
+
+    /// Records every read from now on.
+    pub fn with_log(mut self, log: Option<Log>) -> Session {
+        self.log = log;
+        self
     }
 
     /// Reads one picture. It always answers within the time limit.
@@ -86,14 +97,23 @@ impl Session {
             return self.failed();
         }
         self.last_try = Instant::now();
+        let size = (picture.width(), picture.height());
         match self.ask(picture) {
-            Some(answer) => {
+            Ok(answer) => {
                 self.failures = 0;
-                self.view = self.reader.step(self.began.elapsed(), answer.seen);
                 let ocr_ms = answer.ocr.as_millis() as u32;
-                Reading { view: self.view.clone(), ocr_ms, restarts: self.restarts, problem: None }
+                let at = self.began.elapsed();
+                let seen = self.log.is_some().then(|| answer.seen.clone());
+                self.view = self.reader.step(at, answer.seen);
+                if let (Some(log), Some(seen)) = (&mut self.log, seen) {
+                    log.read(at, ocr_ms, size, &seen, &self.view);
+                }
+                Reading { view: self.view.clone(), heard: self.reader.heard(), ocr_ms, restarts: self.restarts, problem: None }
             }
-            None => {
+            Err(why) => {
+                if let Some(log) = &mut self.log {
+                    log.failed(self.began.elapsed(), &why);
+                }
                 self.worker = None;
                 self.restarts += 1;
                 self.failures += 1;
@@ -102,15 +122,16 @@ impl Session {
         }
     }
 
-    /// The worker's answer, or nothing when it hangs, fails or cannot start.
-    fn ask(&mut self, picture: Picture) -> Option<Answer> {
-        if self.worker.is_none() {
-            self.worker = (self.start)(self.make.clone()).ok();
-        }
-        let worker = self.worker.as_ref()?;
+    /// The worker's answer, or why there is none: it hangs, fails or cannot start.
+    fn ask(&mut self, picture: Picture) -> Result<Answer, String> {
+        let worker = match self.worker.take() {
+            Some(worker) => worker,
+            None => (self.start)(self.make.clone()).map_err(|e| e.to_string())?,
+        };
+        let worker = self.worker.insert(worker);
         // When the thread is gone, both of these fail at once.
         let _ = worker.pictures.send(picture);
-        worker.answers.recv_timeout(self.limit).ok()?.ok()
+        worker.answers.recv_timeout(self.limit).map_err(|e| e.to_string())?
     }
 
     /// One failure is forgiven. After that nothing is known to be on screen,
@@ -118,6 +139,7 @@ impl Session {
     fn failed(&self) -> Reading {
         Reading {
             view: if self.failures == 1 { self.view.clone() } else { View::default() },
+            heard: vec![],
             ocr_ms: 0,
             restarts: self.restarts,
             problem: (self.failures >= FAILURES_TO_TELL).then(|| STOPPED.to_string()),
@@ -235,6 +257,22 @@ mod tests {
         let second = read(&mut s);
         assert_eq!(texts(&second), [SOUP_VI]);
         assert_eq!((second.restarts, second.problem), (0, None));
+    }
+
+    #[test]
+    fn the_log_has_the_english_its_vietnamese_and_the_failure() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut s = session(&[Reads(SOUP), Reads(SOUP), Fails]).with_log(Some(Log::create(tmp.path(), "fake").unwrap()));
+        for _ in 0..3 {
+            read(&mut s);
+        }
+        let file = std::fs::read_dir(tmp.path()).unwrap().next().unwrap().unwrap().path();
+        let text = std::fs::read_to_string(file).unwrap();
+        let rows: Vec<&str> = text.lines().collect();
+        assert_eq!(rows.len(), 4);
+        assert!(rows[1].contains(SOUP) && !rows[1].contains(SOUP_VI));
+        assert!(rows[2].contains(SOUP_VI) && rows[2].contains("[200,40]"));
+        assert!(rows[3].contains(r#""failed":"broken""#));
     }
 
     #[test]

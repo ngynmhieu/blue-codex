@@ -1,20 +1,23 @@
 <script lang="ts">
   /**
    * The game on screen: the card's picture and sound, the subtitles over it, one
-   * message when something is wrong, controls that hide, and the settings beside it.
+   * message when something is wrong, controls that hide, and beside it the settings or
+   * what the app reads.
    * It keeps the card open (card.ts), watches the picture (watch.ts) and sends it to the reader
    * (readLoop.ts). A null `session` plays without subtitles.
    */
   import { onMount } from 'svelte';
   import { readPicture, type Reading, type View } from '../api';
   import { FULL, openCard, same, type Card, type CardSource, type CardState, type Choice } from '../card';
+  import { keep, type Line } from '../heard';
   import { messageFor } from '../messages';
   import { pictureCopier } from '../picture';
   import { startReading, type Timing } from '../readLoop';
   import { loadSettings, saveSettings } from '../settings';
-  import { door, gear, screen } from '$lib/shared/ui/buttons';
+  import { door, gear, screen, speech } from '$lib/shared/ui/buttons';
   import DitherButton from '$lib/shared/ui/DitherButton.svelte';
   import { pictureWatch, type Watched } from '../watch';
+  import HeardList from './HeardList.svelte';
   import Settings from './Settings.svelte';
   import Subtitles from './Subtitles.svelte';
 
@@ -51,16 +54,18 @@
   let shown = $state.raw<CardState>({ stream: null, problem: null, size: null });
   let watched = $state<Watched>('ok');
   let view = $state.raw<View>(NOTHING);
+  let lines = $state.raw<Line[]>([]);
   let reader = $state<string | null>(null);
   let volume = $state(saved.volume);
   let muted = $state(saved.muted);
   let resting = $state(false);
   let full = $state(false);
-  let settings = $state(false);
+  /** The panel that stands beside the game. */
+  let side = $state<'heard' | 'settings' | null>(null);
   /** The card and sound in use; the settings change them. */
   let using = $derived(choice);
-  /** Which of the two buttons on the right shows its word. */
-  let pointed = $state({ settings: false, full: false });
+  /** Which of the buttons on the right shows its word. */
+  let pointed = $state({ heard: false, settings: false, full: false });
   const screenPicture = $derived(screen(full));
   /** Passing messages that had their time. */
   let seen = $state({ notice: false, size: false });
@@ -84,7 +89,6 @@
       card: shown.problem,
       picture: watched === 'no_picture' && talking ? 'ok' : watched,
       reader: reader ?? (seen.notice ? null : notice),
-      wrongScript: view.wrong_script,
       size: seen.size ? null : (real ?? shown.size),
     }),
   );
@@ -94,6 +98,12 @@
     if (!which) return;
     const timer = setTimeout(() => (seen[which] = true), NOTICE_MS);
     return () => clearTimeout(timer);
+  });
+
+  // Another session numbers its bubbles from 1 again.
+  $effect(() => {
+    void session;
+    lines = [];
   });
 
   const visible = () => document.visibilityState === 'visible';
@@ -159,7 +169,9 @@
     onreading?.(reading, timing);
     errors = 0;
     reader = reading.problem;
-    if (fresh && sceneRead === scene) view = reading.view;
+    if (!fresh || sceneRead !== scene) return;
+    view = reading.view;
+    lines = keep(lines, reading.heard);
   }
 
   function readFailed(sentence: string) {
@@ -178,11 +190,14 @@
     resting_at = setTimeout(rest, REST_AFTER_MS);
   }
   function rest() {
-    // Someone who changes settings, or moves with the keyboard, still needs the controls.
-    if (settings || stage.querySelector(':focus-visible')) moved();
+    // Someone who uses a panel, or moves with the keyboard, still needs the controls.
+    if (side || stage.querySelector(':focus-visible')) moved();
     else resting = true;
   }
 
+  function toggle(panel: 'heard' | 'settings') {
+    side = side === panel ? null : panel;
+  }
   function toggleFull() {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void stage.requestFullscreen().catch(() => {});
@@ -202,7 +217,7 @@
   }
   function keyPressed(e: KeyboardEvent) {
     if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
-    if (e.key === 'Escape') settings = false;
+    if (e.key === 'Escape') side = null;
     const field = e.target instanceof Element && e.target.closest('input:not([type=range], [type=radio]), select, textarea');
     if (field) return;
     const key = e.key.toLowerCase();
@@ -273,13 +288,13 @@
 <svelte:window onkeydown={keyPressed} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="stage" class:resting class:settings bind:this={stage} onmousemove={moved} onfocusin={moved}>
+<div class="stage" class:resting class:aside={side} bind:this={stage} onmousemove={moved} onfocusin={moved}>
   <div class="game" bind:clientWidth={width} bind:clientHeight={height}>
     <!-- svelte-ignore a11y_media_has_caption, a11y_click_events_have_key_events -->
     <video
       bind:this={video}
       playsinline
-      onclick={() => (settings = false)}
+      onclick={() => (side = null)}
       ondblclick={toggleFull}
       onresize={() => video.videoWidth && (real = { width: video.videoWidth, height: video.videoHeight })}
     ></video>
@@ -289,10 +304,12 @@
       <div class="controls">
         <DitherButton picture={door} label="Leave" word onclick={leave} />
         <span class="words right" aria-hidden="true">
+          <span class:on={pointed.heard}>What the app reads</span>
           <span class:on={pointed.settings}>Settings</span>
           <span class:on={pointed.full}>{full ? 'Leave full screen' : 'Full screen'}</span>
         </span>
-        <DitherButton picture={gear} label="Settings" held={settings} expanded={settings} onclick={() => (settings = !settings)} bind:pointed={pointed.settings} />
+        <DitherButton picture={speech} label="What the app reads" held={side === 'heard'} expanded={side === 'heard'} onclick={() => toggle('heard')} bind:pointed={pointed.heard} />
+        <DitherButton picture={gear} label="Settings" held={side === 'settings'} expanded={side === 'settings'} onclick={() => toggle('settings')} bind:pointed={pointed.settings} />
         <DitherButton picture={screenPicture} label={full ? 'Leave full screen' : 'Full screen'} keys="F" onclick={toggleFull} bind:pointed={pointed.full} />
       </div>
       {#if message}
@@ -306,18 +323,19 @@
     </div>
   </div>
   <Settings
-    open={settings} {source} choice={using} {volume} {muted} {hero} {onhero}
+    open={side === 'settings'} covered={side === 'heard'} {source} choice={using} {volume} {muted} {hero} {onhero}
     onpick={pick} onvolume={(volume) => setSound({ volume, muted: false })}
   />
+  <HeardList open={side === 'heard'} covered={side === 'settings'} {lines} />
 </div>
 
 <style>
   .stage { --side: min(440px, 50%); position: relative; width: 100%; height: var(--stage-height, calc(100vh - var(--titlebar-h))); overflow: hidden; background: var(--night-000); }
   .stage:fullscreen { height: 100vh; }
   .resting { cursor: none; }
-  /* The game steps aside for the settings, so they cover neither it nor the subtitles. */
+  /* The game steps aside for a panel, so it covers neither it nor the subtitles. */
   .game { position: absolute; inset: 0; transition: right 420ms var(--ease-out); }
-  .settings .game { right: var(--side); }
+  .aside .game { right: var(--side); }
   video { display: block; width: 100%; height: 100%; object-fit: contain; }
   .top { position: absolute; inset: 0 0 auto; padding: 14px 18px; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); pointer-events: none; }
   .controls { display: flex; align-items: center; gap: 10px; width: 100%; pointer-events: auto; transition: opacity var(--dur-hover) var(--ease-out); }

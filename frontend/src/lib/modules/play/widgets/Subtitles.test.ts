@@ -22,8 +22,8 @@ it('says why there is no subtitle', async () => {
   const { rerender } = render(Subtitles, { view: view([], [mark('not_translated')]), video, box });
   expect(await screen.findByText('No translation yet')).toBeInTheDocument();
   await rerender({ view: view([], [mark('not_found')]) });
-  expect(screen.getByText('Not in the script')).toBeInTheDocument();
-  await rerender({ view: view([], [mark('unsure')]) });
+  expect(screen.queryByText(/./, { selector: '.mark' })).toBeNull();
+  await rerender({ view: view([], [mark('unsure'), mark('not_found')]) });
   expect(screen.getByText('Not sure which line')).toBeInTheDocument();
   await rerender({ view: view([shown(1, 'Đợi đã.')], [mark('unsure')]) });
   expect(screen.queryByText('Not sure which line')).toBeNull();

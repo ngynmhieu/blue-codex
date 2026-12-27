@@ -18,9 +18,9 @@
   /** `box` is where the picture itself is, inside the stage. */
   let { view, video, box }: { view: View; video: HTMLVideoElement; box: Box } = $props();
 
-  const REASONS: Record<Mark['reason'], string> = {
+  // A line that is not in the script says nothing: menus and signs are read too. It is in the log.
+  const REASONS: Record<Exclude<Mark['reason'], 'not_found'>, string> = {
     not_translated: 'No translation yet',
-    not_found: 'Not in the script',
     unsure: 'Not sure which line',
   };
   const MEASURE_EVERY_MS = 500;
@@ -31,7 +31,7 @@
   let placed = $state.raw<Placed>({ bubbles: [], size: 36, top: 962 });
   let shadow = $state(1);
 
-  const mark = $derived(view.subtitles.length ? undefined : view.marks.at(-1));
+  const mark = $derived(view.subtitles.length ? undefined : view.marks.findLast((m) => m.reason !== 'not_found'));
   const lines = $derived(view.subtitles.filter((s) => placed.bubbles.includes(s.bubble)));
 
   /** Rows are counted on a hidden copy, so they match what the browser will do. */
@@ -90,7 +90,7 @@
   {#if mark || lines.length}
     <div class="words" bind:this={words} style:top="{placed.top}px" style:font-size="{placed.size}px" style:--k={shadow}>
       {#if mark}
-        {#if placed.bubbles.length}<p class="line mark">{REASONS[mark.reason]}</p>{/if}
+        {#if placed.bubbles.length}<p class="line mark">{REASONS[mark.reason as keyof typeof REASONS]}</p>{/if}
       {:else}
         {#each lines as s (s.bubble)}
           <p class="line" class:older={s.older}><b>{s.speaker}</b> <span lang="vi">{s.text}</span></p>

@@ -31,12 +31,25 @@ export interface Mark {
 export interface View {
   subtitles: Shown[];
   marks: Mark[];
-  /** Many finished lines in a row were not in the script. */
+  /** Many finished lines in a row were not in the script. Only the fake game's checks use it. */
   wrong_script: boolean;
+}
+
+/** A text on the screen and what became of it. */
+export interface Heard {
+  bubble: number;
+  /** The script's name for the speaker, when it is known; else as it was read. */
+  speaker: string | null;
+  /** The English as it was read. */
+  text: string;
+  vi: string | null;
+  /** `off_paper`: finished, but not on a speech bubble, so it was left out. */
+  state: 'reading' | 'found' | 'not_found' | 'unsure' | 'not_translated' | 'off_paper';
 }
 
 export interface Reading {
   view: View;
+  heard: Heard[];
   ocr_ms: number;
   /** Times the reader had to be replaced. */
   restarts: number;

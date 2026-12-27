@@ -3,7 +3,7 @@ import type { Grey, Reading } from './api';
 import { startReading } from './readLoop';
 
 const picture: Grey = { width: 1, height: 1, bytes: new Uint8Array(1) };
-const reading: Reading = { view: { subtitles: [], marks: [], wrong_script: false }, ocr_ms: 5, restarts: 0, problem: null };
+const reading: Reading = { view: { subtitles: [], marks: [], wrong_script: false }, heard: [], ocr_ms: 5, restarts: 0, problem: null };
 const after = (ms: number) => new Promise<Reading>((done) => setTimeout(() => done(reading), ms));
 
 function start(read: (p: Grey) => Promise<Reading>, grab: () => Grey | null = () => picture) {

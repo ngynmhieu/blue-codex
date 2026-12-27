@@ -33,6 +33,7 @@ You also cannot judge a card or a sound there: nothing plays yet.
 
 ## Consequences
 
+- What the app reads (ADR-0033) has a second panel of the same kind; one is open at a time.
 - In a small window the picture gets small while the settings are open (they take
   at most half the width).
 - Lines on the screen when the name changes are read again.

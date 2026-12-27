@@ -52,3 +52,4 @@ boundary between modules, or reverses an earlier record.
 | [0030](0030-a-games-page-starts-play.md) | A game's page starts Play, and asks only what it cannot know | Accepted |
 | [0031](0031-one-typeface-three-sizes.md) | One typeface in three sizes | Accepted |
 | [0032](0032-play-settings-stand-beside-the-game.md) | Play's settings stand beside the game, and count at once | Accepted; fills in ADR-0030 |
+| [0033](0033-play-writes-a-log.md) | Play writes a log of what it reads, and unknown lines say nothing on the screen | Accepted |

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CELLS, CONSOLE, cells, console, door, gear, screen } from './buttons';
+import { CELLS, CONSOLE, cells, console, door, gear, screen, speech } from './buttons';
 
 const count = (tones: Int8Array, tone: number) => tones.filter((t) => t === tone).length;
 
 describe('the pictures of the buttons', () => {
   it('have a dark edge around them, so a bright scene does not swallow them', () => {
-    for (const picture of [door, gear, screen(false), screen(true)]) {
+    for (const picture of [door, gear, speech, screen(false), screen(true)]) {
       const tones = cells(picture, 0);
       const at = (x: number, y: number) => (x < 0 || y < 0 || x >= CELLS.w || y >= CELLS.h ? -1 : tones[y * CELLS.w + x]);
       for (let y = 0; y < CELLS.h; y++)
@@ -16,7 +16,7 @@ describe('the pictures of the buttons', () => {
   });
 
   it('fill with gold when they are lit', () => {
-    for (const picture of [door, gear, screen(false)]) expect(count(cells(picture, 1), 2)).toBeGreaterThan(count(cells(picture, 0), 2) + 30);
+    for (const picture of [door, gear, speech, screen(false)]) expect(count(cells(picture, 1), 2)).toBeGreaterThan(count(cells(picture, 0), 2) + 30);
   });
 
   it('click the controllers onto the console and light its screen', () => {

@@ -3,7 +3,7 @@
 use crate::state::AppState;
 use blue_codex_core::library::GameLibrary;
 use blue_codex_core::ocr::{Picture, WindowsOcr};
-use blue_codex_core::play::{GameText, HeroName, MakeEngine, Reader, Reading, Session};
+use blue_codex_core::play::{GameText, HeroName, Log, MakeEngine, Reader, Reading, Session};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::Arc;
@@ -44,7 +44,9 @@ pub fn open_play(state: State<'_, AppState>, game: String, hero: Option<String>)
         let text = GameText::load(&state.library.game_dir(&game)?)?;
         let hero = hero_name(script_hero(&state.library, &game), hero);
         let make: MakeEngine = Arc::new(|| Ok(Box::new(WindowsOcr::new()?)));
-        Session::new(Reader::new(text.script, text.translations, hero), make)
+        let session = Session::new(Reader::new(text.script, text.translations, hero), make)?;
+        // Play goes on without a log when it cannot be written.
+        Ok(session.with_log(Log::create(&state.logs_dir, &game).ok()))
     })
 }
 

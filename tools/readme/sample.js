@@ -304,7 +304,13 @@
     const talk = talks.find((k) => t >= k.done + READ_MS && t < k.close + 250);
     const area = { left: BOX.textX, top: BOX.y + 45, right: 1300, bottom: BOX.y + 170 };
     const subtitles = talk ? [{ bubble: talk.bubble, speaker: talk.speaker, text: talk.vi, area, older: false }] : [];
-    return { view: { subtitles, marks: [], wrong_script: false }, ocr_ms: 16, restarts: 0, problem: null };
+    const heard = talks
+      .filter((k) => t >= k.start && t < k.close + 250)
+      .map((k) => {
+        const text = k.en.slice(0, Math.floor((t - k.start) / LETTER_MS)).replaceAll('\n', ' ');
+        return { bubble: k.bubble, speaker: k.speaker, text, vi: k === talk ? k.vi : null, state: k === talk ? 'found' : 'reading' };
+      });
+    return { view: { subtitles, marks: [], wrong_script: false }, heard, ocr_ms: 16, restarts: 0, problem: null };
   }
 
   // --- the capture card -----------------------------------------------------

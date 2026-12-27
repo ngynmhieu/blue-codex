@@ -78,14 +78,14 @@ drawn once, the page swap is instant, a lamp is lit or dark at once).
 | Motion | What it does | Where | Code |
 |---|---|---|---|
 | **Lantern** | The art's light follows the pointer (or keyboard focus on the link or button around the art) softly, then eases back to the centre and rests | Hero book, uploaded covers | `lantern` prop of `DitherCanvas` |
-| **Threshold** | One page hands over to the next through the Bayer pattern: night cells cover the old page left to right (225 ms), then uncover the new one (225 ms). Between tabs the same, below the tabs only, faster (170 ms each) and in the direction of travel. Play's settings are uncovered the same way (460 ms) | Every route change; the tabs on a game's page; Play's settings | `app/ThresholdOverlay.svelte`, `library/widgets/TabWipe.svelte`, `shared/dither/wipe.ts` |
+| **Threshold** | One page hands over to the next through the Bayer pattern: night cells cover the old page left to right (225 ms), then uncover the new one (225 ms). Between tabs the same, below the tabs only, faster (170 ms each) and in the direction of travel. The panels beside the game in Play are uncovered the same way (460 ms) | Every route change; the tabs on a game's page; the panels beside the game in Play | `app/ThresholdOverlay.svelte`, `library/widgets/TabWipe.svelte`, `shared/dither/wipe.ts` |
 | **Lamp** | Gold light rises from the foot of a big dithered numeral: half way when you point at its row, all the way when it is open; it sinks when it goes dark (700 ms) | The chapters on a game's page | `modules/library/widgets/ChapterMark.svelte`, `shared/dither/numeral.ts` |
 | **Travel** | The gold line under the tabs slides to the picked one, its front edge ahead of its back edge (260 and 460 ms); a gold diamond slides to the picked name (380 ms) | The tabs on a game's page; the lists in Play's settings | `modules/library/pages/GamePage.svelte`, `modules/play/widgets/PickList.svelte` |
 | **Depth** | Far layers dither with bigger pixels (cell 4) than near ones (cell 3) | Heroes, where a scene has a background and a subject | two stacked `DitherCanvas` boxes |
 
 Slow twinkle (the stars) is the only other motion that runs without input.
 
-The dithered buttons act out what they do (the door opens, the gear turns, the screen
+The dithered buttons act out what they do (the door opens, the gear turns, the bubble fills with text, the screen
 grows, Play's console clicks together) and light up gold in about 0.4 s; at once under reduced motion.
 
 ## Shared building blocks
@@ -131,18 +131,21 @@ gutter less a 2 px transparent border either side
 component. Mouse-wheel scrolling of the content box glides (`easedWheel`,
 frontend guidelines, "App frame").
 
-## The dithered buttons, and Play's settings
+## The dithered buttons, and Play's panels
 
 - **A button is one solid object**, 22×20 cells of 3 px in the three tones, with a dark
-  edge instead of a box behind it: a door, a gear, a plain screen (`shared/ui/buttons.ts`).
+  edge instead of a box behind it: a door, a gear, a speech bubble, a plain screen (`shared/ui/buttons.ts`).
   Hieu turned down pictures made of many small parts, and a knob that looked like a clock.
 - **The door is the way back**, at the same place on both screens: from Play to the game's
   page, from there to the Library.
 - **In Play the word shows only when pointed at**, because the game comes first, in
   the 22 px serif with a dark shadow. On a game's page the door has no word (Hieu).
-- **The settings stand beside the game, never over it**, on `--night-100`: a 40 px title,
+- **A panel stands beside the game, never over it** (the settings, what the app reads), on `--night-100`: a 40 px title,
   lapis labels, faint names of which the picked one is `--ink` with a gold diamond.
   No boxes, no `<select>`.
+- **What the app reads** has its own button and panel (Hieu: it is not a setting). The speaker is
+  lapis, the English `--ink-muted`, its Vietnamese `--ink`, a reason faint italics. No colours
+  for good and bad.
 - **The volume bar** is a lapis checker up to an ink thumb, then a dotted rail.
 
 ## Subtitles over the game

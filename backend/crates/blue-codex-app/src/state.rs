@@ -9,6 +9,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 /// Everything the commands share. Lives in Tauri's managed state.
 pub struct AppState {
     pub library: GameLibrary,
+    /// Where Play writes what it read.
+    pub logs_dir: PathBuf,
     play: Mutex<Play>,
 }
 
@@ -23,7 +25,7 @@ struct Play {
 
 impl AppState {
     pub fn new(paths: AppPaths) -> Self {
-        Self { library: GameLibrary::new(paths.games_dir), play: Mutex::default() }
+        Self { library: GameLibrary::new(paths.games_dir), logs_dir: paths.logs_dir, play: Mutex::default() }
     }
 
     /// Held for the whole read, so reads and closing take turns.
@@ -72,11 +74,13 @@ impl AppState {
 pub struct AppPaths {
     /// One folder per game, each with its Brief.
     pub games_dir: PathBuf,
+    /// One file per sitting of Play. It holds game text.
+    pub logs_dir: PathBuf,
 }
 
 /// `app_data_dir` is `%APPDATA%\dev.hieu.bluecodex`.
 pub fn app_paths(app_data_dir: &Path) -> AppPaths {
-    AppPaths { games_dir: games_dir(app_data_dir) }
+    AppPaths { games_dir: games_dir(app_data_dir), logs_dir: app_data_dir.join("logs") }
 }
 
 #[cfg(test)]
@@ -95,7 +99,7 @@ mod tests {
     }
 
     fn state() -> AppState {
-        AppState::new(AppPaths { games_dir: "games".into() })
+        AppState::new(AppPaths { games_dir: "games".into(), logs_dir: "logs".into() })
     }
 
     fn session() -> Session {
@@ -152,8 +156,9 @@ mod tests {
     }
 
     #[test]
-    fn games_live_in_the_app_data_folder() {
+    fn games_and_logs_live_in_the_app_data_folder() {
         let data = Path::new("C:/Users/x/AppData/Roaming/Dữ liệu");
         assert_eq!(app_paths(data).games_dir, data.join("games"));
+        assert_eq!(app_paths(data).logs_dir, data.join("logs"));
     }
 }

@@ -147,7 +147,7 @@ flowchart LR
 | translation store | core | planned | Writing translations and missed lines, with the agent server; reading them is in `play` (ADR-0020, ADR-0027) | — |
 | `agent` | core + app | planned | The agent server: batches with context, checks on submit, progress; the `--mcp` relay (ADR-0021) | — |
 | `ocr` | core | built | Read the words in a whole picture; Windows OCR behind a swappable engine (ADR-0023, ADR-0028) | [ocr](../backend/docs/modules/ocr.md) |
-| `play` | core | built | Group the words into bubbles, follow them until a line is finished, find it in the whole script, return its Vietnamese or why there is none; restart the OCR when it fails (ADR-0027, ADR-0028). Planned: missed lines and a log | [play](../backend/docs/modules/play.md) |
+| `play` | core | built | Group the words into bubbles, follow them until a line is finished, find it in the whole script, return its Vietnamese or why there is none; restart the OCR when it fails (ADR-0027, ADR-0028). Each sitting writes a log of what was read and shown (ADR-0033) | [play](../backend/docs/modules/play.md) |
 
 ### Frontend (`frontend/src/`)
 
@@ -236,7 +236,7 @@ the game page, and Play sends each subtitle with its timings to the window.
 | play | `check_play` | `PlayCheck` | Before playing: how many sentences are translated, and what is wrong with the text or with reading English, if anything |
 | play | `open_play` | number | Opens a session on a game's text, with the player's name for the hero; returns the session's number |
 | play | `update_game_text` | `PlayCheck` | Takes `source`, a folder; checks its script and translations, then puts them in place and keeps the old ones as the previous copy |
-| play | `read_picture` | `Reading` | Takes grey bytes as the raw body and the size and session number in the headers `width`, `height` and `session`; returns the subtitles and marks to show now, the OCR time, restarts, and a problem sentence |
+| play | `read_picture` | `Reading` | Takes grey bytes as the raw body and the size and session number in the headers `width`, `height` and `session`; returns the subtitles and marks to show now, what was heard (each text and what became of it), the OCR time, restarts, and a problem sentence |
 | play | `close_play` | nothing | Ends the session with that number; a late close never ends a newer one |
 | play | `open_fake_game` | `{ session, lines }` | Development builds only: opens a session on invented lines, with one `fault` if asked |
 | library | `import_game` | `string` (the new game id) | Takes `source`, a folder path; copies it into `games/<id>` (temp folder, then rename), off the main thread (async); an error sentence otherwise |
@@ -359,7 +359,8 @@ sequenceDiagram
    the stored Vietnamese comes back as a subtitle (ADR-0027).
 
 A finished line with no Vietnamese gets a small mark after one second; the
-English is still in the picture. Saving such lines for the agent is planned.
+English is still in the picture. A line that is not in the script gets nothing. The log
+of the sitting has both (ADR-0033).
 Expected: a quarter to half a second from the line finishing to the subtitle,
 plus the reading time.
 
@@ -371,7 +372,7 @@ flowchart LR
   ocr --> read["play: bubbles, finished lines"]
   read --> match["play: search the whole script"]
   match -- found --> sub["subtitle: stored Vietnamese"]
-  match -- "not found" --> miss["a small mark"]
+  match -- "not found" --> miss["nothing shown,<br/>only in the log"]
   sub --> win
   miss --> win
 ```
@@ -382,7 +383,7 @@ flowchart LR
 |---|---|---|
 | The card, volume and hero names; per game the cover's band and open chapters | the window's local storage | no |
 | Code, docs | repo | yes |
-| Games, their Briefs and covers (`games/<id>/`, cover in `cover.bin` + `cover.json`), their script and translations by sentence; missed lines (planned) | `%APPDATA%\dev.hieu.bluecodex\` | no |
+| Games, their Briefs and covers (`games/<id>/`, cover in `cover.bin` + `cover.json`), their script and translations by sentence; Play's logs (`logs/`, the newest 10) | `%APPDATA%\dev.hieu.bluecodex\` | no |
 | A game's Brief, working copy (cast, glossary, story), its script and its translations | `data/games/<game>/`, `data/source/` | no (gitignored) |
 | Specs, plans, handoff, proposal slides | `docs/superpowers/` | no (local only) |
 
