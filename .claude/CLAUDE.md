@@ -56,11 +56,12 @@ decided.
 | `frontend/docs/frontend_guidelines.md` | Any change under `frontend/` |
 | `frontend/docs/styling_guidelines.md` | Any markup or CSS change |
 | `frontend/docs/dithering_guidelines.md` | Making or changing any image or illustration (generators in `tools/dither/`) |
-| `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`library`, `play`) |
+| `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`library`, `play`, `setup`, `update`) |
 | `backend/docs/backend_guidelines.md` | Any change under `backend/` |
-| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`, `ocr`, `play`) |
+| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`, `ocr`, `play`, `setup`, `update`) |
 | `tools/brief/README.md` | Writing or changing a game's Brief, and putting it in the app |
 | `tools/script/README.md` | Preparing a game's script for Play: the sentence file and its ids |
+| `tools/release/README.md` | Releasing a version: the tag, the signing key, what GitHub does |
 | `tools/readme/README.md` | Changing the root README's film or art, or a screen that the film shows |
 | `docs/superpowers/slides/` | The Phase 2 proposal deck (local only) |
 
@@ -75,6 +76,8 @@ blue-codex/
 ├─ tools/dither/       dithered-image generators + reference images
 ├─ tools/brief/        the Brief's file format and how to put it in the app (ADR-0019)
 ├─ tools/script/       splits a game's script into sentences for Play (ADR-0027)
+├─ .github/workflows/  the checks on every push, and the release from a version tag
+├─ tools/release/      packs a release: installer, latest.json, notes (ADR-0034)
 ├─ tools/readme/       films the app and draws the art for the root README
 ├─ docs/               architecture.md, getting-started.md, adr/ (decision records), media/ (README film and art)
 │  └─ superpowers/     spec, plans, handoff, proposal slides (local only, gitignored)

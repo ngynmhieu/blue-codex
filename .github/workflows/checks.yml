@@ -1,0 +1,42 @@
+# The same checks as the `verify` skill, on every push to main and every pull request.
+# release.yml runs them too, before it builds.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    # The app is for Windows only, so everything is checked there.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:frontend
+      - run: npm run test:tools
+
+  backend:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            backend/target
+          key: rust-${{ hashFiles('backend/Cargo.lock') }}
+          restore-keys: rust-
+      - run: npm run test:backend
+      - run: cargo clippy --manifest-path backend/Cargo.toml --workspace --all-targets --features blue-codex-app/setup --locked -- -D warnings

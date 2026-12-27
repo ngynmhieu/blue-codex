@@ -8,7 +8,8 @@ vi.mock('$app/navigation', () => ({
   afterNavigate: (fn: () => void) => nav.after.push(fn),
   onNavigate: () => {},
 }));
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
+const at = vi.hoisted(() => ({ page: { url: new URL('http://localhost/') } }));
+vi.mock('$app/state', () => at);
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
     minimize: vi.fn(),
@@ -30,5 +31,14 @@ describe('layout', () => {
     (document.activeElement as HTMLElement | null)?.blur();
     for (const fn of nav.after) fn();
     expect(document.activeElement).toBe(content);
+  });
+
+  it('has a title bar everywhere but in the setup window', () => {
+    const children = createRawSnippet(() => ({ render: () => '<p>A page</p>' }));
+    const app = render(Layout, { children });
+    expect(app.queryByRole('button', { name: 'Minimise' })).not.toBeNull();
+    app.unmount();
+    at.page.url = new URL('http://localhost/setup');
+    expect(render(Layout, { children }).queryByRole('button', { name: 'Minimise' })).toBeNull();
   });
 });

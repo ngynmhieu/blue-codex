@@ -3,6 +3,7 @@
   import TopBar from '$lib/app/TopBar.svelte';
   import ThresholdOverlay from '$lib/app/ThresholdOverlay.svelte';
   import { afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { guardFileDrops } from '$lib/app/fileDrop';
   import { easeWheel } from '$lib/shared/ui/easedWheel';
@@ -29,7 +30,8 @@
 </script>
 
 <div class="frame">
-  <TopBar />
+  <!-- The setup program's one screen has its own Close button. -->
+  {#if page.url.pathname !== '/setup'}<TopBar />{/if}
   <div class="content" tabindex="-1" bind:this={content}>
     {@render children()}
   </div>

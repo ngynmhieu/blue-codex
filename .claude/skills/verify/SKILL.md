@@ -9,7 +9,7 @@ Run from the repo root and read the output; report failures as they are.
 
 1. `npm test` — vitest (frontend) then `cargo test` (backend). Expect 0 failed.
 2. `npm run check` — svelte-check: 0 errors, 0 warnings.
-3. `cargo clippy --manifest-path backend/Cargo.toml --workspace --all-targets` — no
+3. `cargo clippy --manifest-path backend/Cargo.toml --workspace --all-targets --features blue-codex-app/setup` — no
    warnings, and `cargo tree --manifest-path backend/Cargo.toml -p blue-codex-core`
    lists no `tauri` crate (the core stays Tauri-free).
 4. Boundaries — both greps print nothing:

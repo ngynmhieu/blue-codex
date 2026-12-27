@@ -50,12 +50,15 @@ npm run check      # svelte-check
 npm run build      # the installer, in backend/target/release/bundle/
 ```
 
+GitHub runs the same checks on every push to `main`. A version tag becomes a release that the
+installed app offers as an update: [making a release](../tools/release/README.md).
+
 ## Where things are
 
 ```
 frontend/   the screens: SvelteKit, one folder per feature
 backend/    the Rust workspace: blue-codex-core (logic), blue-codex-app (Tauri)
-tools/      dither/ (images), brief/ and script/ (a game's files), readme/ (the README's film and art)
+tools/      release/ (making a version), dither/ (images), brief/ and script/ (a game's files), readme/ (the README's film and art)
 docs/       architecture.md, adr/ (decision records), media/ (the README's film and art)
 .claude/    the agent guide (CLAUDE.md) and project skills
 ```

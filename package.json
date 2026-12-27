@@ -14,8 +14,10 @@
     "fake-game": "node tools/fake-game.mjs",
     "check": "npm run check -w frontend",
     "test:frontend": "npm test -w frontend",
-    "test:backend": "cargo test --manifest-path backend/Cargo.toml --workspace",
-    "test": "npm run test:frontend && npm run test:backend"
+    "test:backend": "cargo test --manifest-path backend/Cargo.toml --workspace --features blue-codex-app/setup",
+    "test:tools": "node --test tools/release/release.test.mjs",
+    "test": "npm run test:frontend && npm run test:tools && npm run test:backend",
+    "preversion": "node -e \"require('child_process').execFileSync(process.execPath,['tools/release/release.mjs','check',process.env.npm_new_version],{stdio:'inherit'})\""
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

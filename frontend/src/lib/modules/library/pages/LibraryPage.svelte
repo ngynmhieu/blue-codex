@@ -10,13 +10,16 @@
    * book's width too, one mask pixel per dither cell (HERO_CELL_PX / devicePixelRatio
    * CSS px), and again when the display scaling changes.
    */
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { errorText } from '$lib/shared/api';
   import { DitherCanvas, NO_TEXT, PAGE_LINES, codexPage, rasterizePageText } from '$lib/shared/dither';
   import PageShell from '$lib/shared/ui/PageShell.svelte';
   import { listGames, type GameList } from '../api';
   import CoverCard from '../widgets/CoverCard.svelte';
   import AddGameCard from '../widgets/AddGameCard.svelte';
+
+  /** `notice` stands between the opening image and the shelf. */
+  let { notice }: { notice?: Snippet } = $props();
 
   const RESIZE_DEBOUNCE_MS = 200;
   /** The hero canvas's dither cell, in device pixels. */
@@ -154,6 +157,8 @@
       </PageShell>
     </div>
   </section>
+
+  {@render notice?.()}
 
   <PageShell>
     <!-- A failed first load has no shelf to keep; a failed reload keeps the shelf. -->

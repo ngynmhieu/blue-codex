@@ -2,8 +2,8 @@
 
 SvelteKit in SPA mode (`adapter-static`, `ssr = false`), Svelte 5 runes,
 TypeScript. It runs inside the Tauri window and talks to the Rust core only
-through Tauri commands and events. Two features today: **Library** (the games and
-each game's page) and **Play** (the capture card's picture with Vietnamese
+through Tauri commands and events. Four features today: **Library** (the games and
+each game's page), **Update** (a line in the Library when a newer version is out), **Setup** (the window of the setup program, ADR-0035) and **Play** (the capture card's picture with Vietnamese
 subtitles, ADR-0022), which starts from a game's page (ADR-0030).
 
 ## Layout
@@ -15,9 +15,10 @@ frontend/
 │  ├─ routes/                URLs only: each +page.svelte mounts one module page
 │  │  ├─ +layout.svelte      global CSS; TopBar row + .content scroll box (easeWheel);
 │  │  │                      ThresholdOverlay; guardFileDrops
-│  │  ├─ +page.svelte        → library (the Library page)
+│  │  ├─ +page.svelte        → library (the Library page) with update's UpdateLine in it
 │  │  ├─ games/[id]/         → library (a game's page) with play's PlayEntry in it
 │  │  ├─ play/[id]/          → play (the game's picture)
+│  │  ├─ setup/              → setup (only the setup program shows it; no TopBar)
 │  │  └─ dev/                development only: icons, fake-game (go home when installed)
 │  └─ lib/
 │     ├─ app/                app shell: TopBar (the title bar: brand, status slot, drag
@@ -46,7 +47,7 @@ frontend/
 1. **Routes stay thin.** A `+page.svelte` imports its page from
    `$lib/modules/<feature>/pages` and renders it. No logic, no styles. When a page
    needs a piece of another feature, the route puts them together: `games/[id]` hands
-   Play's `PlayEntry` to the Library's `GamePage` as a snippet, so neither module
+   Play's `PlayEntry` to the Library's `GamePage` as a snippet, and `/` hands it `UpdateLine`, so neither module
    knows the other's screens.
 2. **One feature, one folder.** Everything a feature needs (API wrappers,
    types, widgets, pages, tests) lives under `lib/modules/<feature>/`.

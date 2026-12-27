@@ -26,7 +26,7 @@ flowchart LR
     subgraph app["crate: blue-codex-app (bin)"]
       lib["lib.rs<br/>run(): window, setup, register commands"]
       state["state.rs<br/>AppState, AppPaths"]
-      cmds["commands/<br/>library.rs, play.rs"]
+      cmds["commands/<br/>library.rs, play.rs, update.rs"]
     end
     subgraph core["crate: blue-codex-core (lib) — no Tauri"]
       library["library"]
@@ -82,7 +82,9 @@ backend/
          ├─ state.rs             AppState (shared by all commands), AppPaths, app_paths()
          └─ commands/            one file per feature: #[tauri::command] fns + event payloads
             ├─ library.rs
-            └─ play.rs           a picture in, what to show out
+            ├─ play.rs           a picture in, what to show out
+            └─ update.rs         a newer version of the app: find it, install it
+         (and src/setup/main.rs, the setup program, built only with the feature `setup`)
 ```
 
 A feature has one folder in the core (`src/<feature>/`) and, if the UI needs

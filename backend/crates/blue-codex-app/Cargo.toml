@@ -2,6 +2,8 @@
 name = "blue-codex-app"
 description = "Blue Codex: the Tauri desktop app (window, state, commands) over blue-codex-core"
 version.workspace = true
+# `tauri dev` and `tauri build` mean the app, not the setup.
+default-run = "blue-codex-app"
 edition.workspace = true
 
 [lib]
@@ -10,6 +12,20 @@ edition.workspace = true
 name = "blue_codex_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[[bin]]
+name = "blue-codex-app"
+path = "src/main.rs"
+
+# The window that installs the app (ADR-0035). Only a release builds it, around the installer
+# that Tauri made: `node tools/release/release.mjs setup`.
+[[bin]]
+name = "blue-codex-setup"
+path = "src/setup/main.rs"
+required-features = ["setup"]
+
+[features]
+setup = ["dep:tempfile", "dep:windows-registry"]
+
 [build-dependencies]
 tauri-build.workspace = true
 
@@ -17,7 +33,12 @@ tauri-build.workspace = true
 blue-codex-core.workspace = true
 tauri.workspace = true
 tauri-plugin-dialog.workspace = true
+tauri-plugin-updater.workspace = true
 serde.workspace = true
+# The plugin settings in tauri.conf.json need it.
+serde_json.workspace = true
+tempfile = { workspace = true, optional = true }
+windows-registry = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile.workspace = true

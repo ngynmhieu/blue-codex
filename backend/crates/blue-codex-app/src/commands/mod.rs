@@ -4,3 +4,4 @@
 
 pub mod library;
 pub mod play;
+pub mod update;

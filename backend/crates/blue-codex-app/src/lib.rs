@@ -17,6 +17,7 @@ use tauri::webview::{PermissionKind, PermissionResponse};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // The capture card is a camera and a microphone to the window. The app
         // answers itself, so no question pops up over the game (ADR-0029).
         .on_permission_request(|_, kind| match kind {
@@ -25,6 +26,7 @@ pub fn run() {
         })
         .setup(|app| {
             app.manage(AppState::new(app_paths(&app.path().app_data_dir()?)));
+            app.manage(commands::update::Found::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -39,6 +41,8 @@ pub fn run() {
             commands::play::update_game_text,
             commands::play::read_picture,
             commands::play::close_play,
+            commands::update::check_update,
+            commands::update::install_update,
             #[cfg(debug_assertions)]
             commands::play::open_fake_game,
         ])

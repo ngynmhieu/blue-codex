@@ -1,0 +1,47 @@
+# A tag like v0.2.0 becomes a release that running apps offer as an update (ADR-0034).
+# How to make one: tools/release/README.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  release:
+    needs: checks
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: rustup toolchain install stable --profile minimal
+      - name: The tag is the version, and the changelog has it
+        run: node tools/release/release.mjs check "${GITHUB_REF_NAME#v}"
+      - run: npm ci
+      - name: Build and sign the installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run build -- --config backend/crates/blue-codex-app/tauri.release.conf.json -- --locked
+      - name: Build the setup window around it
+        run: node tools/release/release.mjs setup
+      - run: node tools/release/release.mjs pack release
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # gh publishes only after every file is uploaded, so no app sees half a release.
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/*.exe release/latest.json \
+            --verify-tag --title "Blue Codex ${GITHUB_REF_NAME#v}" --notes-file release/notes.md

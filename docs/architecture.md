@@ -39,7 +39,8 @@ flowchart LR
 
 - **Inputs:** the game's script and its Brief (written by Claude, ADR-0019);
   the live capture feed.
-- **Outside services:** none while playing. Writing the Brief and the
+- **Outside services:** none while playing. When the Library opens, the app asks GitHub
+  whether a newer version is out (ADR-0034). Writing the Brief and the
   translations happens in Claude Code sessions.
 - **Never committed or published:** scripts, Briefs, translations
   (ADR-0009).
@@ -125,6 +126,7 @@ flowchart LR
     state["state.rs: AppState"]
     cl["commands/library.rs"]
     cp["commands/play.rs"]
+    cu["commands/update.rs"]
   end
   subgraph core["blue-codex-core — all logic, no Tauri"]
     library
@@ -132,7 +134,7 @@ flowchart LR
     ocr
     play --> ocr
   end
-  lib --> state & cl & cp
+  lib --> state & cl & cp & cu
   cl --> library
   cp --> play
   state --> library & play
@@ -144,6 +146,8 @@ flowchart LR
 | `commands/library.rs` | app | built | The Library's commands (thin) | [library](../backend/docs/modules/library.md) |
 | `commands/play.rs` | app | built | Play's commands (thin), and the fake game with its faults in development builds | [play](../backend/docs/modules/play.md) |
 | `library` | core | built | The games folder and each game's Brief (read-only): list games, read one Brief; plus each game's cover light map, the one thing the app writes (ADR-0016, ADR-0019, ADR-0024) | [library](../backend/docs/modules/library.md) |
+| `setup/main.rs` | app | built | The setup program, a second binary built only for a release: runs Tauri's installer silently behind our window (ADR-0035) | [setup](../backend/docs/modules/setup.md) |
+| `commands/update.rs` | app | built | Finds a newer version on GitHub and installs it, over Tauri's updater plugin (ADR-0034) | [update](../backend/docs/modules/update.md) |
 | translation store | core | planned | Writing translations and missed lines, with the agent server; reading them is in `play` (ADR-0020, ADR-0027) | — |
 | `agent` | core + app | planned | The agent server: batches with context, checks on submit, progress; the `--mcp` relay (ADR-0021) | — |
 | `ocr` | core | built | Read the words in a whole picture; Windows OCR behind a swappable engine (ADR-0023, ADR-0028) | [ocr](../backend/docs/modules/ocr.md) |
@@ -158,6 +162,8 @@ flowchart LR
 | `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes (and the dithered scroll bar in `app.css`); `dither/` (the live Canvas 2D art engine, scenes and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `LogoMark`, `easedWheel` for the eased mouse wheel) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
 | `lib/modules/library` | built | Library (`/`): a full-width written codex page (`codexPage`), game cards with their covers and the Add a game card (folder picker → `import_game`); a game's page (`/games/<id>`): the wide cover, Play, and the Brief in four tabs (People, Words, Story, Notes) with search, later story covered; the cover editor (poster → dithered light map; with the import, one of the two things the UI writes) | [library](../frontend/docs/modules/library.md) |
 | `lib/modules/play` | built | `PlayEntry` on a game's page (the Play button, whether the Vietnamese is ready, which card; asks only what it cannot know, ADR-0030), then `/play/<id>`: `Stage` (the card's picture and sound, subtitles over it, one message when something is wrong; settings for card, sound, volume and the hero's name beside the game, ADR-0032). Opens and recovers the card, copies the picture to the reader about 4 times a second. The fake game (`/dev/fake-game`, development only) plays 27 checks on the real stage | [play](../frontend/docs/modules/play.md) |
+| `lib/modules/setup` | built | The setup program's one screen (`/setup`): the codex opens while the app is installed (ADR-0035) | [setup](../frontend/docs/modules/setup.md) |
+| `lib/modules/update` | built | `UpdateLine` in the Library: a newer version, what is new, Update or Later (ADR-0034) | [update](../frontend/docs/modules/update.md) |
 
 ### Commands and events (the contract between the two sides)
 
@@ -221,7 +227,8 @@ sequenceDiagram
 ```
 
 **An event is Rust telling the UI that something happened.** No built
-command uses events yet. Phase 2 will: the agent server reports each batch to
+command uses events yet; `install_update` reports its progress through a channel that
+belongs to that one call. Phase 2 will: the agent server reports each batch to
 the game page, and Play sends each subtitle with its timings to the window.
 
 **All commands today:**
@@ -239,6 +246,9 @@ the game page, and Play sends each subtitle with its timings to the window.
 | play | `read_picture` | `Reading` | Takes grey bytes as the raw body and the size and session number in the headers `width`, `height` and `session`; returns the subtitles and marks to show now, what was heard (each text and what became of it), the OCR time, restarts, and a problem sentence |
 | play | `close_play` | nothing | Ends the session with that number; a late close never ends a newer one |
 | play | `open_fake_game` | `{ session, lines }` | Development builds only: opens a session on invented lines, with one `fault` if asked |
+| setup | `install`, `open_app` | nothing | Only in the setup program: install the app; start it and end the setup |
+| update | `check_update` | `NewVersion` or null | Asks GitHub for a newer version and its notes; always null in development builds |
+| update | `install_update` | only on failure | Downloads and starts the installer found by the last check, which closes the app; whole percents go through the channel `progress` |
 | library | `import_game` | `string` (the new game id) | Takes `source`, a folder path; copies it into `games/<id>` (temp folder, then rename), off the main thread (async); an error sentence otherwise |
 
 ### The window frame
@@ -383,6 +393,7 @@ flowchart LR
 |---|---|---|
 | The card, volume and hero names; per game the cover's band and open chapters | the window's local storage | no |
 | Code, docs | repo | yes |
+| The installers and `latest.json` | GitHub Releases, made from a tag ([how](../tools/release/README.md)) | no (built) |
 | Games, their Briefs and covers (`games/<id>/`, cover in `cover.bin` + `cover.json`), their script and translations by sentence; Play's logs (`logs/`, the newest 10) | `%APPDATA%\dev.hieu.bluecodex\` | no |
 | A game's Brief, working copy (cast, glossary, story), its script and its translations | `data/games/<game>/`, `data/source/` | no (gitignored) |
 | Specs, plans, handoff, proposal slides | `docs/superpowers/` | no (local only) |
