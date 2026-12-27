@@ -12,11 +12,12 @@ export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
-/** Runs `work(page)`, and closes Chrome and the frontend afterwards. */
+/** Runs `work(page)`, and closes Chrome and the frontend afterwards. A frontend that already runs is used and left running. */
 export async function withPage({ width, height, scale = 1 }, work) {
   if (!existsSync(CHROME)) throw new Error(`No Chrome at ${CHROME}. Set CHROME to its path.`);
-  if (await up()) throw new Error('Something already uses port 1420. Close the running app first.');
-  const vite = spawn(process.execPath, ['../node_modules/vite/bin/vite.js', 'dev'], { cwd: new URL('frontend/', ROOT), stdio: 'ignore' });
+  const running = await up();
+  if (running && !(await (await fetch(APP)).text()).includes('Blue Codex')) throw new Error('Something else uses port 1420.');
+  const vite = running ? null : spawn(process.execPath, ['../node_modules/vite/bin/vite.js', 'dev'], { cwd: new URL('frontend/', ROOT), stdio: 'ignore' });
   const profile = mkdtempSync(join(tmpdir(), 'blue-codex-film-'));
   const chrome = spawn(CHROME, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio',
@@ -28,7 +29,7 @@ export async function withPage({ width, height, scale = 1 }, work) {
   } finally {
     const closed = new Promise((done) => chrome.once('exit', done));
     chrome.kill();
-    vite.kill();
+    vite?.kill();
     await closed;
     await wait(500);
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });

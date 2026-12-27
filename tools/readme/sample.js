@@ -128,6 +128,7 @@
   const now = () => performance.now() - began;
   window.sceneEnds = at;
   window.sceneTime = now;
+  window.sceneLines = talks;
 
   const W = 480, H = 270;
   const bayer = (x, y) => {

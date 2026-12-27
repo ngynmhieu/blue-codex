@@ -9,7 +9,8 @@ node tools/readme/film.mjs    # walkthrough.mp4, walkthrough.webp
 ```
 
 It needs Chrome (set `CHROME` to its path if it is not in Program Files),
-`ffmpeg` on the PATH, and port 1420 free, so close the running app first. The
+`ffmpeg` on the PATH. When the development app is running it films from the same
+server and leaves it running; otherwise it starts one. Change no code meanwhile. The
 art takes a few seconds and the film about a minute and a half. Run them one
 after the other.
 
@@ -26,7 +27,8 @@ flowchart LR
 - `sample.js` runs in the page before the app. It stands in for the Rust
   backend and the capture card with *The Silver Spoon*, a game invented for
   the film, and two more invented covers.
-- `film.mjs` walks through the Library, a game's page and Play.
+- `film.mjs` walks through the Library, a game's page and Play, and opens
+  "What the app reads" beside the game.
 - `art.mjs` draws with `$lib/shared/dither`, so the art follows
   [the dithering guidelines](../../frontend/docs/dithering_guidelines.md).
 

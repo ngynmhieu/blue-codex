@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="docs/media/walkthrough.mp4">
-    <img src="docs/media/walkthrough.webp" width="100%" alt="A walk through Blue Codex: the Library, a game's page with its cast drawn as a constellation, then the game itself with Vietnamese subtitles under each English line.">
+    <img src="docs/media/walkthrough.webp" width="100%" alt="A walk through Blue Codex: the Library, a game's page with its cast drawn as a constellation, then the game itself with Vietnamese subtitles under each English line, and the lines the app has read in a panel beside it.">
   </a>
 </p>
 
@@ -51,7 +51,8 @@ Then you simply play.
     <td width="33%" valign="top">
       <img src="docs/media/show.png" width="100%" alt="A game on a screen with a gold subtitle under it">
       <h3>It stays out of the way</h3>
-      Film subtitles, low on the picture, with nothing drawn behind the words. The game keeps the stage.
+      Film subtitles, low on the picture, with nothing drawn behind the words. When you open a
+      panel, the game steps aside; nothing covers it.
     </td>
   </tr>
 </table>
@@ -66,9 +67,11 @@ Then you simply play.
 
 ## Three promises
 
-- **Nothing rather than something wrong.** When it is not sure of a line, it shows no subtitle.
+- **Nothing rather than something wrong.** When it is not sure of a line, it shows no subtitle. The speech bubble
+  above the game opens the lines it has read, and says why one has no Vietnamese.
 - **No translating while you play.** Every line was translated ahead of time, so there is no AI translator to wait for.
-- **Your games stay yours.** Scripts, Briefs and translations live on your PC and are never published.
+- **Your games stay yours.** Scripts, Briefs, translations and the log of what was read live on your PC and are
+  never published.
 
 ## Open it
 

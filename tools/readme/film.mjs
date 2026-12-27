@@ -107,6 +107,13 @@ await withPage(SIZE, async ({ send, run, until, on }) => {
   await click('.play', 'Play', 100);
   await until(`window.sceneTime() > 0`);
   await run(`document.getElementById('cursor').style.opacity = 0`);
+  // The third line is on the screen: what the app has read, beside the game.
+  await until(`window.sceneTime() > window.sceneLines[2].start`);
+  await run(`document.getElementById('cursor').style.opacity = 1`);
+  await click('button[aria-label="What the app reads"]', '', 900);
+  await wait(500);
+  await move(560, 420, 700);
+  await run(`document.getElementById('cursor').style.opacity = 0`);
   await until(`window.sceneTime() > window.sceneEnds - 300`);
   await send('Page.stopScreencast');
 });
