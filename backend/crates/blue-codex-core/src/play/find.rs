@@ -50,6 +50,8 @@ pub enum Answer {
 /// starts in them (with the end as the last entry).
 struct Row {
     speaker: String,
+    /// Narration: see `Line::plain`.
+    plain: bool,
     letters: Vec<char>,
     starts: Vec<usize>,
 }
@@ -80,7 +82,7 @@ impl Finder {
                 letters.extend(key(&shown(&s.en)).chars());
                 starts.push(letters.len());
             }
-            Row { speaker: speaker_key(&shown(&line.speaker)), letters, starts }
+            Row { speaker: speaker_key(&shown(&line.speaker)), plain: line.plain, letters, starts }
         });
         Finder { rows: rows.collect() }
     }
@@ -103,6 +105,27 @@ impl Finder {
             }
         }
         self.choose(candidates, name, bubble.last_line)
+    }
+
+    /// The narration that this text is, or is a part of. One letter in five may be
+    /// wrong: there is little narration to mix up, and the caller waits until several
+    /// reads agree. Nothing when two places with different words fit about as well.
+    pub fn find_plain(&self, text: &str) -> Option<Match> {
+        let text: Vec<char> = key(text).chars().collect();
+        if text.len() < SHORT_KEY {
+            return None;
+        }
+        let limit = text.len() / 5;
+        let rows = self.rows.iter().enumerate().filter(|(_, row)| row.plain);
+        let mut found: Vec<Match> = rows.flat_map(|(line, row)| row.matches(line, close_places(&row.letters, &text, limit + 1))).collect();
+        let best = found.iter().map(|m| m.differences).min().filter(|best| *best <= limit)?;
+        found.retain(|m| m.differences <= best + 1);
+        let words = |m: &Match| {
+            let row = &self.rows[m.line];
+            &row.letters[row.starts[m.sentences.start]..row.starts[m.sentences.end]]
+        };
+        let same = found.iter().all(|m| words(m) == words(&found[0]));
+        same.then(|| found.swap_remove(0))
     }
 
     /// The script's speaker with this name. OCR sometimes loses the big first

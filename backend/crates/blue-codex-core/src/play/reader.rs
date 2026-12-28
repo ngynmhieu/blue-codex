@@ -5,6 +5,7 @@
 use super::bubbles::SeenBubble;
 use super::find::{Answer, Bubble, Finder, SHORT_KEY, allowed, distance};
 use super::key::{key, speaker_key};
+use super::narration::{Narration, Told};
 use super::script::Script;
 use super::translations::{HeroName, Subtitle, Translations, subtitle};
 use crate::ocr::Area;
@@ -84,7 +85,7 @@ pub enum HeardState {
     NotFound,
     Unsure,
     NotTranslated,
-    /// Finished, but not on a speech bubble's paper, so it was left out.
+    /// Finished, but neither dialogue nor narration: a menu, a button.
     OffPaper,
 }
 
@@ -139,6 +140,7 @@ pub struct Reader {
     /// Every speaker once: the name to compare, and as the game shows it.
     names: BTreeMap<String, String>,
     open: Vec<Open>,
+    narration: Narration,
     leaving: Vec<Leaving>,
     next_number: u64,
     last_line: Option<usize>,
@@ -160,6 +162,7 @@ impl Reader {
             finder,
             hero,
             open: vec![],
+            narration: Narration::default(),
             leaving: vec![],
             next_number: 1,
             last_line: None,
@@ -169,7 +172,16 @@ impl Reader {
 
     /// One read of the picture. `now` is the time since the reading began.
     pub fn step(&mut self, now: Duration, seen: Vec<SeenBubble>) -> View {
-        self.follow(now, seen);
+        let number = || {
+            self.next_number += 1;
+            self.next_number - 1
+        };
+        let dialogue = self.narration.step(now, seen, &self.finder, number);
+        if let Some(place) = self.narration.told.iter().filter_map(Told::place).next_back() {
+            self.last_line = Some(place.line);
+            self.unknown_in_a_row = 0;
+        }
+        self.follow(now, dialogue);
         for n in 0..self.open.len() {
             self.look_up(now, n);
         }
@@ -180,7 +192,27 @@ impl Reader {
     /// paper is left out: menus are full of it.
     pub fn heard(&self) -> Vec<Heard> {
         let worth = |o: &&Open| o.seen.on_paper || o.subtitle.is_some() || (o.settled.is_some() && o.key.len() >= SHORT_KEY);
-        self.open.iter().filter(worth).map(|o| self.heard_from(o)).collect()
+        let told = self.narration.told.iter().map(|t| self.heard_told(t));
+        self.open.iter().filter(worth).map(|o| self.heard_from(o)).chain(told).collect()
+    }
+
+    fn heard_told(&self, told: &Told) -> Heard {
+        let (vi, state) = match self.vietnamese_of(told) {
+            Some(Subtitle::Show { vi, .. }) => (Some(vi), HeardState::Found),
+            Some(_) => (None, HeardState::NotTranslated),
+            None => (None, HeardState::Reading),
+        };
+        Heard { bubble: told.number, speaker: None, text: told.text.clone(), vi, state }
+    }
+
+    fn vietnamese_of(&self, told: &Told) -> Option<Subtitle> {
+        let answer = Answer::Found(told.place()?);
+        Some(subtitle(&self.script, &self.translations, &answer, self.hero.as_ref()))
+    }
+
+    fn shown_told(&self, told: &Told) -> Option<Shown> {
+        let Some(Subtitle::Show { speaker, vi }) = self.vietnamese_of(told) else { return None };
+        Some(Shown { bubble: told.number, speaker, text: vi, area: told.area, older: false })
     }
 
     fn heard_from(&self, open: &Open) -> Heard {
@@ -360,6 +392,7 @@ impl Reader {
         let mut subtitles: Vec<Shown> = self.leaving.iter().map(|l| l.shown.clone()).collect();
         let fits = |o: &&Open| o.subtitle.as_ref().is_some_and(|s| now < s.fits + KEEP_UNSEEN);
         subtitles.extend(self.open.iter().filter(fits).filter_map(Open::shown));
+        subtitles.extend(self.narration.told.iter().filter_map(|t| self.shown_told(t)));
         subtitles.sort_by_key(|s| s.bubble);
         let newest = subtitles.last().map(|s| s.bubble);
         for s in &mut subtitles {

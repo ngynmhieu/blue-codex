@@ -1,5 +1,6 @@
-//! Puts the words of one picture back together as speech bubbles: which rows
-//! belong together, who is speaking, and whether it is a speech bubble at all.
+//! Puts the words of one picture back together: which rows belong together, and
+//! whether they are dialogue (on a speech bubble, with a speaker) or plain text
+//! on the scene: narration, a sign, a menu.
 
 use crate::ocr::{Area, Picture, TextLine, Word};
 
@@ -13,6 +14,7 @@ const PAPER_SPREAD: u8 = 30;
 pub struct SeenBubble {
     /// The text only, without the speaker's name.
     pub area: Area,
+    /// Only text on a speech bubble has one.
     pub speaker: Option<String>,
     pub text: String,
     /// The words stand on a speech bubble, not on a menu or the scene.
@@ -49,6 +51,10 @@ pub fn group(picture: &Picture, lines: Vec<TextLine>) -> Vec<SeenBubble> {
         }
     }
 
+    // One row may lie at the bubble's edge; the whole text decides.
+    for block in &mut blocks {
+        block.on_paper = on_paper(picture, block.area);
+    }
     // The speaker is the nearest name that stands over the block.
     let speaker = |b: &Block| {
         let away = |n: &usize| (b.area.top - blocks[*n].area.bottom).abs();
@@ -64,7 +70,7 @@ pub fn group(picture: &Picture, lines: Vec<TextLine>) -> Vec<SeenBubble> {
             area: block.area,
             speaker: speaker.map(|n| blocks[n].text.clone()),
             text: block.text.clone(),
-            on_paper: on_paper(picture, block.area),
+            on_paper: block.on_paper,
         })
         .collect()
 }
@@ -90,27 +96,30 @@ fn split(line: TextLine) -> Vec<Block> {
 /// The row is the next row of the block: just under it, at the same left edge.
 /// Not when the paper only starts with this row: then the one above is a name.
 /// Two rows on paper are never a name and its text, so there the left edges may
-/// differ by the letter or two that OCR sometimes loses.
+/// differ by the letter or two that OCR sometimes loses. Narration on the scene
+/// has centred rows instead.
 fn continues(block: &Block, row: &Block) -> bool {
     let height = block.height.max(row.height);
     let gap = row.area.top - block.area.bottom;
     let after_name = row.on_paper && !block.on_paper;
     let shift = if row.on_paper && block.on_paper { 1.5 } else { 0.3 };
-    !after_name && gap > -0.5 * height && gap < 0.8 * height && (row.area.left - block.area.left).abs() < shift * height
+    let same_left = (row.area.left - block.area.left).abs() < shift * height;
+    let middle = |a: Area| (a.left + a.right) / 2.0;
+    let centred = !row.on_paper && !block.on_paper && (middle(row.area) - middle(block.area)).abs() < 0.5 * height;
+    !after_name && gap > -0.5 * height && gap < 0.8 * height && (same_left || centred)
 }
 
 /// The name stands on the bubble's top edge, further left than the text: a
 /// little, or a lot when there is a portrait between them. When OCR loses its
 /// first letter it starts right over the text, and only the paper tells. Its
-/// light letters and dark outline are never on paper themselves.
+/// light letters and dark outline are never on paper themselves. Text that is not
+/// on a bubble has no speaker: a row over it is a menu's heading, or narration.
 fn names(name: &Block, block: &Block) -> bool {
     // A name has a capital; a row of only small letters is lower than its font.
     let height = block.height.max(name.height);
     let left = (block.area.left - name.area.left) / height;
     let gap = (block.area.top - name.area.bottom) / height;
-    let least = if block.on_paper && !name.on_paper { -0.5 } else { 0.3 };
-    let both_text = name.on_paper && block.on_paper;
-    !both_text && name.rows == 1 && (least..=5.5).contains(&left) && (-1.0..=1.0).contains(&gap) && name.area.top < block.area.top
+    block.on_paper && !name.on_paper && name.rows == 1 && (-0.5..=5.5).contains(&left) && (-1.0..=1.0).contains(&gap) && name.area.top < block.area.top
 }
 
 fn around(a: Area, b: Area) -> Area {
@@ -261,6 +270,36 @@ mod tests {
         let seen = group(&picture(&[]), vec![one]);
         let texts: Vec<_> = seen.iter().map(|b| b.text.as_str()).collect();
         assert_eq!(texts, ["Where is it?", "Under the table."]);
+    }
+
+    /// Narration stands on the scene itself, its rows centred.
+    #[test]
+    fn narration_has_no_speaker_and_its_centred_rows_are_one_text() {
+        let rows = || vec![
+            row(300.0, 470.0, 1620.0, 530.0, "It was the coldest winter that anyone could remember, a winter of"),
+            row(560.0, 553.0, 1360.0, 612.0, "snow that buried the whole kitchen,"),
+            row(700.0, 636.0, 1221.0, 694.0, "and nobody had soup."),
+        ];
+        let seen = group(&picture(&[]), rows());
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].speaker, None);
+        assert!(!seen[0].on_paper);
+        assert!(seen[0].text.ends_with("a winter of snow that buried the whole kitchen, and nobody had soup."));
+    }
+
+    /// A name only counts on a speech bubble: a menu's heading is not one.
+    #[test]
+    fn nothing_off_the_paper_has_a_speaker() {
+        let seen = group(&picture(&[]), low());
+        assert!(seen.iter().all(|b| b.speaker.is_none()));
+        assert_eq!(seen.len(), 2);
+    }
+
+    /// A line of the scene in the middle of the picture is no part of a bubble under it.
+    #[test]
+    fn centred_rows_join_only_off_the_paper() {
+        let rows = vec![row(600.0, 660.0, 1330.0, 718.0, "The next day"), row(285.0, 744.0, 1645.0, 790.0, "The soup is ready, so call everyone")];
+        assert_eq!(group(&picture(&[LOW_PAPER]), rows).len(), 2);
     }
 
     #[test]

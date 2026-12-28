@@ -20,6 +20,10 @@ pub struct Line {
     pub speaker: String,
     #[serde(default)]
     pub scene: String,
+    /// Shown on the scene itself, without a speech bubble or a name: narration, a
+    /// title, the name of a place.
+    #[serde(default)]
+    pub plain: bool,
     pub sentences: Vec<Sentence>,
 }
 
@@ -79,6 +83,7 @@ pub(super) mod tests {
             id: format!("l{i}"),
             speaker: speaker.to_string(),
             scene: String::new(),
+            plain: false,
             sentences: sentences.iter().enumerate().map(|(n, en)| Sentence { id: format!("l{i}.{n}"), en: en.to_string() }).collect(),
         };
         Script { lines: lines.iter().enumerate().map(line).collect() }

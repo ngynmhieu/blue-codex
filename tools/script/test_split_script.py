@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -35,6 +36,36 @@ class Split(unittest.TestCase):
             src.write_text("'''Cook''': Soup.\n'''Cook''': ...\n'''A note''' in bold.\n", encoding="utf-8")
             main([str(src), str(Path(d, "lines.jsonl"))])
             self.assertIn("bold rows skipped: 2 (rows 2, 3)", said.getvalue())
+
+    CENTRED = ("====The Kitchen====\n\'\'\'Cook\'\'\': Soup.\n\n\'\'\'Narration\'\'\' (\'\'voice\'\'):\n<div style=\"text-align:center\">\n"
+               "It was a cold night<br>The cook slept<br>and dreamt. Soup boiled over.\n\nNobody<br>\nwoke.\n</div>\n\n\'\'\'Guard\'\'\': Fire!\n")
+
+    def test_centred_text_under_a_name(self):
+        lines = parse(self.CENTRED)
+        self.assertEqual([x["speaker"] for x in lines], ["Cook", "Narration", "Guard"])
+        self.assertEqual([s["en"] for s in lines[1]["sentences"]],
+                         ["It was a cold night", "The cook slept and dreamt.", "Soup boiled over.", "Nobody woke."])
+        self.assertEqual([x.get("plain") for x in lines], [None, True, None])
+
+    def test_text_that_is_only_on_the_screen_is_plain(self):
+        self.assertIs(parse("\'\'\'On-screen\'\'\': The next day")[0]["plain"], True)
+
+    def test_adds_what_an_older_file_misses_and_keeps_its_ids(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as said:
+            src, out = Path(d, "s.txt"), Path(d, "lines.jsonl")
+            src.write_text(self.CENTRED, encoding="utf-8")
+            old = [{"id": "l0001", "speaker": "Cook", "scene": "The Kitchen", "sentences": [{"id": "l0001.1", "en": "Soup."}]},
+                   {"id": "l0002", "speaker": "Guard", "scene": "The Kitchen", "sentences": [
+                       {"id": "l0002.1a", "en": "Fi"}, {"id": "l0002.1b", "en": "re!"}]}]
+            out.write_text("".join(json.dumps(x) + "\n" for x in old), encoding="utf-8")
+            self.assertEqual(main(["--add", str(src), str(out)]), 0)
+            new = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([new[0], new[2]], old)
+            self.assertEqual((new[1]["id"], new[1]["sentences"][0]["id"], new[1]["plain"]), ("l0001n1", "l0001n1.1", True))
+            self.assertIn("lines added: 1", said.getvalue())
+            before = out.read_bytes()
+            self.assertEqual(main(["--add", str(src), str(out)]), 0)
+            self.assertEqual(out.read_bytes(), before)
 
     def test_never_overwrites(self):
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
