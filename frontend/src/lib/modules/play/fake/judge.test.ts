@@ -112,6 +112,15 @@ describe('judge', () => {
     expect(judge(plain, run(plain.ms, (t) => (good(t).length ? good(t) : ['']))).pass).toBe(false);
   });
 
+  it('lets narration stay for two seconds, and wants it shown', () => {
+    const check = get('narration_then_line');
+    const [title, line] = check.talks;
+    const shows = (stays: number) => (t: number) =>
+      t >= finished(line) + 300 && t < line.close + 900 ? [line.line!.vi] : t >= title.start + 300 && t < title.close + stays ? [title.line!.vi] : [];
+    expect(judge(check, run(check.ms, shows(2000)))).toMatchObject({ pass: true });
+    expect(judge(check, run(check.ms, (t) => shows(0)(t).filter((v) => v !== title.line!.vi))).why).toMatch(/never shown/);
+  });
+
   it('fails when nothing at all was read, also with menus', () => {
     const menu = get('menu');
     expect(judge(menu, run(menu.ms, () => [])).pass).toBe(false);

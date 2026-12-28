@@ -148,6 +148,8 @@ pub mod fake {
         pub en: String,
         /// Empty for the line that is not translated.
         pub vi: String,
+        /// Narration: on the scene, with no bubble and no name.
+        pub plain: bool,
     }
 
     #[derive(Serialize)]
@@ -207,6 +209,7 @@ pub mod fake {
             speaker: line.speaker.clone(),
             en: line.sentences.iter().map(|s| s.en.as_str()).collect::<Vec<_>>().join(" "),
             vi: vi(n),
+            plain: line.plain,
         });
         let lines = lines.collect();
         let reads = Arc::new(AtomicU32::new(0));
@@ -280,9 +283,10 @@ mod tests {
     #[test]
     fn the_fake_game_has_its_vietnamese() {
         let lines = fake::open(None).unwrap().1;
-        assert_eq!(lines.len(), 15);
+        assert_eq!(lines.len(), 17);
         assert!(lines[1].en.ends_with("silver spoon.") && lines[1].vi.ends_with("thìa bạc."));
         assert_eq!(lines.iter().filter(|l| l.vi.is_empty()).count(), 1);
+        assert_eq!(lines.iter().filter(|l| l.plain).map(|l| l.id.as_str()).collect::<Vec<_>>(), ["l0016", "l0017"]);
     }
 
     #[cfg(debug_assertions)]

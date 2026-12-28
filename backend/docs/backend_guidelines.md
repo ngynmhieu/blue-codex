@@ -69,7 +69,7 @@ backend/
    │     ├─ lib.rs               declares the modules: library, ocr, play
    │     ├─ library/             GameLibrary: the games folder, each game's Brief (read-only) and its cover (`cover.rs`, written by the app)
    │     ├─ ocr/                 the words in a picture, with Windows OCR
-   │     └─ play/                a speech bubble's English → its Vietnamese (`Session` is what the commands use)
+   │     └─ play/                the English of dialogue and narration → its Vietnamese (`Session` is what the commands use)
    └─ blue-codex-app/            binary — the Tauri app
       ├─ Cargo.toml  build.rs    tauri-build runs at compile time
       ├─ tauri.conf.json         window and installer settings (dragDropEnabled: false, so file drops reach the page;

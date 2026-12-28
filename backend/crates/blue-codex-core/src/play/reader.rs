@@ -177,7 +177,7 @@ impl Reader {
             self.next_number - 1
         };
         let dialogue = self.narration.step(now, seen, &self.finder, number);
-        if let Some(place) = self.narration.told.iter().filter_map(Told::place).next_back() {
+        if let Some(place) = self.narration.told.iter().filter(|t| t.read == now).filter_map(Told::place).next_back() {
             self.last_line = Some(place.line);
             self.unknown_in_a_row = 0;
         }
@@ -185,6 +185,9 @@ impl Reader {
         for n in 0..self.open.len() {
             self.look_up(now, n);
         }
+        // Narration that is gone makes room for the next line of dialogue.
+        let ready = self.open.iter().filter_map(|o| o.subtitle.as_ref()).map(|s| s.since).max();
+        self.narration.told.retain(|t| ready.is_none_or(|since| since <= t.read));
         self.view(now)
     }
 
@@ -384,9 +387,10 @@ impl Reader {
     }
 
     fn view(&mut self, now: Duration) -> View {
-        let open = &self.open;
+        let dialogue = self.open.iter().filter_map(|o| o.subtitle.as_ref()).map(|s| s.since);
+        let newest = dialogue.chain(self.narration.told.iter().filter_map(|t| t.since)).max();
         self.leaving.retain(|l| {
-            let replaced = open.iter().filter_map(|o| o.subtitle.as_ref()).any(|s| s.since >= l.closed);
+            let replaced = newest.is_some_and(|since| since >= l.closed);
             now < l.fits + KEEP_UNSEEN && !replaced
         });
         let mut subtitles: Vec<Shown> = self.leaving.iter().map(|l| l.shown.clone()).collect();

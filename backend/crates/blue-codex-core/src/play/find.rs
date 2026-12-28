@@ -12,6 +12,10 @@ const NEAR_LINES: usize = 5;
 /// Shorter keys must equal whole sentences: "no" is inside too many words.
 pub(super) const SHORT_KEY: usize = 12;
 
+/// The first letters of a sentence say which one it is from this many on, when only
+/// one or two sentences come into question.
+const SCRAP: usize = 8;
+
 /// How many letters may differ, for a key of this length.
 pub(super) fn allowed(len: usize) -> usize {
     match len {
@@ -126,6 +130,14 @@ impl Finder {
         };
         let same = found.iter().all(|m| words(m) == words(&found[0]));
         same.then(|| found.swap_remove(0))
+    }
+
+    /// The text is how this sentence begins, letter for letter. False for a sentence
+    /// that is not there.
+    pub fn begins(&self, line: usize, sentence: usize, text: &str) -> bool {
+        let text: Vec<char> = key(text).chars().collect();
+        let row = &self.rows[line];
+        text.len() >= SCRAP && sentence + 1 < row.starts.len() && row.letters[row.starts[sentence]..row.starts[sentence + 1]].starts_with(&text)
     }
 
     /// The script's speaker with this name. OCR sometimes loses the big first

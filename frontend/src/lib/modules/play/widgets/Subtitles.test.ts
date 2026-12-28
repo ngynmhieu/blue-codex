@@ -18,6 +18,13 @@ it('shows the name and the Vietnamese, the older line dimmed', async () => {
   expect(screen.getByText('Súp xong rồi.').closest('p')).not.toHaveClass('older');
 });
 
+it('shows narration without a name, and without the space for one', async () => {
+  render(Subtitles, { view: view([{ ...shown(1, 'Ngày xưa có một gian bếp.'), speaker: '' }]), video, box });
+  const line = (await screen.findByText('Ngày xưa có một gian bếp.')).closest('p')!;
+  expect(line.querySelector('b')).toBeNull();
+  expect(line.textContent).toBe('Ngày xưa có một gian bếp.');
+});
+
 it('says why there is no subtitle', async () => {
   const { rerender } = render(Subtitles, { view: view([], [mark('not_translated')]), video, box });
   expect(await screen.findByText('No translation yet')).toBeInTheDocument();

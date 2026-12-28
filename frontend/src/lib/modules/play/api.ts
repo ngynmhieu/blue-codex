@@ -12,6 +12,7 @@ export interface Area {
 export interface Shown {
   /** The bubble's number; it stays the same while the bubble is open. */
   bubble: number;
+  /** Empty for narration. */
   speaker: string;
   text: string;
   /** Where the English stands. */
@@ -38,12 +39,12 @@ export interface View {
 /** A text on the screen and what became of it. */
 export interface Heard {
   bubble: number;
-  /** The script's name for the speaker, when it is known; else as it was read. */
+  /** The script's name for the speaker, when it is known; else as it was read. Null for narration. */
   speaker: string | null;
   /** The English as it was read. */
   text: string;
   vi: string | null;
-  /** `off_paper`: finished, but not on a speech bubble, so it was left out. */
+  /** `off_paper`: finished, but neither dialogue nor narration, so it was left out. */
   state: 'reading' | 'found' | 'not_found' | 'unsure' | 'not_translated' | 'off_paper';
 }
 
@@ -106,6 +107,8 @@ export interface FakeLine {
   en: string;
   /** Empty for the line that is not translated. */
   vi: string;
+  /** Narration: on the scene, with no bubble and no name. */
+  plain: boolean;
 }
 
 export interface FakeGame {

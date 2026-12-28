@@ -26,6 +26,16 @@ describe('the checks', () => {
     for (const check of all) for (let t = 0; t <= check.ms; t += 50) expect(() => check.frame(t)).not.toThrow();
   });
 
+  it('shows narration whole at once, on the scene', () => {
+    const { frame, talks: [told], want } = all.find((c) => c.id === 'narration')!;
+    expect(told.line!.plain).toBe(true);
+    const [seen] = frame(told.start).bubbles;
+    expect(seen.place).toBe('scene');
+    expect(seen.text.replaceAll('\n', ' ')).toBe(told.text);
+    expect(finished(told)).toBe(told.start);
+    expect(want.shows[0].talk).toBe(told);
+  });
+
   it('types a line letter by letter, and pauses where asked', () => {
     const plain = all.find((c) => c.id === 'plain')!;
     const talk = plain.talks[0];

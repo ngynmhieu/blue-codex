@@ -125,6 +125,9 @@ def main(argv: list[str]) -> int:
     if out.exists() and not adding:
         print(f"{out} already exists. New ids would break its translations, so nothing was written.")
         return 1
+    if adding and not out.exists():
+        print(f"{out} is not there yet. Run it without --add first.")
+        return 1
     skipped: list[int] = []
     lines = parse(src.read_text(encoding="utf-8-sig"), skipped)
     if adding:

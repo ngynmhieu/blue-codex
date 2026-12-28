@@ -47,7 +47,7 @@ boundary between modules, or reverses an earlier record.
 | [0025](0025-the-apps-own-window-frame.md) | The app draws its own window frame, and only the content box scrolls | Accepted |
 | [0026](0026-importing-a-game-and-the-dev-icon-writer.md) | Games are imported through a folder picker (temp copy, then rename); the app icon is written by a locked-down dev-only endpoint | Accepted |
 | [0027](0027-sentences-and-whole-script-search.md) | Translations are stored per sentence, and every search covers the whole script | Accepted |
-| [0028](0028-read-the-whole-picture.md) | The reader reads the whole picture, one read at a time | Accepted |
+| [0028](0028-read-the-whole-picture.md) | The reader reads the whole picture, one read at a time | Accepted; amended by 0036 |
 | [0029](0029-the-window-owns-the-card.md) | The window owns the capture card, and sound is opened apart from the picture | Accepted |
 | [0030](0030-a-games-page-starts-play.md) | A game's page starts Play, and asks only what it cannot know | Accepted |
 | [0031](0031-one-typeface-three-sizes.md) | One typeface in three sizes | Accepted |
@@ -55,3 +55,4 @@ boundary between modules, or reverses an earlier record.
 | [0033](0033-play-writes-a-log.md) | Play writes a log of what it reads, and unknown lines say nothing on the screen | Accepted |
 | [0034](0034-updates-from-github-releases.md) | A version tag makes a release, and the app offers it as an update | Accepted |
 | [0035](0035-our-own-setup-window.md) | Our own setup window around the standard installer | Accepted |
+| [0036](0036-narration-is-its-own-kind.md) | Narration is its own kind of text, believed when reads agree on the place | Accepted |

@@ -67,6 +67,14 @@ class Split(unittest.TestCase):
             self.assertEqual(main(["--add", str(src), str(out)]), 0)
             self.assertEqual(out.read_bytes(), before)
 
+    def test_adds_only_to_a_file_that_is_there(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as said:
+            src, out = Path(d, "s.txt"), Path(d, "lines.jsonl")
+            src.write_text(self.CENTRED, encoding="utf-8")
+            self.assertEqual(main(["--add", str(src), str(out)]), 1)
+            self.assertIn("without --add", said.getvalue())
+            self.assertFalse(out.exists())
+
     def test_never_overwrites(self):
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
             src, out = Path(d, "s.txt"), Path(d, "script", "lines.jsonl")

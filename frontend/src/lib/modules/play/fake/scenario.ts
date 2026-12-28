@@ -5,13 +5,16 @@ import type { CardFault } from './card';
 
 const LETTER_MS = 1000 / 30;
 
-/** One speech bubble's life. */
+export type Place = 'low' | 'high' | 'scene';
+
+/** The life of one speech bubble, or of one text on the scene. */
 export interface Talk {
   /** Null when the words are not in the script. */
   line: FakeLine | null;
   speaker: string;
   text: string;
-  place: 'low' | 'high';
+  /** `scene`: narration, in centred rows with no bubble and no name. It is there at once. */
+  place: Place;
   start: number;
   close: number;
   /** Stops typing for `ms` after so many letters. */
@@ -24,7 +27,7 @@ export interface FakeBubble {
   speaker: string;
   /** What is typed so far, with its row breaks. */
   text: string;
-  place: 'low' | 'high';
+  place: Place;
   dx: number;
   dy: number;
   alpha: number;
@@ -74,9 +77,11 @@ export interface Check {
 }
 
 /** When its last letter is typed. */
-export const finished = (talk: Talk) => talk.start + talk.text.length * LETTER_MS + (talk.pause?.ms ?? 0);
+export const finished = (talk: Talk) =>
+  talk.place === 'scene' ? talk.start : talk.start + talk.text.length * LETTER_MS + (talk.pause?.ms ?? 0);
 
 function typed(talk: Talk, t: number): number {
+  if (talk.place === 'scene') return talk.text.length;
   let n = Math.floor((t - talk.start) / LETTER_MS + 1e-6);
   if (talk.pause && n > talk.pause.after) {
     n = Math.max(talk.pause.after, Math.floor((t - talk.start - talk.pause.ms) / LETTER_MS + 1e-6));
@@ -101,7 +106,7 @@ function bubble(talk: Talk, t: number): FakeBubble {
   const coming = talk.moves ? Math.min(1, age / 500) : 1;
   return {
     speaker: talk.speaker,
-    text: wrap(talk.text, talk.place === 'low' ? 54 : 36).slice(0, typed(talk, t)),
+    text: wrap(talk.text, { low: 54, high: 36, scene: 60 }[talk.place]).slice(0, typed(talk, t)),
     place: talk.place,
     dx: talk.moves ? Math.round(60 * Math.sin(age / 500)) : 0,
     dy: talk.moves ? Math.round(120 * (1 - coming)) : 0,
@@ -123,7 +128,7 @@ const UNKNOWN = [
 export function checks(lines: FakeLine[]): Check[] {
   const say = (n: number, start: number, close: number, more: Partial<Talk> = {}): Talk => {
     const line = lines[n];
-    return { line, speaker: line.speaker, text: line.en, place: 'low', start, close, ...more };
+    return { line, speaker: line.speaker, text: line.en, place: line.plain ? 'scene' : 'low', start, close, ...more };
   };
   const unknown = (n: number, start: number, close: number): Talk => ({
     line: null, speaker: 'Cook', text: UNKNOWN[n], place: 'low', start, close,
@@ -176,6 +181,8 @@ export function checks(lines: FakeLine[]): Check[] {
   const known = say(0, 19700, 23500);
   const [slowA, slowB] = [say(0, 300, 5000), say(5, 5500, 9500)];
   const struck = () => [say(0, 300, 2600), say(6, 2900, 7000)];
+  const told = say(15, 300, 6000);
+  const [title, answer] = [say(16, 300, 3000), say(0, 3300, 7000)];
   const [hung, failed] = [struck(), struck()];
 
   return [
@@ -186,6 +193,8 @@ export function checks(lines: FakeLine[]): Check[] {
     check('pause', 14, 'A pause in the middle of a line', [paused], { shows: [soon(paused)] }),
     check('two', 16, 'Two bubbles at once', [one, two], { shows: [soon(one), soon(two)], together: true }),
     check('menu', 17, 'Menus and battle numbers, then a line', [inMenu], { shows: [soon(inMenu)] }, { menu: true }),
+    check('narration', 17, 'Narration on the scene, with a flash', [told], { shows: [soon(told)], grace: 2600 }, { flash: 3000 }),
+    check('narration_then_line', 17, 'A title on the scene, then a line', [title, answer], { shows: [soon(title), soon(answer)], grace: 2600 }),
     check('moving', 18, 'A bubble that fades in and moves', [moving], { shows: [soon(moving)] }),
     check('flash', 19, 'A bright flash over the text', [flashed], { shows: [soon(flashed)] }, { flash: 3000 }),
     check('short', 24, 'A very short line', [no], { shows: [soon(no, 1200)] }),

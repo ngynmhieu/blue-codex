@@ -162,7 +162,7 @@ Hieu chose this look; the game picture comes first.
   1920×1080. The whole layer is scaled with the picture, so full screen and display
   scaling need nothing more.
 - **Text:** warm white Literata (`--font-subtitle`, `--subtitle-ink`), the speaker's name in gold
-  Cormorant. An older line is dimmed (`--subtitle-old`).
+  Cormorant. Narration has no name. An older line is dimmed (`--subtitle-old`).
 - **English words are never covered.** `place.ts` moves the subtitle down when the
   English stands low. If there is no room, the older line goes first, then the
   letters shrink to 24 px at the least, then nothing is shown.

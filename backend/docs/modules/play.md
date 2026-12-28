@@ -1,11 +1,15 @@
-# Play — from a speech bubble to its Vietnamese (backend)
+# Play — from the English on the screen to its Vietnamese (backend)
 
 ## Overview
 
 This module turns the words read from each picture into subtitles. It puts the
-words together as speech bubbles, follows each bubble until its text is finished,
-finds that text in the game's script, and returns the stored Vietnamese. Reading
-the words is the [ocr](ocr.md) module's work.
+words together as texts, follows each one until it is sure of it, finds it in the
+game's script, and returns the stored Vietnamese. Reading the words is the
+[ocr](ocr.md) module's work; its page also shows
+[the whole way in plain words](ocr.md#from-the-games-picture-to-the-subtitle).
+
+Two kinds of text get Vietnamese (ADR-0036): **dialogue**, on a speech bubble with a
+speaker, and **narration**, on the scene itself without one. Menus get nothing.
 
 ```mermaid
 flowchart LR
@@ -14,6 +18,9 @@ flowchart LR
   script --> finder["play::Finder"]
   words["words from OCR"] --> group["group()"]
   group --> reader["play::Reader"]
+  reader -- "text on the scene" --> narration["play::narration"]
+  narration -- "find_plain, begins" --> finder
+  narration -- "the place, once<br/>2 reads agree" --> reader
   reader -- "bubble text, speaker,<br/>last line found" --> finder
   finder --> answer["Found, Unsure or NotFound"]
   vi["translations/sentences.jsonl"] --> tr["play::Translations"]
@@ -27,32 +34,34 @@ flowchart LR
 ```
 backend/crates/blue-codex-core/src/play/
 ├─ mod.rs       module doc and public names
-├─ bubbles.rs   group(): words in a picture → speech bubbles
-├─ reader.rs    Reader: follows bubbles over time → View (subtitles, marks)
+├─ bubbles.rs   group(): words in a picture → texts, on a speech bubble or not
+├─ reader.rs    Reader: follows texts over time → View (subtitles, marks)
+├─ narration.rs Narration: the Reader's part for text on the scene
 ├─ log.rs       Log: what was read and shown, one file per sitting
 ├─ session.rs   Session: a worker thread with a time limit, restarted when it fails
 ├─ game_text.rs GameText: loads a game's text, updates it, falls back to the previous copy
 ├─ script.rs    Script → Line → Sentence; loads script/lines.jsonl
 ├─ key.rs       text as the search compares it
-├─ find.rs      Finder: a bubble's text → its place in the script
+├─ find.rs      Finder: a text → its place in the script
 └─ translations.rs   Translations, LoadReport, HeroName, subtitle()
 ```
 
-## From words to bubbles
+## From words to texts
 
 `group(picture, lines)` puts the words that [OCR](ocr.md) found back together as
-speech bubbles. It goes by position, so bubbles may move and several may be open.
+texts, and says which stand on a speech bubble. It goes by position, so bubbles may move
+and several may be open.
 "Height" is the height of a text row.
 
 ```mermaid
 flowchart TD
   words["rows of words from OCR"] --> split["split a row at a gap<br/>wider than 1.5 heights"]
-  split --> join["join a row to the one above:<br/>close under it, same left edge,<br/>unless the paper starts here"]
-  join --> name{"one row off the paper, on the<br/>top edge of a block?"}
-  name -- yes --> speaker["it is that block's speaker"]
-  name -- no --> bubble["it is a bubble"]
-  bubble --> paper{"bright and even<br/>behind the words?"}
-  paper --> out["SeenBubble: area, speaker,<br/>text, on_paper"]
+  split --> join["join a row to the one above:<br/>close under it, same left edge<br/>(off the paper also: same middle),<br/>unless the paper starts here"]
+  join --> paper{"bright and even<br/>behind the words?"}
+  paper -- "yes: a bubble" --> name["one row off the paper on its top<br/>edge is its speaker"]
+  paper -- no --> scene["a text on the scene,<br/>never with a speaker"]
+  name --> out["SeenBubble: area, speaker,<br/>text, on_paper"]
+  scene --> out
 ```
 
 - **A name can lose its big first letter in OCR** ("ook" for "Cook"), and what is
@@ -63,6 +72,10 @@ flowchart TD
   that are both on paper are never a name and its text.
 - **A speaker's name** normally starts 0.3 to 5.5 heights further left than the
   text, more when a portrait stands between them.
+- **Only text on paper has a speaker.** A row over other text is a menu's heading, or the
+  first row of narration.
+- **Rows of narration are centred**, so off the paper rows with the same middle (within half
+  a height) belong together too.
 - **`on_paper`** looks at the brightness behind the words: the middle value is at
   least 120 and the brightest tenth is at most 30 above it. On the saved
   pictures, bubble text has 143 to 204, names 82 to 99 and button hints 17 to 28.
@@ -71,7 +84,9 @@ flowchart TD
 
 ## Following a bubble
 
-`Reader::step(now, seen)` is called once per read, about four times a second. It
+`Reader::step(now, seen)` is called once per read, about four times a second. It first
+hands the text to the [narration](#following-the-narration), which keeps what is its own.
+The rest, dialogue and menus, is followed as described here. It
 remembers the open bubbles, gives each a number, and returns a `View`: the
 subtitles and marks to show **right now**. It has no clock of its own, so tests
 control the time.
@@ -116,6 +131,45 @@ stateDiagram-v2
 | `unsure` | several places fit, with different Vietnamese |
 | `not_translated` | found, but some sentence has no Vietnamese yet |
 
+## Following the narration
+
+Narration stands on the scene, and the scene may move or flash behind it. Two reads are
+seldom the same, and some read nothing. So here the reads need not agree on the letters,
+only on the **place in the script** (`narration.rs`).
+
+```mermaid
+flowchart TD
+  text["a text"] --> paper{"on a bubble's paper?"}
+  paper -- "yes, and it is not narration<br/>that is being followed" --> rest["left to the bubbles"]
+  paper -- otherwise --> long{"12 letters or more?"}
+  long -- yes --> plain{"find_plain: one place in the narration,<br/>at most 1 letter in 5 wrong?"}
+  long -- no --> scrap
+  plain -- no --> scrap{"a scrap: 8 letters or more, exactly how<br/>the sentence just told, or the one<br/>after it, begins? (10 s at most)"}
+  scrap -- no --> rest
+  plain -- yes --> count["count this read<br/>for its sentences"]
+  scrap -- yes --> count
+  count --> two{"2 reads for<br/>a sentence?"}
+  two -- no --> wait["wait for the next read"]
+  two -- yes --> show["its Vietnamese, without a name"]
+  show --> gone["gone after 2 s unread, or as soon as<br/>the next line is ready"]
+```
+
+- **Only `plain` lines of the script are narration** (see
+  [the script file](#the-script-file)). There are few, so a loose search is safe there.
+  When two places with different words fit about as well, nothing is found.
+- **Sentences may come one after another or together.** All sentences of one line that
+  are on the screen at once are one subtitle.
+- **Scraps:** over a flashing picture OCR may get no more than the first two or three
+  words. "Square Enix" on a title screen is as long, so a scrap is never searched for in
+  the script. It counts only right after another sentence of the same line, and only as
+  the exact beginning of what comes next. It may also keep the present subtitle.
+- **It stays for 2 seconds unread**, not one, because a flash can hide it that long. The next
+  line of dialogue or narration takes its place at once.
+- **A bright, even piece of scene looks like paper.** Narration that is already being
+  followed stays narration there. If it looks like paper from the start, it goes the way
+  of a bubble, and still has no name.
+- **It never gets a mark**, and never counts as an unknown line.
+
 ## A session, and what happens when reading fails
 
 `Session` is one sitting of Play. `read(picture)` hands the picture to a worker
@@ -156,9 +210,10 @@ sequenceDiagram
 
 `Reading.heard` lists the texts on the screen after each read, each with its bubble's
 number, speaker, English, Vietnamese and `state`: `reading`, `found`, `not_found`, `unsure`,
-`not_translated` or `off_paper` (finished, but not on a speech bubble). It comes from
+`not_translated` or `off_paper` (finished, but neither dialogue nor narration). It comes from
 `Reader::heard()` and is what the list beside the game shows. Text that is not on paper is in
-it only when it is finished and has 12 letters or more.
+it only when it is finished and has 12 letters or more, or is narration. Narration has no
+speaker.
 
 The game draws a name's big first letter over the bubble's edge, so OCR loses it
 ("wordsman"). `heard()` gives the script's name once the line is found; before that
@@ -270,6 +325,9 @@ line with no sentences or an id used twice is an error in one sentence. Errors
 name the row or the id and **never quote the script**, because it may be a
 story spoiler.
 
+A line with `"plain": true` (`Line::plain`) is narration: the game shows it on the scene,
+without a bubble or a name. Its `speaker`, such as "Narration", is never shown.
+
 ## How text is compared
 
 `key()` keeps only lower-case letters and digits. Spaces, commas, full stops
@@ -319,6 +377,9 @@ flowchart TD
   They never reject the only one, because the game may show another name than
   the script. They also never pick a place that fits worse than one they
   left out: the answer is then `Unsure`.
+- **Narration has its own two searches**: `find_plain` (loose, only `plain` lines) and
+  `begins` (is this scrap how that sentence begins?). See
+  [Following the narration](#following-the-narration).
 - **Another speaker's exact line is doubted** when the known speaker has a
   sentence that starts with this text, or is one letter away. "What" may be
   the start of "What do you want?", cut short by an early button press.
@@ -349,7 +410,7 @@ that names the row.
 
 | Search answer | Subtitle |
 |---|---|
-| Found, all sentences translated | `Show`: the speaker (without a script number such as "(1)") and the Vietnamese, joined in order |
+| Found, all sentences translated | `Show`: the speaker (without a script number such as "(1)"; empty for narration) and the Vietnamese, joined in order |
 | Found, some sentence missing | `NotTranslated` with the missing ids. Half a bubble is never shown |
 | Unsure, but every candidate gives the same speaker and Vietnamese | `Show`: the choice makes no difference |
 | Unsure otherwise | `Unsure` with the candidate ids |
@@ -365,16 +426,29 @@ the player for `yours` comes with the Play page.
 
 ## How well it works
 
-There are three tests, each for another part of the way:
+There are four tests, each for another part of the way:
 
 | Test | Real | Made up | Run it |
 |---|---|---|---|
 | Whole script | the script and the search | the words OCR returns | below |
 | Saved pictures | the game's pictures, Windows OCR, grouping, the search | nothing, but only 5 still pictures | below |
+| Real logs | what OCR read in real sittings, the script, the reader, time | the Vietnamese | below |
 | The fake game | video, copying, Windows OCR, the reader, time | the game and its lines | [play (frontend)](../../../frontend/docs/modules/play.md) |
 
-**The capture card and the moving game have not been tested yet**: that needs the
-Play page and a live session.
+### Real logs
+
+`tests/replay_log.rs` plays the [logs](#the-log) of real sittings again through the reader
+and prints when each subtitle would show now, as times and sentence ids only. It is how a
+change to the reader is tried on what OCR really returned from the moving game.
+2026-12-28, before the rule for scraps: the narration of the opening was found, except one
+sentence that was read only in scraps, and nothing wrong was shown.
+
+```
+BLUE_CODEX_LOGS=<logs folder> cargo test --release --manifest-path backend/Cargo.toml -p blue-codex-core --test replay_log -- --ignored --nocapture
+```
+
+In PowerShell, set the folder first: `$env:BLUE_CODEX_LOGS = "<logs folder>"`. Logs up to
+version 0.2.0 took the first row of narration for a name; the test puts it back.
 
 ### Saved pictures
 

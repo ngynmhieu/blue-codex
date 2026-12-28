@@ -8,7 +8,7 @@ Status markers: **built** = in the code today; **planned** = decided, not
 built yet. Phase 2 has three parts:
 
 - the capture card shown in the app with subtitles (ADR-0022): built;
-- OCR and lookup during play (ADR-0023, ADR-0027, ADR-0028): built;
+- OCR and lookup during play (ADR-0023, ADR-0027, ADR-0028, ADR-0036): built;
 - a top-tier agent translating the script ahead of time through the app's
   agent server (ADR-0020, ADR-0021): planned. Until then the translations
   are a file in the game's folder (ADR-0027).
@@ -151,7 +151,7 @@ flowchart LR
 | translation store | core | planned | Writing translations and missed lines, with the agent server; reading them is in `play` (ADR-0020, ADR-0027) | — |
 | `agent` | core + app | planned | The agent server: batches with context, checks on submit, progress; the `--mcp` relay (ADR-0021) | — |
 | `ocr` | core | built | Read the words in a whole picture; Windows OCR behind a swappable engine (ADR-0023, ADR-0028) | [ocr](../backend/docs/modules/ocr.md) |
-| `play` | core | built | Group the words into bubbles, follow them until a line is finished, find it in the whole script, return its Vietnamese or why there is none; restart the OCR when it fails (ADR-0027, ADR-0028). Each sitting writes a log of what was read and shown (ADR-0033) | [play](../backend/docs/modules/play.md) |
+| `play` | core | built | Group the words into texts, tell dialogue (on a speech bubble) from narration (on the scene), follow them until a line is sure, find it in the whole script, return its Vietnamese or why there is none; restart the OCR when it fails (ADR-0027, ADR-0028, ADR-0036). Each sitting writes a log of what was read and shown (ADR-0033) | [play](../backend/docs/modules/play.md) |
 
 ### Frontend (`frontend/src/`)
 
@@ -355,7 +355,7 @@ sequenceDiagram
   end
 ```
 
-**Play (built; ADR-0022, ADR-0023, ADR-0027, ADR-0028, ADR-0029).**
+**Play (built; ADR-0022, ADR-0023, ADR-0027, ADR-0028, ADR-0029, ADR-0036).**
 
 1. The game's page checks the game's text (`check_play`) and finds the card. Play
    goes straight to `/play/<id>` and shows the card's picture and sound, scaled for the monitor, and opens a
@@ -363,13 +363,18 @@ sequenceDiagram
    the game change the card or the sound at once; another hero's name opens a new session.
 2. About four times a second it copies the whole picture as grey bytes and sends
    it to Rust. It sends the next one only after the answer.
-3. Windows OCR reads the words, and they are grouped into speech bubbles.
-4. A bubble whose text is the same in two reads is finished.
-5. Its text is matched against the whole script, sentence by sentence, and
+3. Windows OCR reads the words, and rows that belong together become one text. A text on
+   the bright paper of a speech bubble is dialogue and has a speaker. One on the scene is
+   narration if the script has it as such; otherwise it is a menu and gets nothing.
+4. Dialogue is finished when its text is the same in two reads. Narration often stands on
+   a moving picture, so there two reads only have to agree on the sentence (ADR-0036).
+5. The text is matched against the whole script, sentence by sentence, and
    the stored Vietnamese comes back as a subtitle (ADR-0027).
 
+The same way in plain words, step by step: [ocr](../backend/docs/modules/ocr.md#from-the-games-picture-to-the-subtitle).
+
 A finished line with no Vietnamese gets a small mark after one second; the
-English is still in the picture. A line that is not in the script gets nothing. The log
+English is still in the picture. Narration never gets a mark. A line that is not in the script gets nothing. The log
 of the sitting has both (ADR-0033).
 Expected: a quarter to half a second from the line finishing to the subtitle,
 plus the reading time.
@@ -379,8 +384,11 @@ flowchart LR
   card[[capture card]] -- "picture, sound" --> win["window: Stage"]
   win -- "lost, frozen or asleep:<br/>open again" --> card
   win -- "whole grey picture,<br/>one at a time" --> ocr["ocr: Windows OCR"]
-  ocr --> read["play: bubbles, finished lines"]
-  read --> match["play: search the whole script"]
+  ocr --> read{"play: on a<br/>speech bubble?"}
+  read -- "yes: dialogue" --> same["same text in 2 reads"]
+  read -- no --> agree["narration: 2 reads agree<br/>on the sentence"]
+  same --> match["play: search the whole script"]
+  agree --> match
   match -- found --> sub["subtitle: stored Vietnamese"]
   match -- "not found" --> miss["nothing shown,<br/>only in the log"]
   sub --> win
