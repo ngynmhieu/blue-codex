@@ -35,7 +35,8 @@ For a file from before the tool knew a kind of line, such as centred narration. 
 missing lines in their places and marks narration as `plain`. **Every id and word that is
 there stays**, also sentences split by hand, so the translations still fit. A new line is
 named after the line before it: `l0003n1`, then `l0003n2`, with sentences `l0003n1.1` and so
-on. It prints how many lines it added; a second run adds none. Look at the added lines:
+on (a higher number if that id is taken). It prints how many lines it added; a second run
+normally adds none, but may when the script repeats the same few lines many times. Look at the added lines:
 a line whose words were changed by hand counts as missing, and is added again.
 
 The new sentences have no Vietnamese yet. Until they do, Play lists them as "No translation yet".
@@ -54,6 +55,7 @@ UTF-8, one JSON object per script line, in script order:
   a bubble or a name (ADR-0036). It is a line named `On-screen`, or centred text, a `<div` right
   under a name with no words of its own. In centred text every paragraph is a sentence,
   and so is every row that does not begin with a small letter, with or without a full stop.
+  If the next line or scene comes before its `</div>`, it is skipped and its row number printed.
 - **Removed:** wiki and HTML markup, comments, and stage directions in round
   brackets, which the game does not show.
 - **A sentence ends** at `.`, `!`, `?` or `…` when a capital letter, a digit or

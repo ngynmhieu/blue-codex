@@ -27,13 +27,17 @@ describe('the checks', () => {
   });
 
   it('shows narration whole at once, on the scene', () => {
-    const { frame, talks: [told], want } = all.find((c) => c.id === 'narration')!;
+    const { frame, talks: [told], want, ms } = all.find((c) => c.id === 'narration')!;
     expect(told.line!.plain).toBe(true);
     const [seen] = frame(told.start).bubbles;
     expect(seen.place).toBe('scene');
     expect(seen.text.replaceAll('\n', ' ')).toBe(told.text);
     expect(finished(told)).toBe(told.start);
     expect(want.shows[0].talk).toBe(told);
+    expect(want.grace).toBeGreaterThan(2000);
+    const flashes = Array.from({ length: ms / 50 }, (_, n) => n * 50).filter((t) => frame(t).flash);
+    expect(flashes.length).toBeGreaterThan(0);
+    expect(flashes.every((t) => t > told.start && t < told.close)).toBe(true);
   });
 
   it('types a line letter by letter, and pauses where asked', () => {

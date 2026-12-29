@@ -9,7 +9,8 @@ game's script, and returns the stored Vietnamese. Reading the words is the
 [the whole way in plain words](ocr.md#from-the-games-picture-to-the-subtitle).
 
 Two kinds of text get Vietnamese (ADR-0036): **dialogue**, on a speech bubble with a
-speaker, and **narration**, on the scene itself without one. Menus get nothing.
+speaker, and **narration**, on the scene itself without one. Menus get
+nothing: other text on the scene must surely be a line of the script (12 letters or more).
 
 ```mermaid
 flowchart LR
@@ -70,12 +71,12 @@ flowchart TD
 - **Rows of one bubble** start at the same left edge. On paper they may differ by
   up to 1.5 heights, because OCR can lose the first letters of a row. Two rows
   that are both on paper are never a name and its text.
-- **A speaker's name** normally starts 0.3 to 5.5 heights further left than the
-  text, more when a portrait stands between them.
+- **A speaker's name** starts between half a height right of the text's start and 5.5
+  heights left of it, far left when a portrait stands between them.
 - **Only text on paper has a speaker.** A row over other text is a menu's heading, or the
   first row of narration.
 - **Rows of narration are centred**, so off the paper rows with the same middle (within half
-  a height) belong together too.
+  a height) belong together too. A speaker's name never joins the text over it.
 - **`on_paper`** looks at the brightness behind the words: the middle value is at
   least 120 and the brightest tenth is at most 30 above it. On the saved
   pictures, bubble text has 143 to 204, names 82 to 99 and button hints 17 to 28.
@@ -140,9 +141,9 @@ only on the **place in the script** (`narration.rs`).
 ```mermaid
 flowchart TD
   text["a text"] --> paper{"on a bubble's paper?"}
-  paper -- "yes, and it is not narration<br/>that is being followed" --> rest["left to the bubbles"]
+  paper -- "yes, and it has a speaker or is not<br/>narration that is being followed" --> rest["left to the bubbles"]
   paper -- otherwise --> long{"12 letters or more?"}
-  long -- yes --> plain{"find_plain: one place in the narration,<br/>at most 1 letter in 5 wrong?"}
+  long -- yes --> plain{"find_plain: one place in the narration,<br/>at most 1 letter in 5 wrong,<br/>and no dialogue fits better?"}
   long -- no --> scrap
   plain -- no --> scrap{"a scrap: 8 letters or more, exactly how<br/>the sentence just told, or the one<br/>after it, begins? (10 s at most)"}
   scrap -- no --> rest
@@ -156,19 +157,28 @@ flowchart TD
 
 - **Only `plain` lines of the script are narration** (see
   [the script file](#the-script-file)). There are few, so a loose search is safe there.
-  When two places with different words fit about as well, nothing is found.
+  Under 24 letters, where names of places and menu words are much alike, only one in ten
+  and one more may be wrong. When two places with different words fit about as well,
+  or a line of dialogue fits better, it is not narration. The same words in two places are the
+  next one after the last line found.
 - **Sentences may come one after another or together.** All sentences of one line that
-  are on the screen at once are one subtitle.
+  are on the screen at once are one subtitle. One that has left the screen stays in it for 2
+  seconds.
 - **Scraps:** over a flashing picture OCR may get no more than the first two or three
   words. "Square Enix" on a title screen is as long, so a scrap is never searched for in
   the script. It counts only right after another sentence of the same line, and only as
   the exact beginning of what comes next. It may also keep the present subtitle.
 - **It stays for 2 seconds unread**, not one, because a flash can hide it that long. The next
-  line of dialogue or narration takes its place at once.
+  line of dialogue or narration takes its place as soon as it is ready.
 - **A bright, even piece of scene looks like paper.** Narration that is already being
-  followed stays narration there. If it looks like paper from the start, it goes the way
+  followed stays narration there, unless a speaker's name stands over it. If it looks like paper from the start, it goes the way
   of a bubble, and still has no name.
-- **It never gets a mark**, and never counts as an unknown line.
+- **It gets no mark** and does not count as an unknown line. Only narration that goes the
+  way of a bubble can get one, when it has no Vietnamese yet.
+- **The search near the last line** (below) goes on from narration once, when it is first
+  believed. While it stays on the screen, the dialogue decides.
+- **Known gap:** a prompt centred close under narration ("Press a button") is joined to it. If
+  it is long, the narration is no longer recognised.
 
 ## A session, and what happens when reading fails
 

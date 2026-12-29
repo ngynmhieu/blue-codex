@@ -16,6 +16,10 @@ pub(super) const SHORT_KEY: usize = 12;
 /// one or two sentences come into question.
 const SCRAP: usize = 8;
 
+/// Names of places and menu words are short and much alike, so narration under this many
+/// letters may have fewer wrong ones.
+const LOOSE_KEY: usize = 24;
+
 /// How many letters may differ, for a key of this length.
 pub(super) fn allowed(len: usize) -> usize {
     match len {
@@ -111,25 +115,31 @@ impl Finder {
         self.choose(candidates, name, bubble.last_line)
     }
 
-    /// The narration that this text is, or is a part of. One letter in five may be
-    /// wrong: there is little narration to mix up, and the caller waits until several
-    /// reads agree. Nothing when two places with different words fit about as well.
-    pub fn find_plain(&self, text: &str) -> Option<Match> {
+    /// The narration that this text is, or is a part of: every place with the same
+    /// words. One letter in five may be wrong (fewer in short text): there is little
+    /// narration to mix up, and the caller waits until several reads agree. Nothing when
+    /// two places with different words fit about as well, or dialogue fits better.
+    pub fn find_plain(&self, text: &str) -> Vec<Match> {
         let text: Vec<char> = key(text).chars().collect();
         if text.len() < SHORT_KEY {
-            return None;
+            return vec![];
         }
-        let limit = text.len() / 5;
+        let limit = if text.len() < LOOSE_KEY { text.len() / 10 + 1 } else { text.len() / 5 };
         let rows = self.rows.iter().enumerate().filter(|(_, row)| row.plain);
         let mut found: Vec<Match> = rows.flat_map(|(line, row)| row.matches(line, close_places(&row.letters, &text, limit + 1))).collect();
-        let best = found.iter().map(|m| m.differences).min().filter(|best| *best <= limit)?;
+        let best = found.iter().map(|m| m.differences).min().filter(|best| *best <= limit);
+        let Some(best) = best else { return vec![] };
+        let dialogue = || self.rows.iter().filter(|row| !row.plain);
+        if best > 0 && dialogue().any(|row| !close_places(&row.letters, &text, best - 1).is_empty()) {
+            return vec![];
+        }
         found.retain(|m| m.differences <= best + 1);
         let words = |m: &Match| {
             let row = &self.rows[m.line];
             &row.letters[row.starts[m.sentences.start]..row.starts[m.sentences.end]]
         };
         let same = found.iter().all(|m| words(m) == words(&found[0]));
-        same.then(|| found.swap_remove(0))
+        if same { found } else { vec![] }
     }
 
     /// The text is how this sentence begins, letter for letter. False for a sentence

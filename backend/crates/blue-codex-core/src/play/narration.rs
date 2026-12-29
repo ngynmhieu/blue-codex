@@ -23,8 +23,8 @@ pub(super) struct Told {
     pub text: String,
     pub area: Area,
     line: usize,
-    /// How many reads saw each sentence of the line.
-    reads: BTreeMap<usize, usize>,
+    /// How many reads saw each sentence of the line, and when the last one did.
+    reads: BTreeMap<usize, (usize, Duration)>,
     /// When it was last read.
     pub read: Duration,
     /// When enough reads agreed for the first time.
@@ -34,7 +34,7 @@ pub(super) struct Told {
 impl Told {
     /// The place in the script, once enough reads agree on it.
     pub fn place(&self) -> Option<Match> {
-        let mut sure = self.reads.iter().filter(|(_, reads)| **reads >= AGREE).map(|(sentence, _)| *sentence);
+        let mut sure = self.reads.iter().filter(|(_, (reads, _))| *reads >= AGREE).map(|(sentence, _)| *sentence);
         let first = sure.next()?;
         let last = sure.next_back().unwrap_or(first);
         Some(Match { line: self.line, sentences: first..last + 1, differences: 0 })
@@ -42,6 +42,11 @@ impl Told {
 
     fn is_part_of(&self, m: &Match) -> bool {
         self.line == m.line && m.sentences.clone().any(|s| self.reads.contains_key(&s))
+    }
+
+    fn saw(&mut self, sentence: usize, reads: usize, at: Duration) {
+        let seen = self.reads.entry(sentence).or_insert((0, at));
+        *seen = (seen.0 + reads, seen.1.max(at));
     }
 }
 
@@ -54,11 +59,12 @@ pub(super) struct Narration {
 
 impl Narration {
     /// Takes the narration out of one read and gives back the rest. A new text gets
-    /// its number from `number`.
-    pub fn step(&mut self, now: Duration, seen: Vec<SeenBubble>, finder: &Finder, mut number: impl FnMut() -> u64) -> Vec<SeenBubble> {
+    /// its number from `number`. `last_line` is the last line of the script found so far.
+    pub fn step(&mut self, now: Duration, seen: Vec<SeenBubble>, finder: &Finder, last_line: Option<usize>, mut number: impl FnMut() -> u64) -> Vec<SeenBubble> {
+        self.told.retain(|t| now < t.read + KEEP_UNREAD);
         let (mut rest, mut places) = (Vec::new(), Vec::<(Match, SeenBubble)>::new());
         for s in seen {
-            match self.place_of(now, &s, finder) {
+            match self.place_of(now, &s, finder, last_line) {
                 // OCR may cut one row in two: both halves are the same text.
                 Some(m) => match places.iter_mut().find(|(p, _)| p.line == m.line && overlap(p, &m)) {
                     Some((p, whole)) => {
@@ -77,33 +83,56 @@ impl Narration {
                 self.told.push(new);
                 self.told.len() - 1
             });
+            // Two pieces of one text that are now read together.
+            while let Some(other) = (n + 1..self.told.len()).find(|&o| self.told[o].is_part_of(&m)) {
+                for (sentence, (reads, read)) in self.told.remove(other).reads {
+                    self.told[n].saw(sentence, reads, read);
+                }
+            }
             let told = &mut self.told[n];
             // A scrap says less than what was read before it.
             if key(&s.text).chars().count() >= SHORT_KEY || told.text.is_empty() {
                 (told.text, told.area) = (s.text, s.area);
             }
             told.read = now;
-            for sentence in m.sentences {
-                *told.reads.entry(sentence).or_default() += 1;
+            for sentence in m.sentences.clone() {
+                told.saw(sentence, 1, now);
             }
+            // What has left the screen leaves the subtitle too.
+            told.reads.retain(|_, (_, read)| now < *read + KEEP_UNREAD);
             if let Some(place) = told.place() {
                 told.since.get_or_insert(now);
                 self.last = Some((place, now));
             }
         }
         // A text that is gone makes room at once for the next one that is sure.
-        let newest = self.told.iter().filter(|t| t.place().is_some()).map(|t| t.number).max();
-        self.told.retain(|t| now < t.read + KEEP_UNREAD && (t.read == now || newest.is_none_or(|n| n <= t.number)));
+        let newest = self.told.iter().filter_map(|t| t.since).max();
+        self.told.retain(|t| newest.is_none_or(|since| since <= t.read));
         rest
     }
 
     /// The narration that this text is. On what looks like a bubble's paper it must
-    /// already be followed: a bright, even part of the scene looks like that too.
-    fn place_of(&self, now: Duration, s: &SeenBubble, finder: &Finder) -> Option<Match> {
-        if s.on_paper {
-            return if self.told.is_empty() { None } else { finder.find_plain(&s.text).filter(|m| self.told.iter().any(|t| t.is_part_of(m))) };
+    /// already be followed, and have no speaker: a bright, even part of the scene looks
+    /// like that too. The same words may stand in the script twice; then it is the one
+    /// that is followed, or the next one after the last text found.
+    fn place_of(&self, now: Duration, s: &SeenBubble, finder: &Finder, last_line: Option<usize>) -> Option<Match> {
+        if s.on_paper && (s.speaker.is_some() || self.told.is_empty()) {
+            return None;
         }
-        finder.find_plain(&s.text).or_else(|| self.scrap(now, &s.text, finder))
+        let mut found = finder.find_plain(&s.text);
+        if let Some(n) = found.iter().position(|m| self.told.iter().any(|t| t.is_part_of(m))) {
+            return Some(found.swap_remove(n));
+        }
+        if s.on_paper {
+            return None;
+        }
+        if found.is_empty() {
+            return self.scrap(now, &s.text, finder);
+        }
+        let line = last_line.unwrap_or(0);
+        let sentence = self.last.as_ref().filter(|(m, _)| m.line == line).map_or(0, |(m, _)| m.sentences.start);
+        let next = found.iter().position(|m| (m.line, m.sentences.start) >= (line, sentence)).unwrap_or(0);
+        Some(found.swap_remove(next))
     }
 
     /// Over a flashing picture OCR may read no more than the first words. Those are too
@@ -320,5 +349,106 @@ mod tests {
         };
         let views: Vec<View> = (0..8).map(|n| r.step(Duration::from_millis(250 * n), both())).collect();
         assert!(views[1..].iter().all(|v| shown(v) == ["vi l0.0", "vi l2.0"]));
+    }
+
+    fn reader_of(lines: &[(&str, &[&str])]) -> Reader {
+        let mut script = script_of(lines);
+        for line in &mut script.lines {
+            line.plain = line.speaker == "Narration";
+        }
+        let rows: Vec<String> = script.lines.iter().flat_map(|l| &l.sentences)
+            .map(|s| serde_json::json!({"id": s.id, "en": s.en, "vi": format!("vi {}", s.id)}).to_string()).collect();
+        let (translations, _) = Translations::parse(&rows.join("\n"), &script).unwrap();
+        Reader::new(script, translations, None)
+    }
+
+    fn said(speaker: &str, text: &str) -> SeenBubble {
+        SeenBubble { on_paper: true, speaker: Some(speaker.into()), area: Area { left: 300.0, top: 800.0, right: 1500.0, bottom: 850.0 }, text: text.into() }
+    }
+
+    const HUNGRY: &str = "The soup is ready and the king is hungry.";
+    const ANGRY: &str = "The soup is ready and the king is angry.";
+
+    #[test]
+    fn dialogue_that_sounds_like_the_narration_before_it_stays_dialogue() {
+        let mut r = reader_of(&[("Narration", &[HUNGRY]), ("Maid", &[ANGRY])]);
+        play(&mut r, 0, &[&[HUNGRY], &[HUNGRY]]);
+        r.step(Duration::from_millis(500), vec![said("Maid", ANGRY)]);
+        let view = r.step(Duration::from_millis(750), vec![said("Maid", ANGRY)]);
+        assert_eq!((shown(&view), view.subtitles[0].speaker.as_str()), (vec!["vi l1.0"], "Maid"));
+    }
+
+    #[test]
+    fn a_better_fitting_line_of_dialogue_is_not_narration() {
+        let mut r = reader_of(&[("Narration", &[HUNGRY]), ("Maid", &[ANGRY])]);
+        assert_eq!(shown(&play(&mut r, 0, &[&[ANGRY] as &[&str]; 3])[2]), ["vi l1.0"]);
+    }
+
+    #[test]
+    fn a_short_menu_word_like_a_title_is_not_the_title() {
+        let mut r = reader_of(&[("Narration", &["The Second Kitchen"])]);
+        assert!(play(&mut r, 0, &[&["The Secret Kitchen"] as &[&str]; 6]).iter().all(|v| v.subtitles.is_empty()));
+        assert_eq!(shown(&play(&mut r, 10, &[&["The Secnd Kitcnen"] as &[&str]; 2])[1]), ["vi l0.0"]);
+    }
+
+    #[test]
+    fn a_sentence_that_left_the_screen_leaves_the_subtitle() {
+        let mut r = reader();
+        let (one, two) = (format!("{COLD} {COOK}"), format!("{COOK} Then the soup began to sing."));
+        let (one, two): (&[&str], &[&str]) = (&[&one], &[&two]);
+        let views = play(&mut r, 0, &[one, one, two, two, two, two, two, two, two, two, two]);
+        assert_eq!(shown(&views[1]), ["vi l0.0 vi l0.1"]);
+        assert_eq!(shown(&views[10]), ["vi l0.1 vi l0.2"]);
+    }
+
+    #[test]
+    fn narration_that_stays_does_not_move_the_search_back() {
+        let mut r = reader_of(&[("Narration", &[COLD]), ("Cook", &["What is it now?"]), ("Maid", &["a"]), ("Maid", &["b"]), ("Maid", &["c"]), ("Maid", &["d"]),
+            ("Maid", &["e"]), ("Cook", &["The bread is burning again."]), ("Cook", &["What is it now?"])]);
+        let mut at = 0;
+        let mut both = |r: &mut Reader, text: &str| {
+            at += 250;
+            let mut seen = on_scene(&[COLD]);
+            seen.push(said("Cook", text));
+            r.step(Duration::from_millis(at), seen)
+        };
+        for _ in 0..3 {
+            both(&mut r, "The bread is burning again.");
+        }
+        let last = (0..6).map(|_| both(&mut r, "What is it now?")).last().unwrap();
+        assert_eq!(shown(&last), ["vi l0.0", "vi l8.0"]);
+    }
+
+    #[test]
+    fn a_flash_over_one_of_two_texts_takes_neither() {
+        let mut r = reader();
+        let views = play(&mut r, 0, &[&[COLD, "The end of the first winter"] as &[&str], &[COLD, "The end of the first winter"], &["The end of the first winter"], &[COLD, "The end of the first winter"]]);
+        assert!(views[1..].iter().all(|v| v.subtitles.len() == 2));
+        assert_eq!(views[3], views[1]);
+    }
+
+    #[test]
+    fn the_same_words_come_in_the_order_of_the_script() {
+        let mut r = reader_of(&[("Narration", &["The next morning"]), ("Narration", &[COLD]), ("Narration", &["The next morning"])]);
+        let morning: &[&str] = &["The next morning"];
+        assert_eq!(shown(&play(&mut r, 0, &[morning; 2])[1]), ["vi l0.0"]);
+        play(&mut r, 20, &[&[COLD] as &[&str]; 2]);
+        let views = play(&mut r, 40, &[morning; 4]);
+        assert!(views[1..].iter().all(|v| shown(v) == ["vi l2.0"]));
+    }
+
+    #[test]
+    fn two_pieces_that_become_one_text_give_one_subtitle() {
+        let mut r = reader();
+        let whole = format!("{COLD} {COOK}");
+        let (apart, together): (&[&str], &[&str]) = (&[COLD, COOK], &[&whole]);
+        assert_eq!(shown(&play(&mut r, 0, &[apart, apart, together])[2]), ["vi l0.0 vi l0.1"]);
+    }
+
+    #[test]
+    fn one_read_after_a_long_gap_is_not_enough() {
+        let mut r = reader();
+        play(&mut r, 0, &[&[COLD], &[COLD]]);
+        assert!(play(&mut r, 400, &[&[COLD]])[0].subtitles.is_empty());
     }
 }

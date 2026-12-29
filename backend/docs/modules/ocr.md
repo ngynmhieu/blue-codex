@@ -27,7 +27,7 @@ flowchart TD
   two --> find["6. Find it in the whole script"]
   find --> vi
   agree --> vi["7. Show the Vietnamese that was<br/>written for it ahead of time"]
-  menu --> none["Nothing is shown"]
+  menu --> none["Nothing is shown, unless it is<br/>surely a line of the script"]
 ```
 
 | | Dialogue | Narration | Anything else |
@@ -36,7 +36,7 @@ flowchart TD
 | Speaker | the name on the bubble | none | none |
 | Background | still and even, easy to read | may move or flash, hard to read | – |
 | Believed when | the same text in 2 reads | 2 reads agree on the sentence | never, unless it is surely a line of the script (12 letters or more) |
-| On the screen | name and Vietnamese | Vietnamese | nothing |
+| On the screen | name and Vietnamese | Vietnamese | nothing, with that one exception |
 
 Nothing here translates. OCR only has to read well enough to **recognise** a line that
 already has its Vietnamese; the misread letters never reach the screen.

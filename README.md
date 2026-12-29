@@ -46,7 +46,7 @@ Then you simply play.
     <td width="33%" valign="top">
       <img src="docs/media/read.png" width="100%" alt="A speech bubble under a gold magnifying glass">
       <h3>It reads along</h3>
-      It watches the picture for dialogue, waits until the line is finished, and finds that very line in the script.
+      It watches the picture for dialogue and narration, waits until the line is finished, and finds that very line in the script.
     </td>
     <td width="33%" valign="top">
       <img src="docs/media/show.png" width="100%" alt="A game on a screen with a gold subtitle under it">

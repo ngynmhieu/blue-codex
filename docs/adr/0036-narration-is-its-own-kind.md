@@ -21,10 +21,11 @@ The logs of the first sittings showed three problems:
 - **The script says what is narration:** a line with `"plain": true`. The splitter reads
   centred text, and `--add` puts it into an existing file without changing an id.
 - **Narration is believed when two reads agree on the place in the script**, whatever their
-  letters. One letter in five may be wrong, but only `plain` lines are searched this way.
+  letters. One letter in five may be wrong (fewer in short text), but only `plain` lines
+  are searched this way, and a line of dialogue that fits better wins.
 - **A scrap of 8 letters or more counts only as the exact beginning** of the sentence just
   told or of the next one, within 10 seconds. Nowhere else.
-- **It has no name and no mark**, and may go unread for 2 seconds instead of one.
+- **It has no name and no mark** (unless it looks like a bubble from the start), and may go unread for 2 seconds instead of one.
 
 ## Alternatives considered
 

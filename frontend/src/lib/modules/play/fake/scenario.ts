@@ -182,7 +182,7 @@ export function checks(lines: FakeLine[]): Check[] {
   const [slowA, slowB] = [say(0, 300, 5000), say(5, 5500, 9500)];
   const struck = () => [say(0, 300, 2600), say(6, 2900, 7000)];
   const told = say(15, 300, 6000);
-  const [title, answer] = [say(16, 300, 3000), say(0, 3300, 7000)];
+  const [title, answer] = [say(16, 300, 3000), say(7, 3000, 6500)];
   const [hung, failed] = [struck(), struck()];
 
   return [

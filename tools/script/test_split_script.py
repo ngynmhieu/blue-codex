@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from split_script import main, parse, split_sentences
+from split_script import add_missing, main, parse, split_sentences
 
 
 class Split(unittest.TestCase):
@@ -46,6 +46,25 @@ class Split(unittest.TestCase):
         self.assertEqual([s["en"] for s in lines[1]["sentences"]],
                          ["It was a cold night", "The cook slept and dreamt.", "Soup boiled over.", "Nobody woke."])
         self.assertEqual([x.get("plain") for x in lines], [None, True, None])
+
+    def test_centred_text_without_an_end_takes_no_dialogue(self):
+        skipped = []
+        lines = parse("'''Narration''':\n<div>\nIt was cold.\n\n'''Guard''': Halt!\n'''Narration''':\n<div>Night fell.</DIV>\n", skipped)
+        self.assertEqual([[s["en"] for s in x["sentences"]] for x in lines], [["Halt!"], ["Night fell."]])
+        self.assertEqual(skipped, [1])
+
+    def test_a_row_that_goes_on_is_part_of_the_sentence(self):
+        for text in ("It was cold\nand dark.", "It was cold<br>''and dark.''", "It was cold<br />\nand dark."):
+            self.assertEqual([s["en"] for s in parse(f"'''Narration''':\n<div>\n{text}\n</div>")[0]["sentences"]], ["It was cold and dark."])
+
+    def test_an_id_is_never_used_twice(self):
+        line = lambda id, en: {"id": id, "speaker": "Cook", "sentences": [{"id": f"{id}.1", "en": en}]}
+        old = [line("l0001", "One."), line("l0001n1", "Three."), line("l0002", "Five.")]
+        new = [line(str(n), en) for n, en in enumerate(["Zero.", "One.", "Two.", "Three.", "Four.", "Five."])]
+        out, added = add_missing(old, new)
+        ids = [x["id"] for x in out]
+        self.assertEqual((added, len(set(ids)), len(ids)), (3, 6, 6))
+        self.assertEqual([x for x in out if x in old], old)
 
     def test_text_that_is_only_on_the_screen_is_plain(self):
         self.assertIs(parse("\'\'\'On-screen\'\'\': The next day")[0]["plain"], True)

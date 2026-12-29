@@ -112,13 +112,20 @@ describe('judge', () => {
     expect(judge(plain, run(plain.ms, (t) => (good(t).length ? good(t) : ['']))).pass).toBe(false);
   });
 
-  it('lets narration stay for two seconds, and wants it shown', () => {
+  it('lets narration stay for two seconds, but not next to the line after it, and never with a name', () => {
     const check = get('narration_then_line');
     const [title, line] = check.talks;
-    const shows = (stays: number) => (t: number) =>
-      t >= finished(line) + 300 && t < line.close + 900 ? [line.line!.vi] : t >= title.start + 300 && t < title.close + stays ? [title.line!.vi] : [];
-    expect(judge(check, run(check.ms, shows(2000)))).toMatchObject({ pass: true });
-    expect(judge(check, run(check.ms, (t) => shows(0)(t).filter((v) => v !== title.line!.vi))).why).toMatch(/never shown/);
+    const next = finished(line) + 300;
+    const shows = (until: number) => (t: number) => [
+      ...(t >= title.start + 300 && t < until ? [title.line!.vi] : []),
+      ...(t >= next && t < line.close + 900 ? [line.line!.vi] : []),
+    ];
+    expect(judge(check, run(check.ms, shows(next)))).toMatchObject({ pass: true });
+    expect(judge(check, run(check.ms, shows(next + 500))).why).toMatch(/stayed next to/);
+    expect(judge(check, run(check.ms, shows(0))).why).toMatch(/never shown/);
+    const named = run(check.ms, shows(next));
+    named.readings.forEach((r) => r.reading.view.subtitles.forEach((s) => (s.speaker = 'Narration')));
+    expect(judge(check, named).why).toMatch(/has a name/);
   });
 
   it('fails when nothing at all was read, also with menus', () => {

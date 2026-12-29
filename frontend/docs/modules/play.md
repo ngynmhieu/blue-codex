@@ -282,7 +282,7 @@ npm run fake-game
 ```
 
 This opens the app on `/dev/fake-game` (it goes home in the installed app). Press
-**Run the reader checks** (about two and a half minutes) and **Run the card checks**
+**Run the reader checks** (about three minutes) and **Run the card checks**
 (about two minutes). Keep the window visible, and
 do not change backend files meanwhile: that restarts the app.
 
@@ -301,7 +301,7 @@ flowchart LR
 
 A check fails when a right subtitle is missing, late (over 1 s after the last
 letter; more for short text and slow reading) or disappears while its bubble is
-open; when a subtitle belongs to no bubble of the last moments; when a mark
+open; when a subtitle belongs to no bubble of the last moments; when narration has a name, or stays next to the line after it; when a mark
 or message comes at the wrong time; when a read fails; or when the reader
 restarts its OCR more or less often than the check's fault asks for (once for a
 hang or an error, otherwise never). Results in the app, 2026-12-22 (19 of 19

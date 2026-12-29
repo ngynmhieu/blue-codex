@@ -51,9 +51,20 @@ def clean(text: str) -> str:
 def centred(rows: list[str]) -> list[str]:
     """The sentences of centred text: `rows` begin with `<div`. Every paragraph, and
     every row that starts anew, is a sentence of its own, with or without a full stop."""
-    text = re.sub(r"<br\s*/?>[ \n]*(?=[a-z])", " ", "\n".join(rows))
+    text = re.sub(r"'''|''|<!--.*?-->|<(?!br\b)[^>]+>", "", "\n".join(rows))
+    text = re.sub(r"(?:<br\s*/?>[ \n]*|\n)(?=[a-z])", " ", text)
     parts = re.split(r"<br\s*/?>|\n", text)
     return [s for part in parts for s in split_sentences(clean(part)) if has_words(s)]
+
+
+def centred_rows(rows: list[str]) -> list[str]:
+    """`rows` up to the end of the centred text; none when the next line or scene comes first."""
+    for n, row in enumerate(rows):
+        if LINE.match(row) or SCENE.match(row):
+            break
+        if "</div>" in row.lower():
+            return rows[: n + 1]
+    return []
 
 
 def parse(text: str, skipped: list[int] | None = None) -> list[dict]:
@@ -67,8 +78,7 @@ def parse(text: str, skipped: list[int] | None = None) -> list[dict]:
         elif m := LINE.match(row):
             sentences, plain = split_sentences(clean(m[3])), m[1].strip() == "On-screen"
             if not m[3].strip() and number < len(rows) and rows[number].startswith("<div"):
-                end = next((n for n in range(number, len(rows)) if "</div>" in rows[n]), number)
-                sentences, plain = centred(rows[number : end + 1]), True
+                sentences, plain = centred(centred_rows(rows[number:])), True
             if sentences:
                 id = f"l{len(lines) + 1:04}"
                 lines.append({
@@ -90,6 +100,7 @@ def number_them(id: str, sentences: list[str]) -> list[dict]:
 def add_missing(old: list[dict], new: list[dict]) -> tuple[list[dict], int]:
     """`old` with the lines that only `new` has, in their places. Old lines keep their
     ids and words; a new one is named after the line before it: l0003n1, l0003n2."""
+    taken = {line["id"] for line in old}
     said = lambda line: (line["speaker"], "".join(c for s in line["sentences"] for c in s["en"] if c.isalnum()))
     out, added, last, extra = [], 0, "l0000", 0
     same = difflib.SequenceMatcher(None, [said(x) for x in old], [said(x) for x in new], autojunk=False)
@@ -102,7 +113,10 @@ def add_missing(old: list[dict], new: list[dict]) -> tuple[list[dict], int]:
         if kind in ("insert", "replace"):
             for line in new[c:d]:
                 extra, added = extra + 1, added + 1
+                while f"{last}n{extra}" in taken:
+                    extra += 1
                 id = f"{last}n{extra}"
+                taken.add(id)
                 out.append({**line, "id": id, "sentences": number_them(id, [s["en"] for s in line["sentences"]])})
     return out, added
 

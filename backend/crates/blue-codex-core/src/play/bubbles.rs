@@ -38,9 +38,10 @@ pub fn group(picture: &Picture, lines: Vec<TextLine>) -> Vec<SeenBubble> {
         row.on_paper = on_paper(picture, row.area);
     }
     rows.sort_by(|a, b| a.area.top.total_cmp(&b.area.top).then(a.area.left.total_cmp(&b.area.left)));
+    let named: Vec<bool> = rows.iter().map(|row| rows.iter().any(|text| names(row, text))).collect();
     let mut blocks: Vec<Block> = Vec::new();
-    for row in rows {
-        match blocks.iter_mut().find(|block| continues(block, &row)) {
+    for (row, is_name) in rows.into_iter().zip(named) {
+        match blocks.iter_mut().find(|block| continues(block, &row, is_name)) {
             Some(block) => {
                 block.area = around(block.area, row.area);
                 block.text = format!("{} {}", block.text, row.text);
@@ -97,15 +98,15 @@ fn split(line: TextLine) -> Vec<Block> {
 /// Not when the paper only starts with this row: then the one above is a name.
 /// Two rows on paper are never a name and its text, so there the left edges may
 /// differ by the letter or two that OCR sometimes loses. Narration on the scene
-/// has centred rows instead.
-fn continues(block: &Block, row: &Block) -> bool {
+/// has centred rows instead; a speaker's name is no such row.
+fn continues(block: &Block, row: &Block, is_name: bool) -> bool {
     let height = block.height.max(row.height);
     let gap = row.area.top - block.area.bottom;
     let after_name = row.on_paper && !block.on_paper;
     let shift = if row.on_paper && block.on_paper { 1.5 } else { 0.3 };
     let same_left = (row.area.left - block.area.left).abs() < shift * height;
     let middle = |a: Area| (a.left + a.right) / 2.0;
-    let centred = !row.on_paper && !block.on_paper && (middle(row.area) - middle(block.area)).abs() < 0.5 * height;
+    let centred = !is_name && !row.on_paper && !block.on_paper && (middle(row.area) - middle(block.area)).abs() < 0.5 * height;
     !after_name && gap > -0.5 * height && gap < 0.8 * height && (same_left || centred)
 }
 
@@ -300,6 +301,14 @@ mod tests {
     fn centred_rows_join_only_off_the_paper() {
         let rows = vec![row(600.0, 660.0, 1330.0, 718.0, "The next day"), row(285.0, 744.0, 1645.0, 790.0, "The soup is ready, so call everyone")];
         assert_eq!(group(&picture(&[LOW_PAPER]), rows).len(), 2);
+    }
+
+    #[test]
+    fn a_name_under_centred_text_is_still_the_speaker() {
+        let mut rows = low();
+        rows.push(row(250.0, 655.0, 410.0, 688.0, "Kitchen"));
+        let seen = group(&picture(&[LOW_PAPER]), rows);
+        assert_eq!(seen.iter().map(|b| b.speaker.as_deref()).collect::<Vec<_>>(), [None, Some("Cook")]);
     }
 
     #[test]

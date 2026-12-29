@@ -176,8 +176,9 @@ impl Reader {
             self.next_number += 1;
             self.next_number - 1
         };
-        let dialogue = self.narration.step(now, seen, &self.finder, number);
-        if let Some(place) = self.narration.told.iter().filter(|t| t.read == now).filter_map(Told::place).next_back() {
+        let dialogue = self.narration.step(now, seen, &self.finder, self.last_line, number);
+        // Only when it is new: it may stand there while the dialogue goes on.
+        if let Some(place) = self.narration.told.iter().filter(|t| t.since == Some(now)).filter_map(Told::place).next_back() {
             self.last_line = Some(place.line);
             self.unknown_in_a_row = 0;
         }
