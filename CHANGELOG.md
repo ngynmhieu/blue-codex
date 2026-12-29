@@ -1,7 +1,11 @@
 # Changes
 
-What is new in each version. The app shows the part of a new version when it offers
-the update, so write it for the player: short lines, no technical words.
+What is new in each version. A version's part stands on its release page on GitHub, so
+write it for the player: short lines, no technical words.
+
+## 0.3.1
+
+- A new version now lies in the Library as a gold ribbon on the open book. Press its seal to update.
 
 ## 0.3.0
 

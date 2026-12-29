@@ -163,7 +163,7 @@ flowchart LR
 | `lib/modules/library` | built | Library (`/`): a full-width written codex page (`codexPage`), game cards with their covers and the Add a game card (folder picker → `import_game`); a game's page (`/games/<id>`): the wide cover, Play, and the Brief in four tabs (People, Words, Story, Notes) with search, later story covered; the cover editor (poster → dithered light map; with the import, one of the two things the UI writes) | [library](../frontend/docs/modules/library.md) |
 | `lib/modules/play` | built | `PlayEntry` on a game's page (the Play button, whether the Vietnamese is ready, which card; asks only what it cannot know, ADR-0030), then `/play/<id>`: `Stage` (the card's picture and sound, subtitles over it, one message when something is wrong; settings for card, sound, volume and the hero's name beside the game, ADR-0032). Opens and recovers the card, copies the picture to the reader about 4 times a second. The fake game (`/dev/fake-game`, development only) plays 29 checks on the real stage | [play](../frontend/docs/modules/play.md) |
 | `lib/modules/setup` | built | The setup program's one screen (`/setup`): the codex opens while the app is installed (ADR-0035) | [setup](../frontend/docs/modules/setup.md) |
-| `lib/modules/update` | built | `UpdateLine` in the Library: a newer version, what is new, Update or Later (ADR-0034) | [update](../frontend/docs/modules/update.md) |
+| `lib/modules/update` | built | `UpdateRibbon` on the Library's open book: the newer version on a gold ribbon with a wax seal to press, or Later (ADR-0034, ADR-0037) | [update](../frontend/docs/modules/update.md) |
 
 ### Commands and events (the contract between the two sides)
 

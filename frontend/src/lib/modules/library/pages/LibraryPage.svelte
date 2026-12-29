@@ -18,8 +18,11 @@
   import CoverCard from '../widgets/CoverCard.svelte';
   import AddGameCard from '../widgets/AddGameCard.svelte';
 
-  /** `notice` stands between the opening image and the shelf. */
-  let { notice }: { notice?: Snippet } = $props();
+  /**
+   * `notice` stands right under the opening image, and may reach up over it. Without
+   * `goldLine` the book's gold line is written in ink, for when the notice is the gold thing.
+   */
+  let { notice, goldLine = true }: { notice?: Snippet; goldLine?: boolean } = $props();
 
   const RESIZE_DEBOUNCE_MS = 200;
   /** The hero canvas's dither cell, in device pixels. */
@@ -32,6 +35,13 @@
   let art: HTMLDivElement;
   /** A zero-height block in the hero's PageShell: its box is the content column. */
   let column: HTMLDivElement;
+  /** Draws the book again if anything it depends on has changed. Set once mounted. */
+  let rebuild = () => {};
+
+  $effect(() => {
+    void goldLine;
+    rebuild();
+  });
 
   async function load() {
     try {
@@ -63,17 +73,18 @@
       };
     };
 
-    const rebuild = () => {
+    rebuild = () => {
       const { width, height, column: book, dpr } = size;
       if (gone || width <= 0 || height <= 0 || book <= 0) return;
-      const key = `${fontsReady ? 'text' : 'none'} ${width}x${height} ${book} @${dpr}`;
+      const key = `${fontsReady ? 'text' : 'none'} ${width}x${height} ${book} @${dpr} ${goldLine}`;
       if (key === builtFor) return;
       builtFor = key;
       // The book's half-width in canvas widths; PageShell is centred, and so is the book.
       const half = book / (2 * width);
       // One mask pixel per dither cell, so each stroke lands on the cells that show it.
       const cell = HERO_CELL_PX / dpr;
-      const text = fontsReady ? rasterizePageText(PAGE_LINES, { width: book, height }, cell) : NO_TEXT;
+      const lines = goldLine ? PAGE_LINES : PAGE_LINES.map((l) => ({ ...l, gold: false }));
+      const text = fontsReady ? rasterizePageText(lines, { width: book, height }, cell) : NO_TEXT;
       heroScene = codexPage(text, half);
     };
 

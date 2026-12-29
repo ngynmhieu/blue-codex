@@ -13,25 +13,27 @@ beforeEach(async () => {
   offer = await import('./offer');
 });
 
-describe('versionToOffer', () => {
+describe('newerVersion', () => {
   it('asks once, and again after some hours', async () => {
-    expect(await offer.versionToOffer(0)).toEqual(NEW);
-    expect(await offer.versionToOffer(HOUR)).toEqual(NEW);
+    expect(await offer.newerVersion(0)).toEqual(NEW);
+    expect(await offer.newerVersion(HOUR)).toEqual(NEW);
     expect(checkUpdate).toHaveBeenCalledTimes(1);
-    await offer.versionToOffer(7 * HOUR);
+    await offer.newerVersion(7 * HOUR);
     expect(checkUpdate).toHaveBeenCalledTimes(2);
-  });
-
-  it('keeps quiet about a version that was put off, but not about the next one', async () => {
-    offer.postpone('0.2.0');
-    expect(await offer.versionToOffer(0)).toBeNull();
-    checkUpdate.mockResolvedValue({ ...NEW, version: '0.3.0' });
-    expect((await offer.versionToOffer(7 * HOUR))?.version).toBe('0.3.0');
   });
 
   it('says nothing without internet, and asks again the next time', async () => {
     checkUpdate.mockRejectedValueOnce('no internet');
-    expect(await offer.versionToOffer(0)).toBeNull();
-    expect(await offer.versionToOffer(1)).toEqual(NEW);
+    expect(await offer.newerVersion(0)).toBeNull();
+    expect(await offer.newerVersion(1)).toEqual(NEW);
+  });
+});
+
+describe('postpone', () => {
+  it('puts off one version, until it is taken back', () => {
+    offer.postpone('0.2.0');
+    expect([offer.isPostponed('0.2.0'), offer.isPostponed('0.3.0')]).toEqual([true, false]);
+    offer.postpone(null);
+    expect(offer.isPostponed('0.2.0')).toBe(false);
   });
 });

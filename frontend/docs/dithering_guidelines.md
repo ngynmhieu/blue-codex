@@ -192,6 +192,9 @@ edges curve as in the old hero book; the gutter is a soft shadow, the left
 page a little darker. The pages fade into the shelf over the last 7 % of
 the height (`L *= 1 − 0.85·smooth(0.93, 1, y)`), so there is no hard cut and
 the lower rows of writing stay on full-strength paper.
+`pageTop(k)` gives the pages' top edge (0 at the gutter, 1 at the outer edge), for what lies on
+the book: the update's ribbon (`modules/update/widgets/ribbon.ts`, see
+[Update](modules/update.md)).
 Above the book: 60 faint, small round stars in the top half of the sky (the
 left half dimmer, peak 0.44, so never gold) and a faint glow over the
 gutter. The shared `stars` scene is not reused: it assumes a 4:3 box and

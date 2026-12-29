@@ -9,7 +9,7 @@ nothing of it. How a version gets to GitHub: [tools/release](../../../tools/rele
 
 ```mermaid
 sequenceDiagram
-  participant U as UpdateLine.svelte
+  participant U as UpdateRibbon.svelte
   participant C as commands/update.rs
   participant P as tauri-plugin-updater
   participant G as GitHub Releases
@@ -17,7 +17,7 @@ sequenceDiagram
   C->>P: check (15 s at most)
   P->>G: latest.json
   G-->>U: version and notes, or nothing newer
-  U->>C: install_update (after "Update")
+  U->>C: install_update (the seal is pressed)
   C->>P: download_and_install
   P->>G: the installer
   P-->>U: percent, through a channel

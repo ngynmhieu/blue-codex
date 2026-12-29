@@ -60,7 +60,8 @@ part). So:
 - On the Library the gold thing is the Vietnamese line on the opening page
   (`codexPage`); its stars and paper stay below gold, the "Add a game" card
   (`pageCard`) has no gold, and a game without its own cover shows
-  `withoutGold(crest)` on the shelf.
+  `withoutGold(crest)` on the shelf. While a newer version is out, the update's ribbon is
+  the gold thing instead, and the Vietnamese line is written in ink.
 - Card status labels are muted ink with a lapis diamond, never gold.
 - The fallback crest across a game's page is drawn without gold too.
 - Controls do not borrow gold: sliders use `accent-color: var(--lapis)`; only
@@ -83,7 +84,9 @@ drawn once, the page swap is instant, a lamp is lit or dark at once).
 | **Travel** | The gold line under the tabs slides to the picked one, its front edge ahead of its back edge (260 and 460 ms); a gold diamond slides to the picked name (380 ms) | The tabs on a game's page; the lists in Play's settings | `modules/library/pages/GamePage.svelte`, `modules/play/widgets/PickList.svelte` |
 | **Depth** | Far layers dither with bigger pixels (cell 4) than near ones (cell 3) | Heroes, where a scene has a background and a subject | two stacked `DitherCanvas` boxes |
 
-Slow twinkle (the stars) is the only other motion that runs without input.
+Two other motions run without input: the slow twinkle of the stars, and a gloss that runs down the
+update's ribbon every 6 seconds. The ribbon also slides out and back, and its seal dips when it is
+pressed ([Update](modules/update.md)).
 
 The dithered buttons act out what they do (the door opens, the gear turns, the bubble fills with text, the screen
 grows, Play's console clicks together) and light up gold in about 0.4 s; at once under reduced motion.

@@ -56,6 +56,12 @@ function faintStars(x: number, y: number, t: number, a: number): number {
   return L;
 }
 
+/**
+ * How far down the canvas (0..1) the pages start, at `k`: 0 at the gutter, 1 at the outer
+ * edge. For what lies on the book, like the update's ribbon.
+ */
+export const pageTop = (k: number): number => 0.68 - 0.12 * Math.sin(Math.PI * k) + 0.05 * k;
+
 /** The last page point found by `page`, in page space (no object per cell). */
 let pageU = 0;
 let pageR = 0;
@@ -73,7 +79,7 @@ function page(x: number, y: number, half: number): number {
   const v = (y - 1.1) / 1.0;
   const k = Math.abs(u);
   if (k > 1) return -1;
-  const vt = -0.42 - 0.12 * Math.sin(Math.PI * k) + 0.05 * k;
+  const vt = pageTop(k) - 1.1;
   const vb = 0.42 - 0.05 * Math.sin(Math.PI * k);
   if (v < vt || v > vb) return -1;
   const r = (v - vt) / (vb - vt);
