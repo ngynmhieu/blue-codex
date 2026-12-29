@@ -62,6 +62,7 @@ decided.
 | `tools/brief/README.md` | Writing or changing a game's Brief, and putting it in the app |
 | `tools/script/README.md` | Preparing a game's script for Play: the sentence file and its ids |
 | `tools/release/README.md` | Releasing a version: the tag, the signing key, what GitHub does |
+| `docs/adr/0038-rules-protect-the-repository.md` | What GitHub refuses on `main`, version tags and releases, and how to turn the rules on (`.github/rulesets/`) |
 | `tools/readme/README.md` | Changing the root README's film or art, or a screen that the film shows |
 | `docs/superpowers/slides/` | The Phase 2 proposal deck (local only) |
 
@@ -77,6 +78,7 @@ blue-codex/
 ├─ tools/brief/        the Brief's file format and how to put it in the app (ADR-0019)
 ├─ tools/script/       splits a game's script into sentences for Play (ADR-0027)
 ├─ .github/workflows/  the checks on every push, and the release from a version tag
+├─ .github/rulesets/   the rules that protect main and the version tags, to import on GitHub (ADR-0038)
 ├─ tools/release/      packs a release: installer, latest.json, notes (ADR-0034)
 ├─ tools/readme/       films the app and draws the art for the root README
 ├─ docs/               architecture.md, getting-started.md, adr/ (decision records), media/ (README film and art)
@@ -106,6 +108,9 @@ which call the logic in `backend/crates/blue-codex-core/src/library`.
 - **No Docker** on this machine.
 - **Commits:** only when a plan step or Hieu says so. End the message with the
   Co-Authored-By line for the model you run on.
+- **Hieu's word first:** never merge a pull request, push to `main`, push a version tag,
+  publish a release, or change the repository's rules or settings unless Hieu asked for
+  that very step. Never work around a rule or a failing check (ADR-0038).
 - **Decisions:** offer one recommendation with a short reason, not a menu.
 - **Look:** night blue and gold, dithered imagery; never a terminal or
   monospace look.

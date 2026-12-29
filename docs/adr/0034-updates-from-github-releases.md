@@ -22,7 +22,7 @@ hand. The installed copy was soon weeks behind. The repository is public on GitH
 - **Our own release script, not `tauri-action`:** no program of a third party runs in the
   job that has the key, and the same script can be tried on this PC.
 - **The version stands in one place,** the root `package.json`. `npm version` writes it,
-  commits and tags.
+  and, since [ADR-0038](0038-rules-protect-the-repository.md), the tag comes after the merge.
 - **The app offers, and never insists:** a quiet line in the Library with what is new, Update
   and Later (a ribbon on the open book since [ADR-0037](0037-the-update-is-a-ribbon-on-the-book.md)). Never during Play, because Windows must close the app to install.
 - **What is new** comes from `CHANGELOG.md`; a version without a part there is not released.

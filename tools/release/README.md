@@ -5,20 +5,34 @@ itself ([ADR-0034](../../docs/adr/0034-updates-from-github-releases.md)).
 
 ## Every time
 
-1. Write what is new in [`CHANGELOG.md`](../../CHANGELOG.md) under `## 0.3.0`, and commit it.
-2. On `main`, with nothing left to commit:
+`main` takes changes only through a pull request ([ADR-0038](../../docs/adr/0038-rules-protect-the-repository.md)),
+so the version goes in with one, and the tag comes after it.
+
+1. On the work branch, write what is new in [`CHANGELOG.md`](../../CHANGELOG.md) under `## 0.4.0`,
+   then write the version and commit both:
 
 ```powershell
-npm version 0.3.0      # writes the version, commits it and tags it v0.3.0
-git push --follow-tags
+npm version 0.4.0 --no-git-tag-version
+git commit -am "chore: version 0.4.0"
+```
+
+2. Merge the pull request when its checks have passed.
+3. Tag what is now on `main`:
+
+```powershell
+git fetch origin
+git tag -a v0.4.0 origin/main -m "0.4.0"
+git push origin v0.4.0
 ```
 
 GitHub does the rest in some minutes; follow it under **Actions**. If a check fails there is
-no release. Fix it and use the next number: a published version never changes.
+no release. Fix it and use the next number: a version tag cannot be moved, and a published
+version never changes.
 
 ```mermaid
 flowchart TB
-  v["npm version 0.3.0"] -- "is it in CHANGELOG.md?" --> tag["tag v0.3.0, pushed"]
+  v["npm version 0.4.0<br/>on the work branch"] -- "is it in CHANGELOG.md?" --> pr["pull request,<br/>checks, merge"]
+  pr --> tag["tag v0.4.0 on main, pushed"]
   tag --> checks["checks.yml<br/>all tests"]
   checks --> build["release.yml: tauri build<br/>+ tauri.release.conf.json"]
   key["the signing key<br/>(GitHub secret)"] --> build

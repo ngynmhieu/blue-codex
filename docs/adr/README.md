@@ -57,3 +57,4 @@ boundary between modules, or reverses an earlier record.
 | [0035](0035-our-own-setup-window.md) | Our own setup window around the standard installer | Accepted |
 | [0036](0036-narration-is-its-own-kind.md) | Narration is its own kind of text, believed when reads agree on the place | Accepted |
 | [0037](0037-the-update-is-a-ribbon-on-the-book.md) | The update is a gold ribbon with a wax seal on the Library's open book | Accepted |
+| [0038](0038-rules-protect-the-repository.md) | GitHub's rules protect `main`, the version tags and the releases | Accepted |
