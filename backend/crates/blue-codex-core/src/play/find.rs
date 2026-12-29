@@ -20,6 +20,13 @@ const SCRAP: usize = 8;
 /// letters may have fewer wrong ones.
 const LOOSE_KEY: usize = 24;
 
+/// The game may word a line a little differently than the script. From this many letters on,
+/// a line of the known speaker may have one letter in `REWORDED_SHARE` different, when every
+/// other place is at least `REWORDED_LEAD` letters worse.
+const REWORDED_KEY: usize = 30;
+const REWORDED_SHARE: usize = 6;
+const REWORDED_LEAD: usize = 6;
+
 /// How many letters may differ, for a key of this length.
 pub(super) fn allowed(len: usize) -> usize {
     match len {
@@ -112,7 +119,30 @@ impl Finder {
                 return Answer::Unsure(candidates);
             }
         }
+        if candidates.is_empty()
+            && let Some(name) = name
+            && let Some(reworded) = self.reworded(&text, name)
+        {
+            return Answer::Found(reworded);
+        }
         self.choose(candidates, name, bubble.last_line)
+    }
+
+    /// The one line of this speaker that the text is, with a few words changed: "The soup
+    /// boiled" where the script has "The soup has gone and boiled".
+    fn reworded(&self, text: &[char], name: &str) -> Option<Match> {
+        if text.len() < REWORDED_KEY {
+            return None;
+        }
+        let limit = text.len() / REWORDED_SHARE;
+        let rows = self.rows.iter().enumerate();
+        let mut found: Vec<Match> = rows
+            .flat_map(|(line, row)| row.matches(line, close_places(&row.letters, text, limit + REWORDED_LEAD)))
+            .collect();
+        found.sort_by_key(|m| m.differences);
+        let best = found.first()?;
+        let alone = found.get(1).is_none_or(|next| next.differences >= best.differences + REWORDED_LEAD);
+        (best.differences <= limit && alone && self.rows[best.line].speaker == name).then(|| found.remove(0))
     }
 
     /// The narration that this text is, or is a part of: every place with the same
@@ -411,6 +441,23 @@ mod tests {
     fn ocr_slips() {
         assert_eq!(find("Speak,or I shaII rinq the bcll,", None, None), found(0, 2..3, 2));
         assert_eq!(find("HaIt!", None, None), found(0, 0..1, 0));
+    }
+
+    #[test]
+    fn a_line_the_game_words_differently() {
+        let f = Finder::new(&script_of(&[
+            ("Cook", &["What is this...", "A little mouse, is it?", "My day has gone and changed for the good!", "Come here!"]),
+            ("Maid", &["The spoons are in the upper drawer, behind the old plates."]),
+            ("Maid", &["The spoons are in the lower drawer, beside the old plates."]),
+        ]));
+        let find = |text, speaker| f.find(&Bubble { text, speaker, last_line: None });
+        let text = "What is this... A little mouse, is it? My day has changed for the good!";
+        assert_eq!(find(text, Some("Cook")), found(0, 0..3, 7));
+        // Only for the speaker who says it.
+        assert_eq!(find(text, Some("Maid")), Answer::NotFound);
+        assert_eq!(find(text, None), Answer::NotFound);
+        // Two places fit about as well.
+        assert_eq!(find("The spoons are in the other drawer, near the old plates.", Some("Maid")), Answer::NotFound);
     }
 
     #[test]

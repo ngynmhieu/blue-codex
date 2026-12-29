@@ -1,6 +1,6 @@
 # ADR-0027: Translations are stored per sentence, and every search covers the whole script
 
-- **Status:** Accepted. Amends ADR-0016, ADR-0020 and ADR-0022
+- **Status:** Accepted. Amends ADR-0016, ADR-0020 and ADR-0022; amended by ADR-0040
 - **Date:** 2026-12-22
 - **Deciders:** Hieu (approved the Play design); Claude (file format and search rules, from measurements)
 

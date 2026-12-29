@@ -255,7 +255,7 @@ impl Reader {
         for moved in [false, true] {
             let mut rest = Vec::new();
             for s in seen {
-                let fits = |o: &Open| if moved { o.moved_to(&s) } else { overlap(o.seen.area, s.area) && o.goes_on_as(&s) };
+                let fits = |o: &Open| if moved { o.moved_to(&s) } else { overlap(o.seen.area, s.area) && (o.goes_on_as(&s) || o.is_cut_to(&s)) };
                 match waiting.iter().position(fits) {
                     Some(n) => {
                         let mut open = waiting.remove(n);
@@ -428,6 +428,17 @@ impl Open {
             && (same_text(&self.key, &new) || (new.len() > self.key.len() && same_text(&self.key, start)))
     }
 
+    /// Only the beginning of a line that was read whole before: OCR sometimes loses the end
+    /// of a still text.
+    fn is_cut_to(&self, seen: &SeenBubble) -> bool {
+        let new: Vec<char> = key(&seen.text).chars().collect();
+        self.subtitle.is_some()
+            && self.settled.is_some()
+            && (SHORT_KEY..self.key.len()).contains(&new.len())
+            && self.may_be_by(seen)
+            && same_text(&self.key[..new.len()], &new)
+    }
+
     /// The same text somewhere else. Short texts are too common to follow.
     fn moved_to(&self, seen: &SeenBubble) -> bool {
         let new: Vec<char> = key(&seen.text).chars().collect();
@@ -442,6 +453,17 @@ impl Open {
     }
 
     fn read_again(&mut self, now: Duration, mut seen: SeenBubble) {
+        // A worse read of the same line: what was read whole stays.
+        if !self.goes_on_as(&seen) && self.is_cut_to(&seen) {
+            if let Some(s) = &mut self.subtitle {
+                s.fits = now;
+            }
+            self.read = now;
+            self.misses = 0;
+            self.missed = None;
+            self.other = None;
+            return;
+        }
         let new: Vec<char> = key(&seen.text).chars().collect();
         let same = same_text(&self.key, &new);
         // Either the text it was found for, or more of the same script line.
@@ -750,6 +772,21 @@ mod tests {
             assert_eq!(step(&mut r, ms, flash), before);
             assert_eq!(step(&mut r, ms + 250, &line), before);
         }
+    }
+
+    #[test]
+    fn a_line_that_loses_its_end_keeps_the_whole_subtitle() {
+        let mut r = reader();
+        let (whole, cut) = ([(LOW, "Guard", BOTH)], [(LOW, "", LEAVES)]);
+        let before = play(&mut r, 0, &[&whole, &whole]);
+        assert_eq!(texts(&before), [BOTH_VI]);
+        for n in 0..12 {
+            assert_eq!(step(&mut r, 500 + 250 * n, &cut), before);
+        }
+        assert_eq!(step(&mut r, 3500, &whole), before);
+        // Another line in its place is still a new one.
+        let new = [(LOW, "Cook", "No, wait for the soup.")];
+        assert_eq!(texts(&play(&mut r, 3750, &[&new, &new, &new])), ["Không, đợi súp đã."]);
     }
 
     #[test]
