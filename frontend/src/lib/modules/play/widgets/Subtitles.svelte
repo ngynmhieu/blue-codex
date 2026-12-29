@@ -93,7 +93,7 @@
         {#if placed.bubbles.length}<p class="line mark">{REASONS[mark.reason as keyof typeof REASONS]}</p>{/if}
       {:else}
         {#each lines as s (s.bubble)}
-          <p class="line" class:older={s.older}><b>{s.speaker}</b> <span lang="vi">{s.text}</span></p>
+          <p class="line" class:older={s.older}>{#if s.speaker}<b>{s.speaker}</b>{' '}{/if}<span lang="vi">{s.text}</span></p>
         {/each}
       {/if}
     </div>

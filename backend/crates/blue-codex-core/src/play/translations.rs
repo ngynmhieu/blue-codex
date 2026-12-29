@@ -137,7 +137,8 @@ fn one(script: &Script, translations: &Translations, m: &Match, hero: Option<&He
     }
     let vi = found.iter().map(|id| translations.vi[id].as_str()).collect::<Vec<_>>().join(" ");
     // The script numbers its guards; the game does not.
-    let name = script.lines[m.line].speaker.split('(').next().unwrap_or_default().trim();
+    let line = &script.lines[m.line];
+    let name = if line.plain { "" } else { line.speaker.split('(').next().unwrap_or_default().trim() };
     let yours = |text: &str| hero.map_or_else(|| text.to_string(), |h| h.apply(text));
     Subtitle::Show { speaker: yours(name), vi: yours(&vi) }
 }

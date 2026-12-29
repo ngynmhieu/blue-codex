@@ -13,3 +13,5 @@
 {"id": "l0013", "speaker": "Maid", "scene": "The kitchen", "sentences": [{"id": "l0013.1", "en": "Now may we please eat before the soup gets cold?"}]}
 {"id": "l0014", "speaker": "Guard", "scene": "The kitchen", "sentences": [{"id": "l0014.1", "en": "The report can wait until morning."}]}
 {"id": "l0015", "speaker": "Cook", "scene": "The kitchen", "sentences": [{"id": "l0015.1", "en": "No, not before all of you have washed your hands and brought back the clean plates from the garden."}]}
+{"id": "l0016", "speaker": "Narration", "scene": "The kitchen", "plain": true, "sentences": [{"id": "l0016.1", "en": "Long ago there was a kitchen at the end of the world."}, {"id": "l0016.2", "en": "Its fire had burned for a hundred winters without a cook."}, {"id": "l0016.3", "en": "Then one night somebody knocked at the door."}]}
+{"id": "l0017", "speaker": "On-screen", "scene": "The kitchen", "plain": true, "sentences": [{"id": "l0017.1", "en": "The next morning, in the garden"}]}

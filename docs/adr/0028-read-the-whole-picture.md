@@ -1,6 +1,7 @@
 # ADR-0028: The reader reads the whole picture, one read at a time
 
-- **Status:** Accepted. Replaces the fixed dialogue-box area of ADR-0022
+- **Status:** Accepted. Replaces the fixed dialogue-box area of ADR-0022. Amended by
+  ADR-0036: narration is finished in another way
 - **Date:** 2026-12-22
 - **Deciders:** Hieu (approved the Play design and this plan); Claude (the details)
 

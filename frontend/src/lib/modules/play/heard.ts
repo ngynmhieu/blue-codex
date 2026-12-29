@@ -12,7 +12,7 @@ export const OUTCOMES: Record<Exclude<Line['state'], 'found'>, string> = {
   not_found: 'Not found in the script',
   unsure: 'Fits several lines of the script',
   not_translated: 'No translation yet',
-  off_paper: 'Not in a speech bubble, so left out',
+  off_paper: 'Not part of the story, so left out',
   gone: 'Gone before it was finished',
 };
 

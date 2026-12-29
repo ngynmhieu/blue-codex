@@ -12,6 +12,14 @@ const NEAR_LINES: usize = 5;
 /// Shorter keys must equal whole sentences: "no" is inside too many words.
 pub(super) const SHORT_KEY: usize = 12;
 
+/// The first letters of a sentence say which one it is from this many on, when only
+/// one or two sentences come into question.
+const SCRAP: usize = 8;
+
+/// Names of places and menu words are short and much alike, so narration under this many
+/// letters may have fewer wrong ones.
+const LOOSE_KEY: usize = 24;
+
 /// How many letters may differ, for a key of this length.
 pub(super) fn allowed(len: usize) -> usize {
     match len {
@@ -50,6 +58,8 @@ pub enum Answer {
 /// starts in them (with the end as the last entry).
 struct Row {
     speaker: String,
+    /// Narration: see `Line::plain`.
+    plain: bool,
     letters: Vec<char>,
     starts: Vec<usize>,
 }
@@ -80,7 +90,7 @@ impl Finder {
                 letters.extend(key(&shown(&s.en)).chars());
                 starts.push(letters.len());
             }
-            Row { speaker: speaker_key(&shown(&line.speaker)), letters, starts }
+            Row { speaker: speaker_key(&shown(&line.speaker)), plain: line.plain, letters, starts }
         });
         Finder { rows: rows.collect() }
     }
@@ -103,6 +113,45 @@ impl Finder {
             }
         }
         self.choose(candidates, name, bubble.last_line)
+    }
+
+    /// The narration that this text is, or is a part of: every place with the same
+    /// words. One letter in five may be wrong (fewer in short text): there is little
+    /// narration to mix up, and the caller waits until several reads agree. Nothing when
+    /// two places with different words fit about as well, or dialogue fits better (for a
+    /// piece of a sentence: as well).
+    pub fn find_plain(&self, text: &str) -> Vec<Match> {
+        let text: Vec<char> = key(text).chars().collect();
+        if text.len() < SHORT_KEY {
+            return vec![];
+        }
+        let limit = if text.len() < LOOSE_KEY { text.len() / 10 + 1 } else { text.len() / 5 };
+        let rows = self.rows.iter().enumerate().filter(|(_, row)| row.plain);
+        let mut found: Vec<Match> = rows.flat_map(|(line, row)| row.matches(line, close_places(&row.letters, &text, limit + 1))).collect();
+        let best = found.iter().map(|m| m.differences).min().filter(|best| *best <= limit);
+        let Some(best) = best else { return vec![] };
+        found.retain(|m| m.differences <= best + 1);
+        let words = |m: &Match| {
+            let row = &self.rows[m.line];
+            &row.letters[row.starts[m.sentences.start]..row.starts[m.sentences.end]]
+        };
+        let same = found.iter().all(|m| words(m) == words(&found[0]));
+        // A piece of narration may be a whole line of dialogue: then as good a fit is enough.
+        let whole = words(&found[0]).len().abs_diff(text.len()) <= best;
+        let enough = if whole { best.checked_sub(1) } else { Some(best) };
+        let mut dialogue = self.rows.iter().filter(|row| !row.plain);
+        if enough.is_some_and(|limit| dialogue.any(|row| !close_places(&row.letters, &text, limit).is_empty())) {
+            return vec![];
+        }
+        if same { found } else { vec![] }
+    }
+
+    /// The text is how this sentence begins, letter for letter. False for a sentence
+    /// that is not there.
+    pub fn begins(&self, line: usize, sentence: usize, text: &str) -> bool {
+        let text: Vec<char> = key(text).chars().collect();
+        let row = &self.rows[line];
+        text.len() >= SCRAP && sentence + 1 < row.starts.len() && row.letters[row.starts[sentence]..row.starts[sentence + 1]].starts_with(&text)
     }
 
     /// The script's speaker with this name. OCR sometimes loses the big first

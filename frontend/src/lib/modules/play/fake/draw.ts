@@ -12,6 +12,9 @@ const BOX = {
 };
 const TEXT = '46px Literata, Georgia, serif';
 const NAME = '600 34px Literata, Georgia, serif';
+/** Narration: the middle of its first row, and from row to row. */
+const SCENE = { x: WIDTH / 2, y: 500, row: 83 };
+const TELL = '54px Literata, Georgia, serif';
 const HINT = '26px Literata, Georgia, serif';
 
 /** Slight noise, so the paper is not perfectly flat. */
@@ -33,7 +36,24 @@ function grain(): HTMLCanvasElement {
 export function painter(ctx: CanvasRenderingContext2D): (frame: Frame, t: number) => void {
   const noise = ctx.createPattern(grain(), 'repeat')!;
 
+  /** Light letters with a dark edge, straight on the moving scene. */
+  function paintNarration(b: FakeBubble) {
+    ctx.save();
+    ctx.font = TELL;
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgb(20 16 14)';
+    ctx.fillStyle = 'rgb(240 235 222)';
+    b.text.split('\n').forEach((row, n) => {
+      ctx.strokeText(row, SCENE.x, SCENE.y + n * SCENE.row);
+      ctx.fillText(row, SCENE.x, SCENE.y + n * SCENE.row);
+    });
+    ctx.restore();
+  }
+
   function paintBubble(b: FakeBubble) {
+    if (b.place === 'scene') return paintNarration(b);
     const box = BOX[b.place];
     ctx.save();
     ctx.globalAlpha = b.alpha;

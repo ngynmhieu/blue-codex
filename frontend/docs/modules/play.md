@@ -3,7 +3,7 @@
 ## Overview
 
 Play shows the game from the capture card, plays its sound, and puts the
-Vietnamese over the picture for each English line. It starts from a game's page and
+Vietnamese over the picture for each English line of dialogue or narration. It starts from a game's page and
 goes straight to the picture (`/play/<id>`); Leave goes back to that page. Reading and the card are independent: a fault on
 one side never stops the other.
 
@@ -126,7 +126,7 @@ same button closes it.
 
 ### What the app reads
 
-`HeardList` shows the last 30 texts, newest first, live. Each has the speaker, the English as it
+`HeardList` shows the last 30 texts, newest first, live. Each has the speaker (none for narration), the English as it
 was read (so a misread word shows) and its Vietnamese, or one of:
 
 | It says | Meaning |
@@ -135,7 +135,7 @@ was read (so a misread word shows) and its Vietnamese, or one of:
 | Not found in the script | finished, and no line of the script fits |
 | Fits several lines of the script | and their Vietnamese differs |
 | No translation yet | found, but not translated |
-| Not in a speech bubble, so left out | finished text of 12 letters or more on no paper: a menu, a sign |
+| Not part of the story, so left out | finished text of 12 letters or more that is neither dialogue nor narration: a menu, a button |
 | Gone before it was finished | it closed while it was being read |
 
 ```mermaid
@@ -210,6 +210,10 @@ when the colours look pale.
 window was hidden, and reading starts again only with a new frame. An answer for a
 picture from before is thrown away.
 
+**Narration**, the text on the scene without a speech bubble, shows as its Vietnamese alone,
+with no name and no space for one
+([backend](../../../backend/docs/modules/play.md#following-the-narration)).
+
 How the subtitles look and where they go:
 [styling guidelines](../styling_guidelines.md), "Subtitles over the game".
 
@@ -267,7 +271,8 @@ defaults.
 ## The fake game
 
 A stand-in for the capture card and the game. It types invented lines into
-speech bubbles that look like the real ones (same places, sizes and brightness),
+speech bubbles that look like the real ones (same places, sizes and brightness), shows
+invented narration in centred rows on its moving scene,
 and checks what the reader answers. It is played on the real stage as if it came
 from the card, so it tests everything but the card itself, without the console and
 without spoilers.
@@ -277,13 +282,13 @@ npm run fake-game
 ```
 
 This opens the app on `/dev/fake-game` (it goes home in the installed app). Press
-**Run the reader checks** (about two and a half minutes) and **Run the card checks**
+**Run the reader checks** (about three minutes) and **Run the card checks**
 (about two minutes). Keep the window visible, and
 do not change backend files meanwhile: that restarts the app.
 
 ```mermaid
 flowchart LR
-  sc["scenario.ts<br/>27 checks"] --> dr["draw.ts<br/>1920×1080 canvas"]
+  sc["scenario.ts<br/>29 checks"] --> dr["draw.ts<br/>1920×1080 canvas"]
   dr --> fc["fake/card.ts<br/>faults on purpose"]
   fc -- "captureStream(60)" --> v["Stage.svelte"]
   v --> loop["picture.ts + readLoop.ts"]
@@ -296,11 +301,12 @@ flowchart LR
 
 A check fails when a right subtitle is missing, late (over 1 s after the last
 letter; more for short text and slow reading) or disappears while its bubble is
-open; when a subtitle belongs to no bubble of the last moments; when a mark
+open; when a subtitle belongs to no bubble of the last moments; when narration has a name, or stays next to the line after it; when a mark
 or message comes at the wrong time; when a read fails; or when the reader
 restarts its OCR more or less often than the check's fault asks for (once for a
 hang or an error, otherwise never). Results in the app, 2026-12-22 (19 of 19
-passed, 0 wrong subtitles):
+passed, 0 wrong subtitles). The two checks for narration, one with a flash and one with a
+line of dialogue right after it, came later and have not been run in the app yet:
 
 | Check | Last letter to subtitle |
 |---|---|

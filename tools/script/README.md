@@ -1,13 +1,14 @@
 # Script tool
 
-Play finds each speech bubble in the game's script. `split_script.py` prepares
-that script: it turns the wiki text into one plain file, sentence by sentence,
-because a bubble often shows only part of a long line (ADR-0027).
+Play finds the English it reads, speech bubbles and narration, in the game's script.
+`split_script.py` prepares that script: it turns the wiki text into one plain file,
+sentence by sentence, because a bubble often shows only part of a long line (ADR-0027).
 
 ```mermaid
 flowchart LR
   wiki["wiki script<br/>data/source/…"] --> tool["split_script.py<br/>run once"]
   tool --> lines["data/games/&lt;game&gt;/script/lines.jsonl<br/>the master copy from now on"]
+  wiki -- "--add: only the lines<br/>it does not have yet" --> lines
   lines --> app["copied to the app data folder"]
 ```
 
@@ -24,6 +25,22 @@ tool does not know. It **refuses to overwrite**
 an existing file: translations point at the sentence ids, and new ids would
 break them. After the first run, edit `lines.jsonl` itself, not the wiki text.
 
+### Adding what an older file does not have
+
+```
+python tools/script/split_script.py --add data/source/fft-script.wikitext data/games/fft/script/lines.jsonl
+```
+
+For a file from before the tool knew a kind of line, such as centred narration. It puts the
+missing lines in their places and marks narration as `plain`. **Every id and word that is
+there stays**, also sentences split by hand, so the translations still fit. A new line is
+named after the line before it: `l0003n1`, then `l0003n2`, with sentences `l0003n1.1` and so
+on (a higher number if that id is taken). It prints how many lines it added; a second run
+normally adds none, but may when the script repeats the same few lines many times. Look at the added lines:
+a line whose words were changed by hand counts as missing, and is added again.
+
+The new sentences have no Vietnamese yet. Until they do, Play lists them as "No translation yet".
+
 ## The file
 
 UTF-8, one JSON object per script line, in script order:
@@ -34,6 +51,11 @@ UTF-8, one JSON object per script line, in script order:
 
 - **A script line** is `'''Name''': words`. The scene is the latest `====`
   heading. Everything else in the wiki text is skipped.
+- **Narration** has `"plain":true` after the scene: text that the game shows on the scene, without
+  a bubble or a name (ADR-0036). It is a line named `On-screen`, or centred text, a `<div` right
+  under a name with no words of its own. In centred text every paragraph is a sentence,
+  and so is every row that does not begin with a small letter, with or without a full stop.
+  If the next line or scene comes before its `</div>`, it is skipped and its row number printed.
 - **Removed:** wiki and HTML markup, comments, and stage directions in round
   brackets, which the game does not show.
 - **A sentence ends** at `.`, `!`, `?` or `…` when a capital letter, a digit or
