@@ -3,9 +3,9 @@
 import type { Area } from './api';
 
 export const LAYER = { width: 1920, height: 1080 };
-export const ROW = 1.32;
-const LARGEST = 36;
-const SMALLEST = 24;
+export const ROW = 1.15;
+const LARGEST = 42;
+const SMALLEST = 28;
 const BAND = { top: 962, bottom: 1074 };
 /** Between the English and the subtitle. */
 const GAP = 8;

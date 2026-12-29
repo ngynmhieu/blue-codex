@@ -18,7 +18,7 @@ description: Use when building or restyling any Blue Codex screen or component â
    `tokens.css`, never a literal in a component.
 5. One font in three sizes (ADR-0031): Cormorant Garamond for everything, 72 / 40 /
    22 px (`--text-title`, `--text-head`, `--text`). Never add a font or a size; use
-   colour and weight. Only the subtitles over the game have their own fonts.
+   colour and weight. Only the subtitles over the game have their own size (42 px, ADR-0039).
    **Never** a terminal or monospace look, no small capitals.
 6. Motion: 150 ms hovers (`--dur-hover`), 700 ms reveals (`--dur-reveal`),
    plus only the five named motions: Lantern (`lantern` on `DitherCanvas`),

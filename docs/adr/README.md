@@ -50,7 +50,7 @@ boundary between modules, or reverses an earlier record.
 | [0028](0028-read-the-whole-picture.md) | The reader reads the whole picture, one read at a time | Accepted; amended by 0036 |
 | [0029](0029-the-window-owns-the-card.md) | The window owns the capture card, and sound is opened apart from the picture | Accepted |
 | [0030](0030-a-games-page-starts-play.md) | A game's page starts Play, and asks only what it cannot know | Accepted |
-| [0031](0031-one-typeface-three-sizes.md) | One typeface in three sizes | Accepted |
+| [0031](0031-one-typeface-three-sizes.md) | One typeface in three sizes | Accepted; subtitles changed by 0039 |
 | [0032](0032-play-settings-stand-beside-the-game.md) | Play's settings stand beside the game, and count at once | Accepted; fills in ADR-0030 |
 | [0033](0033-play-writes-a-log.md) | Play writes a log of what it reads, and unknown lines say nothing on the screen | Accepted |
 | [0034](0034-updates-from-github-releases.md) | A version tag makes a release, and the app offers it as an update | Accepted; amended by 0037 |
@@ -58,3 +58,4 @@ boundary between modules, or reverses an earlier record.
 | [0036](0036-narration-is-its-own-kind.md) | Narration is its own kind of text, believed when reads agree on the place | Accepted |
 | [0037](0037-the-update-is-a-ribbon-on-the-book.md) | The update is a gold ribbon with a wax seal on the Library's open book | Accepted |
 | [0038](0038-rules-protect-the-repository.md) | GitHub's rules protect `main`, the version tags and the releases | Accepted |
+| [0039](0039-subtitles-use-the-apps-font.md) | Subtitles use the app's font, and two lines look the same | Accepted; replaces the subtitles part of 0031 |

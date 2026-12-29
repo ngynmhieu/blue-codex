@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 
-/// About two subtitle rows at 36 px.
+/// About two subtitle rows at the largest size.
 const LONG_VI: usize = 180;
 
 /// The hero's name in the script, and the one the player gave them.

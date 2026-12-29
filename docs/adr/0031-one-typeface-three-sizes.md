@@ -1,6 +1,6 @@
 # ADR-0031: One typeface in three sizes
 
-- **Status:** Accepted. Replaces the "Type" part of ADR-0012
+- **Status:** Accepted. Replaces the "Type" part of ADR-0012. The exception for subtitles is replaced by ADR-0039
 - **Date:** 2026-12-26
 - **Deciders:** Hieu ("ensure they should be similar to other and remain one style and
   limited of number of font size"); Claude (the sizes)

@@ -161,14 +161,15 @@ Hieu chose this look; the game picture comes first.
 - **The shadow follows the scene.** `shadow.ts` measures the brightness behind the
   words when they appear and twice a second after that. On a dark scene the
   shadow is light, on a bright one strong. The letters never change colour.
-- **Film placement:** centred at the bottom, two rows at most, 36 px on a picture of
+- **Film placement:** centred at the bottom, two rows at most, 42 px on a picture of
   1920×1080. The whole layer is scaled with the picture, so full screen and display
   scaling need nothing more.
-- **Text:** warm white Literata (`--font-subtitle`, `--subtitle-ink`), the speaker's name in gold
-  Cormorant. Narration has no name. An older line is dimmed (`--subtitle-old`).
+- **Text:** Cormorant Garamond 700, the words warm white (`--subtitle-ink`), the speaker's
+  name gold (`--gold-bright`), both the same size ([ADR-0039](../../docs/adr/0039-subtitles-use-the-apps-font.md)). Narration has no name. Two bubbles open at once give two lines in
+  the same colours: both belong to what is on the screen.
 - **English words are never covered.** `place.ts` moves the subtitle down when the
   English stands low. If there is no room, the older line goes first, then the
-  letters shrink to 24 px at the least, then nothing is shown.
+  letters shrink to 28 px at the least, then nothing is shown.
 - **A mark** ("No translation yet") uses Mona Sans in `--subtitle-mark`, so it does not
   look like something a character said.
 
@@ -177,7 +178,7 @@ Hieu chose this look; the game picture comes first.
 - **Grounds:** `--night-000/100/200/300`, `--field-700/500`
 - **Lines:** `--line`, `--line-strong`
 - **Text:** `--ink`, `--ink-muted`, `--ink-faint`, `--paper-white`
-- **Over the game only:** `--subtitle-ink`, `--subtitle-old`, `--subtitle-mark`, `--subtitle-shadow`
+- **Over the game only:** `--subtitle-ink`, `--subtitle-mark`, `--subtitle-shadow`
 - **Accents:** `--lapis`, `--gold`, `--gold-bright`, `--gold-deep`, `--gold-wash`, `--on-gold`
 - **States:** `--ok`, `--warn`
 - **Frame:** `--titlebar-h` (44 px, the title bar's height)

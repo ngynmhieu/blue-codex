@@ -21,7 +21,6 @@
   --paper-white: #ffffff;
   /* Subtitles over the game only. */
   --subtitle-ink: #f8f4ea;
-  --subtitle-old: #c9cedd;
   --subtitle-mark: #d5d9e6;
   --subtitle-shadow: 5 8 20;
   --space-1: 4px;
@@ -37,11 +36,10 @@
   --radius-sm: 4px;
   --radius-lg: 16px;
   --radius-full: 999px;
-  /* One font for the whole app, in three sizes. Subtitles have their own two. */
+  /* One font for the whole app, in three sizes. Marks over the game have their own. */
   --font: "Cormorant Garamond", Georgia, serif;
   --text-title: 72px;
   --text-head: 40px;
   --text: 22px;
-  --font-subtitle: "Literata Variable", Georgia, serif;
   --font-mark: "Mona Sans Variable", "Segoe UI", sans-serif;
 }

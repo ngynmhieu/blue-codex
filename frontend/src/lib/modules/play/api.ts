@@ -17,7 +17,7 @@ export interface Shown {
   text: string;
   /** Where the English stands. */
   area: Area;
-  /** Another bubble with a subtitle opened after this one. */
+  /** Another bubble with a subtitle opened after this one. It looks the same, but goes first when there is no room. */
   older: boolean;
 }
 

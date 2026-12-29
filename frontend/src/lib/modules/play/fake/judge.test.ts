@@ -142,7 +142,7 @@ describe('judge', () => {
     expect(judge(check, run(check.ms, until(3000))).why).toMatch(/wrong or old/);
   });
 
-  it('wants the older of two subtitles dimmed', () => {
+  it('wants the first of two subtitles marked as the older one', () => {
     const two = get('two');
     const [a, b] = two.talks;
     const shows = (t: number) => two.talks.filter((k) => t >= finished(k) + 300 && t < k.close + 900).map((k) => k.line!.vi);

@@ -28,7 +28,7 @@
   let probe: HTMLParagraphElement;
   let words = $state<HTMLDivElement>();
   let fonts = $state(0);
-  let placed = $state.raw<Placed>({ bubbles: [], size: 36, top: 962 });
+  let placed = $state.raw<Placed>({ bubbles: [], size: 42, top: 962 });
   let shadow = $state(1);
 
   const mark = $derived(view.subtitles.length ? undefined : view.marks.findLast((m) => m.reason !== 'not_found'));
@@ -93,7 +93,7 @@
         {#if placed.bubbles.length}<p class="line mark">{REASONS[mark.reason as keyof typeof REASONS]}</p>{/if}
       {:else}
         {#each lines as s (s.bubble)}
-          <p class="line" class:older={s.older}>{#if s.speaker}<b>{s.speaker}</b>{' '}{/if}<span lang="vi">{s.text}</span></p>
+          <p class="line">{#if s.speaker}<b>{s.speaker}</b>{' '}{/if}<span lang="vi">{s.text}</span></p>
         {/each}
       {/if}
     </div>
@@ -113,12 +113,11 @@
     transition: text-shadow var(--dur-hover);
   }
   .line {
-    margin: 0; padding: 0 130px; font-family: var(--font-subtitle); font-weight: 500; line-height: 1.32;
+    margin: 0; padding: 0 130px; font: 700 1em/1.15 var(--font);
     color: var(--subtitle-ink); text-wrap: balance; animation: come var(--dur-hover) ease-out;
   }
-  .line b { margin-right: 0.2em; font: 700 1.139em/1 var(--font); letter-spacing: 0.01em; color: var(--gold-bright); }
-  .older, .older b { color: var(--subtitle-old); }
-  .mark { font-family: var(--font-mark); font-size: 26px; font-stretch: 75%; color: var(--subtitle-mark); }
+  .line b { margin-right: 0.2em; font-weight: inherit; letter-spacing: 0.01em; color: var(--gold-bright); }
+  .mark { font: 500 26px/1.15 var(--font-mark); font-stretch: 75%; color: var(--subtitle-mark); }
   .probe { position: absolute; left: 0; right: 0; visibility: hidden; text-align: center; animation: none; }
   @keyframes come { from { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .line { animation: none; } .words { transition: none; } }

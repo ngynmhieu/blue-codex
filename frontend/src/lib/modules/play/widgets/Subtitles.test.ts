@@ -10,12 +10,11 @@ const view = (subtitles: Shown[], marks: Mark[] = []): View => ({ subtitles, mar
 const box = { left: 10, top: 20, width: 960, height: 540 };
 const video = document.createElement('video');
 
-it('shows the name and the Vietnamese, the older line dimmed', async () => {
+it('shows two lines at once with their names, both in the same look', async () => {
   render(Subtitles, { view: view([shown(1, 'Đợi đã.', true), shown(2, 'Súp xong rồi.')]), video, box });
   const older = (await screen.findByText('Đợi đã.')).closest('p')!;
-  expect(older).toHaveClass('older');
   expect(older).toHaveTextContent('Cook Đợi đã.');
-  expect(screen.getByText('Súp xong rồi.').closest('p')).not.toHaveClass('older');
+  expect(screen.getByText('Súp xong rồi.').closest('p')!.className).toBe(older.className);
 });
 
 it('shows narration without a name, and without the space for one', async () => {

@@ -52,7 +52,7 @@ export function judge(check: Check, run: Run): Result {
     const shown = subtitles.map((s) => ({ s, talk: talkOf(s.text) }));
     if (shown.some((x) => !x.talk)) wrong.push(`A wrong or old subtitle ${at(t)}.`);
     const newest = Math.max(...shown.map((x) => x.talk?.start ?? 0));
-    if (shown.some((x) => x.talk && x.s.older !== x.talk.start < newest)) wrong.push(`The wrong subtitle is dimmed ${at(t)}.`);
+    if (shown.some((x) => x.talk && x.s.older !== x.talk.start < newest)) wrong.push(`The wrong subtitle counts as the older one ${at(t)}.`);
     if (shown.some((x) => x.talk?.line?.plain && x.s.speaker)) wrong.push(`Narration has a name ${at(t)}.`);
     if (shown.some((x) => x.talk?.place === 'scene' && t > x.talk.close && x.talk.start < newest)) wrong.push(`Narration stayed next to the line after it ${at(t)}.`);
     if (marks.some((m) => m.reason !== want.mark?.reason) && !want.message) wrong.push(`A mark that does not belong ${at(t)}.`);
