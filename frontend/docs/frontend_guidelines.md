@@ -15,7 +15,7 @@ frontend/
 │  ├─ routes/                URLs only: each +page.svelte mounts one module page
 │  │  ├─ +layout.svelte      global CSS; TopBar row + .content scroll box (easeWheel);
 │  │  │                      ThresholdOverlay; guardFileDrops
-│  │  ├─ +page.svelte        → library (the Library page) with update's UpdateLine in it
+│  │  ├─ +page.svelte        → library (the Library page) with update's UpdateRibbon in it
 │  │  ├─ games/[id]/         → library (a game's page) with play's PlayEntry in it
 │  │  ├─ play/[id]/          → play (the game's picture)
 │  │  ├─ setup/              → setup (only the setup program shows it; no TopBar)
@@ -47,7 +47,7 @@ frontend/
 1. **Routes stay thin.** A `+page.svelte` imports its page from
    `$lib/modules/<feature>/pages` and renders it. No logic, no styles. When a page
    needs a piece of another feature, the route puts them together: `games/[id]` hands
-   Play's `PlayEntry` to the Library's `GamePage` as a snippet, and `/` hands it `UpdateLine`, so neither module
+   Play's `PlayEntry` to the Library's `GamePage` as a snippet, and `/` hands it `UpdateRibbon`, so neither module
    knows the other's screens.
 2. **One feature, one folder.** Everything a feature needs (API wrappers,
    types, widgets, pages, tests) lives under `lib/modules/<feature>/`.

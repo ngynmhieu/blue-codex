@@ -53,6 +53,7 @@ boundary between modules, or reverses an earlier record.
 | [0031](0031-one-typeface-three-sizes.md) | One typeface in three sizes | Accepted |
 | [0032](0032-play-settings-stand-beside-the-game.md) | Play's settings stand beside the game, and count at once | Accepted; fills in ADR-0030 |
 | [0033](0033-play-writes-a-log.md) | Play writes a log of what it reads, and unknown lines say nothing on the screen | Accepted |
-| [0034](0034-updates-from-github-releases.md) | A version tag makes a release, and the app offers it as an update | Accepted |
+| [0034](0034-updates-from-github-releases.md) | A version tag makes a release, and the app offers it as an update | Accepted; amended by 0037 |
 | [0035](0035-our-own-setup-window.md) | Our own setup window around the standard installer | Accepted |
 | [0036](0036-narration-is-its-own-kind.md) | Narration is its own kind of text, believed when reads agree on the place | Accepted |
+| [0037](0037-the-update-is-a-ribbon-on-the-book.md) | The update is a gold ribbon with a wax seal on the Library's open book | Accepted |

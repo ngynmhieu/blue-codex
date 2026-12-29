@@ -1,1 +1,1 @@
-export { default as UpdateLine } from './UpdateLine.svelte';
+export { default as UpdateRibbon } from './UpdateRibbon.svelte';

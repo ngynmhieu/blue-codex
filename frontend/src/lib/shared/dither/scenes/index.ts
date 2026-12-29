@@ -6,5 +6,5 @@ export { stars } from './stars';
 export { skyScene } from './sky';
 export { withoutGold } from './withoutGold';
 export { pageCard } from './pageCard';
-export { codexPage } from './codexPage';
+export { codexPage, pageTop } from './codexPage';
 export { codexLogo } from './codexLogo';

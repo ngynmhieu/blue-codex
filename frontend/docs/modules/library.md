@@ -60,7 +60,7 @@ each sit in a `PageShell` and line up with the page column.
   Windows scaling. A `matchMedia('(resolution: <dpr>dppx)')` listener
   measures again when the scaling changes (it matches only the current ratio,
   so it is set up again for each new one). The scene is rebuilt only when the
-  art size, the column width, the ratio or the font state really changed (a new scene makes the canvas repaint), never per frame;
+  art size, the column width, the ratio, the font state or `goldLine` really changed (a new scene makes the canvas repaint), never per frame;
   before the font has loaded a resize still swaps the book's width, with
   blank pages (the letters would come out in a fallback face). A failed font
   load is ignored: the pages stay blank. On unmount the observer is
@@ -68,7 +68,11 @@ each sit in a `PageShell` and line up with the page column.
   `document.fonts` and `rasterizePageText` returns `NO_TEXT`. The left page's
   lines start at u −0.80 so that at the 960 px minimum window they end short
   of the gutter (see dithering_guidelines.md, "Writing on a page").
-- **Gold:** the Vietnamese line on the right page is the Library's one gold
+- **What lies on the book:** the route may pass a `notice`, which stands right under the hero
+  and may reach up over it: the [update's ribbon](update.md). The route then sets
+  `goldLine={false}`, and the Vietnamese line is written in ink, so the ribbon is the one gold
+  thing.
+- **Gold:** otherwise the Vietnamese line on the right page is the Library's one gold
   thing. While the pointer is over the hero it writes itself left to right
   and starts again; at rest (and under reduced motion) it is complete. The
   app's scroll area (`tabindex="-1"`, focused after each navigation) does not
@@ -82,7 +86,7 @@ each sit in a `PageShell` and line up with the page column.
 flowchart LR
   M[LibraryPage mounts] --> MS["measure: art box + column probe<br/>(getBoundingClientRect)"]
   RO[ResizeObserver on the art box and the column] -->|debounced 200 ms| MS
-  MS --> R{"art size, column, dpr or<br/>font state changed?"}
+  MS --> R{"art size, column, dpr, font state<br/>or goldLine changed?"}
   F["document.fonts.load(700 Cormorant, PAGE_LINES text)"] -->|resolved| R
   R -->|"yes, font not loaded"| N["heroScene = codexPage(NO_TEXT, half)<br/>half = column / 2·art width"]
   DPR["matchMedia resolution change"] --> MS
