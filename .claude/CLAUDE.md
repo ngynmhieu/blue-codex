@@ -50,6 +50,7 @@ decided.
 | `docs/architecture.md` | First, to see the whole system: components, processes, commands, data flow |
 | `docs/getting-started.md` | Installing, running, building, adding a game: the technical detail the root README leaves out |
 | `docs/adr/` | Before changing anything a decision record covers; add a record for a new architectural choice |
+| `docs/library-book/` | Working on the Library as a book: what Hieu agreed to, the clickable prototype, and the plan (`plan.md`). Not in the app yet |
 | `docs/superpowers/HANDOFF.md` | Starting a session: where things stand, decisions already made, rules |
 | `docs/superpowers/specs/` | Product design (the binding authority) |
 | `docs/superpowers/plans/` | Implementation plans, one per phase |

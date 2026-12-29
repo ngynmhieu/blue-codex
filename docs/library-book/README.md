@@ -3,7 +3,7 @@
 The Library page is too empty beside the book and around the list of games. The answer is that
 **the book is the page**: it fills the window, scrolling turns its pages, and the games are stamps
 stuck on them. This folder holds the clickable prototype and what was decided. **Nothing of it is
-in the app yet.** The plan for building it goes beside this file as `plan.md`.
+in the app yet.** The plan for building it is [plan.md](plan.md).
 
 ## Look at it
 
