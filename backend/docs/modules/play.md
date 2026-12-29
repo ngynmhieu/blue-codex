@@ -143,7 +143,7 @@ flowchart TD
   text["a text"] --> paper{"on a bubble's paper?"}
   paper -- "yes, and it has a speaker or is not<br/>narration that is being followed" --> rest["left to the bubbles"]
   paper -- otherwise --> long{"12 letters or more?"}
-  long -- yes --> plain{"find_plain: one place in the narration,<br/>at most 1 letter in 5 wrong,<br/>and no dialogue fits better?"}
+  long -- yes --> plain{"find_plain: one place in the narration,<br/>at most 1 letter in 5 wrong,<br/>and dialogue does not fit better?"}
   long -- no --> scrap
   plain -- no --> scrap{"a scrap: 8 letters or more, exactly how<br/>the sentence just told, or the one<br/>after it, begins? (10 s at most)"}
   scrap -- no --> rest
@@ -159,7 +159,8 @@ flowchart TD
   [the script file](#the-script-file)). There are few, so a loose search is safe there.
   Under 24 letters, where names of places and menu words are much alike, only one in ten
   and one more may be wrong. When two places with different words fit about as well,
-  or a line of dialogue fits better, it is not narration. The same words in two places are the
+  or a line of dialogue fits better, it is not narration. For a piece of a sentence it is
+  enough that dialogue fits as well. The same words in two places are the
   next one after the last line found.
 - **Sentences may come one after another or together.** All sentences of one line that
   are on the screen at once are one subtitle. One that has left the screen stays in it for 2
@@ -167,16 +168,18 @@ flowchart TD
 - **Scraps:** over a flashing picture OCR may get no more than the first two or three
   words. "Square Enix" on a title screen is as long, so a scrap is never searched for in
   the script. It counts only right after another sentence of the same line, and only as
-  the exact beginning of what comes next. It may also keep the present subtitle.
+  the exact beginning of what comes next. It may also keep the present subtitle. When
+  both sentences begin like that, it counts for neither.
 - **It stays for 2 seconds unread**, not one, because a flash can hide it that long. The next
   line of dialogue or narration takes its place as soon as it is ready.
 - **A bright, even piece of scene looks like paper.** Narration that is already being
-  followed stays narration there, unless a speaker's name stands over it. If it looks like paper from the start, it goes the way
+  followed stays narration there, as long as
+  12 letters or more are read and no speaker's name stands over it. If it looks like paper from the start, it goes the way
   of a bubble, and still has no name.
 - **It gets no mark** and does not count as an unknown line. Only narration that goes the
   way of a bubble can get one, when it has no Vietnamese yet.
 - **The search near the last line** (below) goes on from narration once, when it is first
-  believed. While it stays on the screen, the dialogue decides.
+  believed. While it stays on the screen, or comes back after a flash, the dialogue decides.
 - **Known gap:** a prompt centred close under narration ("Press a button") is joined to it. If
   it is long, the narration is no longer recognised.
 

@@ -140,7 +140,9 @@ impl Narration {
     /// the beginning of the sentence just told, or of the one after it.
     fn scrap(&self, now: Duration, text: &str, finder: &Finder) -> Option<Match> {
         let (last, _) = self.last.as_ref().filter(|(_, read)| now < *read + NEXT_WITHIN)?;
-        let sentence = last.sentences.clone().chain([last.sentences.end]).find(|&s| finder.begins(last.line, s, text))?;
+        let mut begun = (last.sentences.start..=last.sentences.end).filter(|&s| finder.begins(last.line, s, text));
+        // Two sentences that begin alike: it may be either.
+        let sentence = begun.next().filter(|_| begun.next().is_none())?;
         Some(Match { line: last.line, sentences: sentence..sentence + 1, differences: 0 })
     }
 }
@@ -450,5 +452,50 @@ mod tests {
         let mut r = reader();
         play(&mut r, 0, &[&[COLD], &[COLD]]);
         assert!(play(&mut r, 400, &[&[COLD]])[0].subtitles.is_empty());
+    }
+
+    #[test]
+    fn dialogue_that_is_a_piece_of_narration_stays_dialogue() {
+        let mut r = reader_of(&[("Narration", &["At night the maid went to the copper kitchen to count the spoons."]), ("Maid", &["The copper kitchen?"])]);
+        let line: &[&str] = &["The copper kitchen?"];
+        assert!(play(&mut r, 0, &[line; 6])[1..].iter().all(|v| shown(v) == ["vi l1.0"]));
+    }
+
+    #[test]
+    fn narration_believed_again_after_a_flash_does_not_move_the_search_back() {
+        let mut r = reader_of(&[("Narration", &[COLD]), ("Cook", &["What is it now?"]), ("Maid", &["a"]), ("Maid", &["b"]), ("Maid", &["c"]), ("Maid", &["d"]),
+            ("Maid", &["e"]), ("Cook", &["The bread is burning again."]), ("Cook", &["What is it now?"])]);
+        let mut at = 0;
+        let mut step = |cold: bool, text: &str| {
+            at += 250;
+            let mut seen = if cold { on_scene(&[COLD]) } else { vec![] };
+            seen.push(said("Cook", text));
+            r.step(Duration::from_millis(at), seen)
+        };
+        let bread = "The bread is burning again.";
+        for (cold, text) in [(true, "The"), (true, "The bread"), (true, bread), (false, bread), (true, bread), (true, bread), (true, bread)] {
+            step(cold, text);
+        }
+        let last = (0..6).map(|_| step(true, "What is it now?")).last().unwrap();
+        assert!(shown(&last).contains(&"vi l8.0") && !shown(&last).contains(&"vi l1.0"));
+    }
+
+    #[test]
+    fn a_scrap_that_begins_two_sentences_counts_for_neither() {
+        let mut r = reader_of(&[("Narration", &["The king waited for his soup all evening.", "The king waited for his crown."])]);
+        let soup: &[&str] = &["The king waited for his soup all evening."];
+        play(&mut r, 0, &[soup; 2]);
+        assert!(play(&mut r, 2, &[&["The king wa"] as &[&str]; 10]).last().unwrap().subtitles.is_empty());
+    }
+
+    #[test]
+    fn a_row_that_flickers_like_paper_does_not_show_its_subtitle_twice() {
+        let mut r = reader();
+        for n in 0..16 {
+            let mut seen = on_scene(&[COLD, "kettle was silent."]);
+            seen[1].on_paper = n % 2 == 0;
+            let view = r.step(Duration::from_millis(250 * n), seen);
+            assert!(view.subtitles.len() <= 1, "read {n}");
+        }
     }
 }

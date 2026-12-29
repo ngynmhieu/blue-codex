@@ -53,8 +53,13 @@ class Split(unittest.TestCase):
         self.assertEqual([[s["en"] for s in x["sentences"]] for x in lines], [["Halt!"], ["Night fell."]])
         self.assertEqual(skipped, [1])
 
+    def test_a_bold_row_in_centred_text_is_not_skipped(self):
+        skipped = []
+        lines = parse("'''Narration''':\n<div>\n'''Night fell.'''\n</div>\n'''Notes'''\n", skipped)
+        self.assertEqual(([s["en"] for s in lines[0]["sentences"]], skipped), (["Night fell."], [5]))
+
     def test_a_row_that_goes_on_is_part_of_the_sentence(self):
-        for text in ("It was cold\nand dark.", "It was cold<br>''and dark.''", "It was cold<br />\nand dark."):
+        for text in ("It was cold\nand dark.", "It was cold<br>''and dark.''", "It was cold<br />\nand dark.", "It was cold<br>[[Night|and]] dark."):
             self.assertEqual([s["en"] for s in parse(f"'''Narration''':\n<div>\n{text}\n</div>")[0]["sentences"]], ["It was cold and dark."])
 
     def test_an_id_is_never_used_twice(self):

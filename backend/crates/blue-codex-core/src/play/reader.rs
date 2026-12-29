@@ -144,6 +144,8 @@ pub struct Reader {
     leaving: Vec<Leaving>,
     next_number: u64,
     last_line: Option<usize>,
+    /// The last line of narration that was believed.
+    told_line: Option<usize>,
     unknown_in_a_row: usize,
 }
 
@@ -166,6 +168,7 @@ impl Reader {
             leaving: vec![],
             next_number: 1,
             last_line: None,
+            told_line: None,
             unknown_in_a_row: 0,
         }
     }
@@ -179,7 +182,10 @@ impl Reader {
         let dialogue = self.narration.step(now, seen, &self.finder, self.last_line, number);
         // Only when it is new: it may stand there while the dialogue goes on.
         if let Some(place) = self.narration.told.iter().filter(|t| t.since == Some(now)).filter_map(Told::place).next_back() {
-            self.last_line = Some(place.line);
+            // The same line again, after a flash, is no news.
+            if self.told_line != Some(place.line) {
+                (self.last_line, self.told_line) = (Some(place.line), Some(place.line));
+            }
             self.unknown_in_a_row = 0;
         }
         self.follow(now, dialogue);
@@ -397,7 +403,9 @@ impl Reader {
         let mut subtitles: Vec<Shown> = self.leaving.iter().map(|l| l.shown.clone()).collect();
         let fits = |o: &&Open| o.subtitle.as_ref().is_some_and(|s| now < s.fits + KEEP_UNSEEN);
         subtitles.extend(self.open.iter().filter(fits).filter_map(Open::shown));
-        subtitles.extend(self.narration.told.iter().filter_map(|t| self.shown_told(t)));
+        // A row that looks like paper for a while may be followed as a bubble too.
+        let told: Vec<Shown> = self.narration.told.iter().filter_map(|t| self.shown_told(t)).collect();
+        subtitles.extend(told.into_iter().filter(|t| self.open.iter().filter(fits).filter_map(Open::shown).all(|s| s.text != t.text)));
         subtitles.sort_by_key(|s| s.bubble);
         let newest = subtitles.last().map(|s| s.bubble);
         for s in &mut subtitles {

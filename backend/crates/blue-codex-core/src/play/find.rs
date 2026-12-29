@@ -118,7 +118,8 @@ impl Finder {
     /// The narration that this text is, or is a part of: every place with the same
     /// words. One letter in five may be wrong (fewer in short text): there is little
     /// narration to mix up, and the caller waits until several reads agree. Nothing when
-    /// two places with different words fit about as well, or dialogue fits better.
+    /// two places with different words fit about as well, or dialogue fits better (for a
+    /// piece of a sentence: as well).
     pub fn find_plain(&self, text: &str) -> Vec<Match> {
         let text: Vec<char> = key(text).chars().collect();
         if text.len() < SHORT_KEY {
@@ -129,16 +130,19 @@ impl Finder {
         let mut found: Vec<Match> = rows.flat_map(|(line, row)| row.matches(line, close_places(&row.letters, &text, limit + 1))).collect();
         let best = found.iter().map(|m| m.differences).min().filter(|best| *best <= limit);
         let Some(best) = best else { return vec![] };
-        let dialogue = || self.rows.iter().filter(|row| !row.plain);
-        if best > 0 && dialogue().any(|row| !close_places(&row.letters, &text, best - 1).is_empty()) {
-            return vec![];
-        }
         found.retain(|m| m.differences <= best + 1);
         let words = |m: &Match| {
             let row = &self.rows[m.line];
             &row.letters[row.starts[m.sentences.start]..row.starts[m.sentences.end]]
         };
         let same = found.iter().all(|m| words(m) == words(&found[0]));
+        // A piece of narration may be a whole line of dialogue: then as good a fit is enough.
+        let whole = words(&found[0]).len().abs_diff(text.len()) <= best;
+        let enough = if whole { best.checked_sub(1) } else { Some(best) };
+        let mut dialogue = self.rows.iter().filter(|row| !row.plain);
+        if enough.is_some_and(|limit| dialogue.any(|row| !close_places(&row.letters, &text, limit).is_empty())) {
+            return vec![];
+        }
         if same { found } else { vec![] }
     }
 

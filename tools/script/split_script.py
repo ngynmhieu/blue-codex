@@ -41,9 +41,13 @@ def split_sentences(text: str) -> list[str]:
     return out
 
 
+def without_links(text: str) -> str:
+    return re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", text)
+
+
 def clean(text: str) -> str:
     text = re.sub(r"<!--.*?-->|<[^>]+>|'''|''", "", text)
-    text = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", text)
+    text = without_links(text)
     text = re.sub(r"\([^)]*\)", " ", text)
     return " ".join(text.split())
 
@@ -51,7 +55,7 @@ def clean(text: str) -> str:
 def centred(rows: list[str]) -> list[str]:
     """The sentences of centred text: `rows` begin with `<div`. Every paragraph, and
     every row that starts anew, is a sentence of its own, with or without a full stop."""
-    text = re.sub(r"'''|''|<!--.*?-->|<(?!br\b)[^>]+>", "", "\n".join(rows))
+    text = re.sub(r"'''|''|<!--.*?-->|<(?!br\b)[^>]+>", "", without_links("\n".join(rows)))
     text = re.sub(r"(?:<br\s*/?>[ \n]*|\n)(?=[a-z])", " ", text)
     parts = re.split(r"<br\s*/?>|\n", text)
     return [s for part in parts for s in split_sentences(clean(part)) if has_words(s)]
@@ -69,7 +73,7 @@ def centred_rows(rows: list[str]) -> list[str]:
 
 def parse(text: str, skipped: list[int] | None = None) -> list[dict]:
     """The script lines. Numbers of bold rows that gave none go in `skipped`."""
-    lines, scene = [], ""
+    lines, scene, taken = [], "", 0  # the last row of the centred text above
     rows = text.splitlines()
     for number, row in enumerate(rows, 1):
         before = len(lines)
@@ -78,7 +82,8 @@ def parse(text: str, skipped: list[int] | None = None) -> list[dict]:
         elif m := LINE.match(row):
             sentences, plain = split_sentences(clean(m[3])), m[1].strip() == "On-screen"
             if not m[3].strip() and number < len(rows) and rows[number].startswith("<div"):
-                sentences, plain = centred(centred_rows(rows[number:])), True
+                own = centred_rows(rows[number:])
+                sentences, plain, taken = centred(own), True, number + len(own)
             if sentences:
                 id = f"l{len(lines) + 1:04}"
                 lines.append({
@@ -88,7 +93,7 @@ def parse(text: str, skipped: list[int] | None = None) -> list[dict]:
                     **({"plain": True} if plain else {}),
                     "sentences": number_them(id, sentences),
                 })
-        if skipped is not None and row.startswith("'''") and len(lines) == before:
+        if skipped is not None and row.startswith("'''") and len(lines) == before and (number > taken or LINE.match(row)):
             skipped.append(number)
     return lines
 
