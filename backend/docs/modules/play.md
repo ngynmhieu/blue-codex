@@ -114,6 +114,9 @@ stateDiagram-v2
   known and clearly differ, it is another bubble.
 - **One odd read changes nothing.** A flash or a garbled read is forgiven. The
   second one in a row closes the bubble, and what stands there now is a new one.
+- **A line that loses its end keeps its subtitle.** OCR sometimes reads only the first
+  words of a still text, for many reads. When a found line is followed, in the same place,
+  by only its beginning (12 letters or more), the whole line counts as still there.
 - **Very short text needs a third equal read:** a cut-off "No" can equal another
   short line.
 - **Text that is not on paper** (menus, button hints, damage numbers) shows
@@ -364,7 +367,9 @@ flowchart TD
   doubt -- yes --> unsure
   doubt -- no --> many
   exact -- no --> close{"fits with a few<br/>letters changed?"}
-  close -- no --> nf
+  close -- no --> reworded{"30 letters or more, and one place<br/>of this speaker fits with 1 letter in 6<br/>changed, far better than any other?"}
+  reworded -- yes --> found
+  reworded -- no --> nf
   close -- "yes: the best, and any<br/>one letter worse" --> many{"how many places?"}
   many -- one --> found["Found"]
   many -- several --> speaker["keep those by<br/>the same speaker"]
@@ -376,6 +381,12 @@ flowchart TD
 
 - **Letters that may differ:** none under 6 letters, 1 from 6 to 11, then one
   in ten.
+- **The game may word a line differently than the script** ("The soup boiled", where
+  the script has "has gone and boiled"). When nothing else fits, text of 30 letters or more
+  may have one letter in six different. The speaker must be known and be the one who says
+  the line, and every other place in the script must be at least 6 letters worse
+  ([ADR-0040](../../../docs/adr/0040-lines-the-game-words-differently.md)). The Vietnamese
+  is that of the script's words.
 - **Short text** (under 12 letters) must equal whole sentences. "No" is inside
   too many words.
 - **Longer text** may be part of a sentence: the player pressed on early, or
@@ -480,18 +491,19 @@ cargo test --release --manifest-path backend/Cargo.toml -p blue-codex-core --tes
 `tests/whole_script.rs` looks up **every** possible bubble of the real script:
 each sentence, and each run of two or three neighbours. "Damaged" text has the
 slips OCR makes (lost spaces, swapped marks, look-alike letters), the same on
-every run. Final Fantasy Tactics, 2026-12-22:
+every run. Final Fantasy Tactics, 2026-12-29:
 
 | Situation | Text | Speaker | Last match | Right | Unsure | Not found | Wrong |
 |---|---|---|---|---|---|---|---|
-| clean | as written | known | the line before | 99.5 % | 57 | 0 | 0 |
-| ocr | damaged | known | the line before | 99.3 % | 57 | 26 | 0 |
-| cold | damaged | unknown | none | 92.0 % | 931 | 26 | 0 |
-| jump | damaged | known | far away, as after loading a save | 94.9 % | 580 | 26 | 0 |
-| early | cut at a random word | known | the line before | 66.3 % | 582 | 3,201 | 120 (1.0 %) |
+| clean | as written | known | the line before | 99.5 % | 58 | 0 | 0 |
+| ocr | damaged | known | the line before | 99.3 % | 59 | 26 | 0 |
+| cold | damaged | unknown | none | 92.0 % | 944 | 26 | 0 |
+| jump | damaged | known | far away, as after loading a save | 95.0 % | 581 | 26 | 0 |
+| early | cut at a random word | known | the line before | 66.3 % | 597 | 3,226 | 150 (1.3 %) |
+| reworded | two neighbouring words left out | known | the line before | 77.8 % | 7 | 1,810 | 2 |
 
-11,976 bubbles each (11,565 for early, which skips single words). A search took
-1.1 ms on average and 25 ms at most (release build).
+12,196 bubbles each (11,784 for early, which skips single words; 8,189 for reworded, which
+needs 8 words). A search took 2.0 ms on average and 27 ms at most (release build).
 
 - **The damage is made up and light:** about one letter in a hundred, one space
   in 15 and one comma or full stop in four. Real play may differ.
@@ -499,14 +511,20 @@ every run. Final Fantasy Tactics, 2026-12-22:
   such as "No" can equal another short line by the same speaker; the search
   alone cannot tell. The reader asks for a third equal read of short text, which
   helps only while the bubble is still open.
+- **reworded** was 55.3 % right before ADR-0040. Its two wrong answers are lines that
+  equal another line once the words are gone.
+- **Lines that are not in the script:** a second test looks every bubble up in the script
+  without its own line. 68 of 12,196 are found somewhere else, nearly all because the
+  script has a line that differs by a few letters (61 before ADR-0040).
 - **Not covered here:** bubbles that break in the middle of a sentence, a
   renamed hero and the Vietnamese itself are tested on invented lines only.
 
 The test fails if clean, ocr, cold or jump ever match a wrong place, if clean
-or ocr fall under 99 % right, if early is wrong more than 1.5 % of the time, or
-if a search takes 50 ms. It needs the personal script, so it is ignored by default, and it prints **counts
-and sentence ids only**. It takes about half a minute:
+or ocr fall under 99 % right, if early is wrong more than 1.5 % of the time, if
+reworded is under 75 % right or over 0.1 % wrong, if over 1 % of the lines that are not
+there are found, or if a search takes 50 ms. It needs the personal script, so it is ignored by default, and it prints **counts
+and sentence ids only**. It takes about a minute:
 
 ```
-cargo test --release --manifest-path backend/Cargo.toml -p blue-codex-core --test whole_script -- --ignored --nocapture
+cargo test --release --manifest-path backend/Cargo.toml -p blue-codex-core --test whole_script -- --ignored --nocapture --test-threads=1
 ```
