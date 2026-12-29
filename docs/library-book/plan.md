@@ -118,17 +118,20 @@ does both, where the prototype keeps two.
 ```mermaid
 stateDiagram-v2
   [*] --> Opening: the app starts
-  Opening --> Stamps: scroll, or a key
-  Stamps --> Opening: back past the first stamps
-  Stamps --> Stamps: scroll, keys, the page's edge
-  Stamps --> Game: click a stamp, it grows into the cover
-  Game --> Stamps: All games or Esc, the cover shrinks into its stamp
-  Game --> Game: scroll, next or previous game
-  Game --> Brief: people, words, story, notes
+  Opening --> Stamps: scroll
+  Stamps --> Opening: scroll back
+  Stamps --> Stamps: scroll
+  Stamps --> Game: click a stamp
+  Game --> Stamps: All games
+  Game --> Game: scroll
+  Game --> Brief: a link
   Brief --> Game: the door
   Game --> Playing: Play
   Playing --> Game: Leave
 ```
+
+Keys and the page's edges do the same as scrolling. The clicked stamp grows into the big cover while
+the page turns, and shrinks back into its place on the way home.
 
 **Addresses.** `/` is the opening and the stamps, `/games/<id>` is a game's page in the book, and
 the Brief page moves to `/games/<id>/brief`. Because a game keeps its own address, Leave from Play
