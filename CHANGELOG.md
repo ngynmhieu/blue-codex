@@ -3,7 +3,7 @@
 What is new in each version. A version's part stands on its release page on GitHub, so
 write it for the player: short lines, no technical words.
 
-## Next
+## 0.3.1
 
 - A new version now lies in the Library as a gold ribbon on the open book. Press its seal to update.
 
