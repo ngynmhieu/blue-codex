@@ -250,7 +250,8 @@ nothing is written before Save.
     most once per frame. The
     crop box always stays inside the poster; ×1 is the largest 3:4 box that
     fits.
-  - Settings: Pixel size Fine/Bold (3 or 4 screen px per cell), Gold amount
+  - Settings: Pixel size Fine/Bold (3 or 4 screen px per cell; since ADR-0042 it changes only
+    this preview, the Library and the game's page draw with cells of their own), Gold amount
     0–15%, Brightness −25..25 (−0.25..0.25), Contrast 0.8–2.0, Edge detail
     0–1.5 (narrower than what the backend accepts). The preview redraws live.
     The sliders use `accent-color: var(--lapis)` (gold is not spent on

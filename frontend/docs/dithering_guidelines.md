@@ -124,7 +124,7 @@ back to the centre. Focus is watched on the nearest link, button or
 `[tabindex]` around the canvas, else its parent.
 A `tabindex="-1"` box does not count: the app's scroll area is one, and it is
 focused from code after every navigation, which would leave the Library
-art's Lantern on with no pointer near.
+wide cover's Lantern (on a game's page) on with no pointer near.
 A canvas with neither flag is drawn once, again when its box is resized, and
 again whenever its `scene` prop changes (so a new selection shows even under
 reduced motion). It is laid out again when `cellPx`, `fit` or the display
@@ -149,7 +149,7 @@ stateDiagram-v2
   Running --> [*]: last canvas unregistered
 ```
 
-- **Live art** (the Library, covers, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, the factory `codexLogo(parts)` for the brand mark ("The logo" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (any whole number of device pixels per cell, and it may change: 3 or 4 for a cover, 1 or 2 for the small logo, whatever `nightStage` says for the Library), `fit` (`'inside'` keeps the cells within the box; `'cover'` reaches every edge and may overhang, so the box must clip), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
+- **Live art** (the Library, covers, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, the factory `codexLogo(parts)` for the brand mark ("The logo" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (any whole number of device pixels per cell, and it may change: 2 for a cover, 1 or 2 for the small logo, whatever `nightStage` says for the Library), `fit` (`'inside'` keeps the cells within the box; `'cover'` reaches every edge and may overhang, so the box must clip), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
 - **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`, idles when nothing needs a draw); the palette is read from the tokens by `palette.ts`. When a canvas redraws is in "The engine" above.
 - **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with, and `wideCover(map, gold)(top)` draws a band of it across a whole window: smoothed, because it is much enlarged, and fading into the night at its foot (`intoNight`).
 - **Big marks:** `numeral.ts` draws a chapter's Roman numeral (or a diamond) as a lamp. `letters(text)` draws the glyphs once and says which cells are inside; `lamp(shape, level)` gives them dim lapis (L about 0.2) or, from the foot up to `level`, gold (L about 0.9, with a soft edge). Cells outside the letters stay 0, so nothing around the mark ever lights.
@@ -329,7 +329,8 @@ plateau, step 3 above) gets no gold. The map is read with nearest sampling. The 
 round) where `L < 0.82`: it lifts the dark and lapis parts and never touches
 the gold.
 
-**Cells:** Fine = 3 screen px per cell, Bold = 4 (`coverCellPx`, the
+**Cells:** the pixel setting, Fine = 3 screen px per cell, Bold = 4, shows only in the editor's
+preview since ADR-0042 (`coverCellPx`, the
 `cellPx` of DitherCanvas).
 
 ```mermaid
@@ -339,7 +340,7 @@ flowchart LR
   R -->|toLightMap: grey, unsharp,<br/>auto levels, contrast/brightness| M[light map<br/>76,800 bytes]
   M -->|Save: set_cover| S[(cover.bin + cover.json)]
   S -->|get_cover| M2[light map]
-  M2 -->|lightMapScene: gold cut,<br/>tone map, lantern| D[DitherCanvas<br/>fine 3 px / bold 4 px]
+  M2 -->|gold cut, tone map| D[DitherCanvas<br/>Library night, small cover, wide cover]
 ```
 
 ## 7. Don'ts

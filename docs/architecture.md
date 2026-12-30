@@ -316,8 +316,8 @@ drops a poster, crops it to 3:4 and tunes the look with a live dithered
 preview. The conversion runs in the frontend (`shared/dither/convert.ts`);
 only the 240×320 light map and its settings go to Rust, on Save
 (`set_cover`). The poster itself is never stored. The Library and the game's
-page fetch the map (`get_cover`) and dither it live with a lantern
-(`shared/dither/lightmap.ts`); details in the
+page fetch the map (`get_cover`) and dither it live (`shared/dither/lightmap.ts`),
+with a lantern on the game's page; details in the
 [library module doc](../frontend/docs/modules/library.md#covers).
 
 **Translate ahead (planned, ADR-0020, ADR-0021).** Hieu opens the game page
