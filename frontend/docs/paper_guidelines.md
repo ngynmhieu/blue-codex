@@ -35,7 +35,8 @@ page moves it shows the second, and the sharp words are hidden.
 - **Anything that is not words** (a picture, a frame, a plus) goes into a `PaperArt` that fills a
   positioned box: `<span class="box"><PaperArt draw={…} /></span>`. `draw(g, w, h)` draws in grey
   (`grey(0…255)`, blank paper is `PAPER`) into a box of `w` × `h` cells. A new `draw` function paints
-  only that box again. A background, border or image in CSS is **not** in the picture.
+  only that box again, so small movement is cheap: a stamp lifts this way. Do not change an attribute or a word on the
+  page for each frame; that paints all of it. A background, border or image in CSS is **not** in the picture.
 - **Focus** on paper is a ring of ink, because gold does not show on it.
 - **No scaling or turning in CSS** around a `Paper`: give it its size on the screen and the
   size of its cells.
@@ -45,7 +46,8 @@ page moves it shows the second, and the sharp words are hidden.
 The browser rounds. It moves words that it draws to whole pixels, which are whole cells here, up to
 1 px away. So `paint.ts` writes each line four times as large on a sheet of its own, and lays that
 sheet, made smaller, on the exact place. The height of the letters is measured at the size they
-have on the screen, where the browser rounds it too.
+have on the screen, where the browser rounds it too, and the line they stand on is put on a whole pixel of the
+screen, as the browser does.
 
 A picture is painted when the fonts of its words are there, and again if one arrives late. Pages
 wait in a queue, one for each frame, so a new page does not stop one in motion.

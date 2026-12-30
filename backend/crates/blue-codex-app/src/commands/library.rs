@@ -2,7 +2,7 @@
 //! The Brief is read-only (ADR-0019); a game's cover can be set and removed. Errors are sentences the UI shows as is.
 
 use crate::state::AppState;
-use blue_codex_core::library::{Brief, CoverSettings, GameSummary};
+use blue_codex_core::library::{Brief, CoverSettings, GameSummary, OpeningLine};
 use serde::Serialize;
 use tauri::State;
 
@@ -12,12 +12,15 @@ pub struct GameList {
     /// put a game.
     pub dir: String,
     pub games: Vec<GameSummary>,
+    /// The line on the opening pages of the book; none if no game names one.
+    pub opening: Option<OpeningLine>,
 }
 
-/// Every game in the games folder, by title, with the size of its Brief.
+/// Every game in the games folder, by title, with the size of its Brief, and the
+/// opening line.
 #[tauri::command]
 pub fn list_games(state: State<'_, AppState>) -> GameList {
-    GameList { dir: state.library.dir().display().to_string(), games: state.library.list() }
+    GameList { dir: state.library.dir().display().to_string(), games: state.library.list(), opening: state.library.opening_line() }
 }
 
 /// One game's whole Brief: game card, cast, glossary and story.

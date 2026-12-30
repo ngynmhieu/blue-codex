@@ -1,44 +1,97 @@
 <script lang="ts">
   /**
-   * Development only (`npm run book`): the drawn book by itself, with invented pages. The
-   * slider turns a page by hand, "Measure" turns twenty and says how smooth that was.
+   * Development only (`npm run book`): the drawn book by itself, with invented games
+   * or the ones of this computer. The slider turns a page by hand, "Measure" turns twenty and says how smooth that was.
    */
   import { onMount } from 'svelte';
-  import { PaperArt, grey, type DrawArt } from '$lib/shared/paper';
+  import { errorText } from '$lib/shared/api';
+  import { getCover, listGames, type GameList } from '../api';
+  import { createAdding } from '../book/adding.svelte';
+  import { createCovers } from '../book/covers.svelte';
+  import { INVENTED_LINE, inventedCover, inventedGames } from '../book/invented';
+  import { album, bookShape, firstOn, gridFor, spreadOf, spreadsFor, type Area } from '../book/layout';
+  import { shortNames } from '../book/names';
   import Book from '../widgets/Book.svelte';
-  import type { Side } from '../book/stage';
+  import OpeningPage from '../widgets/OpeningPage.svelte';
+  import StampPage, { type Shelf } from '../widgets/StampPage.svelte';
 
-  const SPREADS = 6;
-  const OPENING: Record<Side, string[]> = {
-    L: ['Who speaks, and to whom;', 'the names that never change;', 'the words a knight would use', 'to a princess, or a friend.'],
-    R: ['Every line, read ahead,', 'Từng câu thoại, dịch sẵn,', 'shown under the picture', 'like subtitles, as you play.'],
-  };
-  const NAMES = ['The Long Thaw', 'Lanterns over Hollow Bay', "The Clockmaker's Winter", 'Moon over Arden', 'The Ninth Blade', 'Blue Giant'];
+  const HOW_MANY = [0, 1, 3, 11, 23, 24, 25, 300];
+  /** How long the stamp of a new game stays lifted. */
+  const SHOWN_MS = 1600;
 
   let at = $state(0);
+  let area = $state.raw<Area>({ width: 0, height: 0, cell: 1 });
   let book: Book;
   let result = $state('');
   let busy = $state(false);
 
-  /** A stand-in for a cover, until the stamps are built: a moon over hills. */
-  const moon =
-    (n: number): DrawArt =>
-    (g, w, h) => {
-      g.fillStyle = grey(20);
-      g.fillRect(0, 0, w, h);
-      const glow = g.createRadialGradient(w * 0.6, h * 0.3, w * 0.12, w * 0.6, h * 0.3, w * 0.8);
-      glow.addColorStop(0, grey(110));
-      glow.addColorStop(1, grey(20));
-      g.fillStyle = glow;
-      g.fillRect(4, 4, w - 8, h - 8);
-      g.fillStyle = grey(8);
-      g.beginPath();
-      g.moveTo(4, h - 4);
-      for (let x = 4; x <= w - 4; x += 4) g.lineTo(x, h * (0.68 + 0.08 * Math.sin(x / 11 + n * 2)));
-      g.lineTo(w - 4, h - 4);
-      g.fill();
-    };
-  const covers = NAMES.map((_, n) => moon(n));
+  /** A number of invented games, or the games of this computer. */
+  let choice = $state('25');
+  let own = $state.raw<GameList | null>(null);
+  const games = $derived(choice === 'own' ? (own?.games ?? []) : inventedGames(Number(choice)));
+
+  const covers = createCovers((id) => (id.startsWith('invented-') ? inventedCover(id) : getCover(id)));
+  let shown = $state<string | null>(null);
+  const adding = createAdding(async (id) => {
+    await loadOwn();
+    const n = games.findIndex((g) => g.id === id);
+    if (n < 0) return;
+    at = spreadOf(n, grid);
+    shown = id;
+    setTimeout(() => (shown = null), SHOWN_MS);
+  });
+
+  async function loadOwn() {
+    try {
+      own = await listGames();
+      choice = 'own';
+    } catch (e) {
+      result = errorText(e);
+    }
+  }
+  function choose() {
+    result = '';
+    if (choice === 'own') void loadOwn();
+    at = Math.min(at, 1);
+  }
+
+  const shape = $derived(bookShape(area, 1));
+  const things = $derived(games.length + 1);
+  const grid = $derived(gridFor(things, shape));
+  const spreads = $derived(spreadsFor(things, grid));
+  /** The app's text size and its heading size. */
+  let sizes = $state.raw<[number, number]>([22, 40]);
+  const page = $derived(album(shape, grid, area.cell, sizes));
+  let ruler = $state.raw<((text: string) => number) | null>(null);
+  const names = $derived(shortNames(games.map((g) => g.title), page.name, ruler ?? (() => 0)));
+  const shelf = $derived<Shelf>({ games, names, grid, album: page, cell: area.cell, covers, adding, shown });
+
+  // The open spread first, then its neighbours.
+  const here = $derived(Math.round(at));
+  $effect(() => {
+    if (!area.width) return;
+    const on = (n: number) => (n < 1 ? [] : games.slice(firstOn(n, 'L', grid), firstOn(n + 1, 'L', grid)));
+    covers.want([here, here + 1, here - 1].flatMap(on));
+  });
+
+  onMount(() => {
+    const style = getComputedStyle(document.documentElement);
+    const px = (token: string) => parseFloat(style.getPropertyValue(token)) || 22;
+    sizes = [px('--text'), px('--text-head')];
+    const font = `700 ${sizes[0]}px ${style.getPropertyValue('--font')}`;
+    const g = document.createElement('canvas').getContext('2d');
+    void document.fonts?.load(font, 'aế').finally(() => {
+      if (!g) return;
+      g.font = font;
+      ruler = (text) => g.measureText(text).width;
+    });
+    return covers.stop;
+  });
+
+  // An invented game has no page to go to.
+  function stay(e: MouseEvent) {
+    if (choice !== 'own' && (e.target as Element).closest('a')) e.preventDefault();
+  }
 
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
   /** Goes to `to` in `ms`, and returns the time between each two frames. */
@@ -66,13 +119,16 @@
     const long: number[] = [];
     const watch = new PerformanceObserver((list) => long.push(...list.getEntries().map((e) => e.duration)));
     watch.observe({ type: 'longtask' });
+    // To and fro between the first spreads of stamps.
+    const last = Math.min(5, spreads - 1) - 1;
+    const stop = (n: number) => 1 + last - Math.abs((n % (2 * last)) - last);
     at = 1;
     await wait(1500);
     long.length = 0;
     const gaps: number[] = [];
     let first = 0;
     for (let n = 0; n < 20; n++) {
-      gaps.push(...(await turn(1 + ((n + 1) % 8 < 5 ? (n + 1) % 8 : 8 - ((n + 1) % 8)), 900)));
+      gaps.push(...(await turn(stop(n + 1), 900)));
       await wait(250);
       if (n === 9) first = book.numbers().bytes;
     }
@@ -98,7 +154,7 @@
 
   // tools/book/check.mjs works the page through this.
   onMount(() => {
-    Object.assign(window, { devBook: { open: (n: number) => (at = n), pictures: () => book.numbers().pages } });
+    Object.assign(window, { devBook: { open: (n: number) => (at = n), games: (n: string) => (choice = n), pictures: () => book.numbers().pages } });
   });
 
   let card: WEBGL_lose_context | null = null;
@@ -108,28 +164,24 @@
   }
 </script>
 
-<div class="room">
-  <Book bind:this={book} {at} spreads={SPREADS}>
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="room" onclickcapture={stay}>
+  <Book bind:this={book} bind:area {at} {spreads}>
     {#snippet page(n, side)}
-      {#if n === 0}
-        <div class="lines">
-          {#each OPENING[side] as line, i (line)}<p class:gold={side === 'R' && i === 1}>{line}</p>{/each}
-        </div>
-      {:else}
-        <p class="count">{side === 'L' ? `Spread ${n}` : ''}</p>
-        <ul>
-          {#each NAMES as name, i (name)}
-            <li><span class="stamp"><PaperArt draw={covers[(i + n) % 6]} /></span>{name}</li>
-          {/each}
-        </ul>
-        <p class="long quiet">Từng câu thoại, dịch sẵn: a long line of words that has to go on in a second row, to see that it breaks at the same place in both.</p>
-      {/if}
+      {#if n === 0}<OpeningPage {side} line={choice === 'own' ? (own?.opening ?? null) : games.length ? INVENTED_LINE : null} />{:else}<StampPage {shelf} spread={n} {side} />{/if}
     {/snippet}
   </Book>
 </div>
 <div class="tools">
-  <label>Turn <input type="range" min="0" max={SPREADS - 1} step="0.001" bind:value={at} /></label>
-  <button class="bc-link" onclick={measure} disabled={busy}>Measure</button>
+  <label>Turn <input type="range" min="0" max={spreads - 1} step="0.001" bind:value={at} /></label>
+  <label>
+    Games
+    <select bind:value={choice} onchange={choose}>
+      {#each HOW_MANY as n (n)}<option value={String(n)}>{n}</option>{/each}
+      <option value="own">yours</option>
+    </select>
+  </label>
+  <button class="bc-link" onclick={measure} disabled={busy || spreads < 3}>Measure</button>
   <button class="bc-link" onclick={lose}>Lose the graphics card</button>
   <button class="bc-link" onclick={() => card?.restoreContext()}>Give it back</button>
 </div>
@@ -137,14 +189,8 @@
 
 <style>
   .room { height: calc(100vh - var(--titlebar-h) - 48px); }
-  .lines { container-type: inline-size; padding: 11.5% 12%; }
-  .lines p { font-size: round(8.15cqw, 1px); line-height: 1.35; white-space: nowrap; }
-  p { margin: 0; }
-  .count { padding: 60px 8% 0; height: 90px; }
-  ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 4%; margin: 0; padding: 0 8%; list-style: none; text-align: center; }
-  .stamp { position: relative; display: block; height: 190px; aspect-ratio: 3 / 4; margin: 0 auto 8px; }
-  .long { padding: 20px 8%; }
-  .tools { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; height: 48px; box-sizing: border-box; display: flex; gap: var(--space-8); padding: var(--space-2) var(--space-6); background: var(--night-100); }
-  input { width: 320px; vertical-align: middle; accent-color: var(--lapis); }
+  .tools { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; height: 48px; box-sizing: border-box; display: flex; gap: var(--space-6); padding: var(--space-2) var(--space-6); white-space: nowrap; background: var(--night-100); }
+  select { background: var(--night-300); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; }
+  input { width: min(240px, 15vw); vertical-align: middle; accent-color: var(--lapis); }
   pre { position: fixed; z-index: 2; right: 0; bottom: 48px; margin: 0; padding: var(--space-4); background: var(--night-100); font: inherit; white-space: pre-line; }
 </style>

@@ -12,7 +12,18 @@
   import { createStage, pageKey, type Pages, type Side, type Stage } from '../book/stage';
   import { drawStill } from '../book/still';
 
-  let { at, spreads, page }: { at: number; spreads: number; page: Snippet<[number, Side]> } = $props();
+  let {
+    at,
+    spreads,
+    page,
+    area = $bindable({ width: 0, height: 0, cell: 1 }),
+  }: {
+    at: number;
+    spreads: number;
+    page: Snippet<[number, Side]>;
+    /** Told to the outside: the room that the book has. What stands on a page is worked out from it. */
+    area?: Area;
+  } = $props();
 
   /** The pixels of the screen that one dither cell takes. */
   const CELL_PX = 2;
@@ -24,7 +35,6 @@
   let box: HTMLDivElement;
   let moving: HTMLCanvasElement;
   let standing: HTMLCanvasElement;
-  let area = $state.raw<Area>({ width: 0, height: 0, cell: 1 });
   /** The graphics card does not draw: the still book shows. */
   let still = $state(false);
   let scaling = $state(1);

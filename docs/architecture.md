@@ -235,7 +235,7 @@ the game page, and Play sends each subtitle with its timings to the window.
 
 | Module | Command | Returns | What it does |
 |---|---|---|---|
-| library | `list_games` | `GameList` | The games folder path and each game with its Brief's counts (or the error reading it) |
+| library | `list_games` | `GameList` | The games folder path and each game with its Brief's counts (or the error reading it); the line for the opening of the book, or none |
 | library | `get_brief` | `Brief` | One game's card, cast, glossary and story, plus the cover's settings (or none) |
 | library | `get_cover` | `number[]` (76,800 bytes) | A game's cover light map, 240×320, one byte per pixel |
 | library | `set_cover` | nothing | Validates and stores a cover light map and its settings (atomic) |

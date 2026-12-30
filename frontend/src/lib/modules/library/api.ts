@@ -24,10 +24,20 @@ export interface GameSummary {
   cover: CoverSettings | null;
 }
 
+/** One line of a game for the opening pages of the book, in both languages. */
+export interface OpeningLine {
+  /** The game that it is from. */
+  title: string;
+  en: string;
+  vi: string;
+}
+
 export interface GameList {
   /** The games folder, shown when there are no games yet. */
   dir: string;
   games: GameSummary[];
+  /** Null when no game names a line (`opening_line` in its game.json). */
+  opening: OpeningLine | null;
 }
 
 export interface GameInfo {

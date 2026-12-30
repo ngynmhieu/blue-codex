@@ -416,3 +416,41 @@ flowchart LR
 - **When the graphics card is lost** the still book shows at once; when it is back the pages are sent to
   it again. With reduced motion a half-turned page is never shown and the stars stand still.
 - **Leaving the page** frees the pictures and the graphics card.
+
+### The pages of the book
+
+**The opening** (`widgets/OpeningPage.svelte`) has one line of the first game that names one
+([backend](../../../backend/docs/modules/library.md)): English on the left, Vietnamese in gold and the game's title
+on the right. Without such a line the paper is blank. A line of more than 110 letters gets smaller letters.
+
+**The stamps** (`widgets/StampPage.svelte`, one page; `widgets/Stamp.svelte`, one place). `book/layout.ts` says how many stand
+on a page and where: 2 large ones with up to 4 things ("Add a game" counts), then 2 × 2 to 3 × 2, and 4 × 3 in a large window.
+After the last game comes "Add a game", then empty places with a thin frame.
+
+| Place | Looks like | A screen reader says |
+|---|---|---|
+| A game | its cover as a stamp, without gold; its name on one line, cut with "…" | the whole name; "no Brief yet" if so |
+| Pointed at, or reached with Tab | 12 px higher and lit in its gold; with reduced motion only the gold | |
+| Cover not there yet | a blank stamp | |
+| No cover, or a broken one | the crest | |
+| Game cannot be read | "Cannot read" in a frame | "…, cannot be read" |
+| Add a game | a frame with a +; faint, with "Adding…", while it works | the same words |
+
+If two names would be cut to the same words, what follows the colon stands there (`book/names.ts`). A refusal to add a
+game stands at the top of the right page, in ink. `book/adding.svelte.ts` keeps it beside the pages, so turning one does not lose it.
+
+**The covers** (`book/covers.svelte.ts`):
+
+```mermaid
+flowchart LR
+  N["the open spread,<br/>then its neighbours"] --> Q["waiting"]
+  Q -->|"4 at a time"| G["getCover"]
+  G -->|"arrives"| P["two pictures in grey:<br/>quiet, and with gold"]
+  G -->|"fails"| C["the crest"]
+  P & C --> K["kept: the 96<br/>that were near last"]
+  K --> S["the stamp is painted again,<br/>only its own box"]
+  Q -.->|"you went on"| X["not fetched"]
+```
+
+`book/stamp.ts` draws the stamp: a dark mount, paper with a punched edge, and the cover, made smaller smoothly and
+dithered only at the end by the book. A cover set to Bold gets cells twice as large.

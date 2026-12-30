@@ -12,7 +12,8 @@ so it lives under `data/games/<game>/` (gitignored) and is never committed.
 ```
 data/games/<game>/
 ├─ game.json                 card (what the game is) + register (pronoun and tone rules);
-│                            optional hero_name: the hero's name in the script, if players can change it
+│                            optional hero_name: the hero's name in the script, if players can change it;
+│                            optional opening_line: one sentence for the Library's opening pages
 └─ knowledge/
    ├─ characters.json        Cast: description, arc notes, forms of address
    ├─ terms.json             Glossary: { en, vi, kind, note? }
@@ -22,6 +23,12 @@ data/games/<game>/
 
 `game.json`'s `source_document` names the script it was written from (a path
 from the repo root, under `data/source/`).
+
+**`opening_line`** is the id of one sentence in `translations/sentences.jsonl`, written as text:
+`"opening_line": "l0001.1"`. The Library's book will show that sentence on its opening pages, in English
+and Vietnamese, with the game's title. Choose it by hand, from the beginning of the story, so that
+it gives nothing away. With several games, the one with the oldest `created` day wins (`YYYY-MM-DD`). An id that is not
+there, or has no Vietnamese, shows nothing.
 
 ```mermaid
 flowchart LR

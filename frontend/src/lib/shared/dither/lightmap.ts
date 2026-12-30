@@ -36,7 +36,7 @@ function goldCut(map: Uint8Array, gold: number): number {
 }
 
 /** The tone map: `v < cut ? 0.49·v : 0.82 + 0.2·min(1, (v − cut) / (1 − cut))`, `cut` from `goldCut`. */
-function tones(map: Uint8Array, gold: number): Float64Array {
+export function tones(map: Uint8Array, gold: number): Float64Array {
   const cut = goldCut(map, gold);
   const span = Math.max(0.01, 1 - cut);
   return Float64Array.from(map, (byte) => {

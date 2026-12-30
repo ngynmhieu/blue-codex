@@ -2,8 +2,8 @@
 
 The Library page is too empty beside the book and around the list of games. The answer is that
 **the book is the page**: it fills the window, scrolling turns its pages, and the games are stamps
-stuck on them. This folder holds the clickable prototype and what was decided. **Nothing of it is
-in the app yet.** The plan for building it is [plan.md](plan.md).
+stuck on them. This folder holds the clickable prototype and what was decided. **It is being
+built; the app still shows the old Library.** The plan is [plan.md](plan.md).
 
 ## Look at it
 
@@ -36,6 +36,7 @@ word "Prototype" in the bar are not part of the design. Play and Add a game do n
 | One game on each page | Many on a page, "like when you're collecting stamps" |
 | A search box, then search written on the paper | **Left out.** Hieu wants a better idea first; do not build it |
 | "Your games" and thin lines above the stamps | Removed; only the number of games stays |
+| Lines about the app on the opening ("Every line, read ahead…") | **Meaningless to Hieu.** One famous line of the first translated game instead, in English and Vietnamese, with the game's title. The app reads it from the user's own game; the prototype keeps its old lines (2026-12-30) |
 | A game's page inside the book, with "Where you left off" | **Not built.** Only the landing page changes; a click on a stamp opens the game's page as it is today (2026-12-30) |
 
 Standing taste: calm motion in place, never particles; one font in three sizes; one gold thing on a

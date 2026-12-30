@@ -6,7 +6,7 @@
    */
   import { onMount, type Snippet } from 'svelte';
   import { setPaper } from './context';
-  import { cellsOf, createPainter, readLines, soon, type Box, type DrawArt, type PagePicture, type Painter } from './paint';
+  import { cellsOf, createPainter, readLines, soon, type Box, type DrawArt, type Line, type PagePicture, type Painter } from './paint';
 
   let {
     width,
@@ -30,13 +30,17 @@
   const arts = new Set<{ el: HTMLElement; draw: DrawArt }>();
   /** What waits to be painted: everything, or only these pieces of art. */
   let waiting: 'all' | Set<HTMLElement> | null = null;
+  /** The lines as they stood when all of it was painted; whatever moves one paints all of it. */
+  let lines: Line[] = [];
   let gone = false;
 
   function ask(what: 'all' | HTMLElement) {
     const idle = waiting === null;
     if (what === 'all' || waiting === 'all') waiting = 'all';
     else waiting = new Set(waiting).add(what);
-    if (idle) void fonts().then(() => soon(paint));
+    if (!idle) return;
+    if (what === 'all') void fonts().then(() => soon(paint));
+    else soon(paint);
   }
 
   /** The fonts of the words must be there first; without them the browser would take another. */
@@ -53,9 +57,10 @@
     const fresh = !painter;
     painter ??= createPainter(Math.round(width / cell), Math.round(height / cell), cell);
     if (!painter) return;
-    const lines = readLines(page);
+    const all = what === 'all' || fresh;
+    if (all) lines = readLines(page);
     const boxes = [...arts].map(({ el, draw }) => ({ el, draw, box: cellsOf(page, el, cell) }));
-    if (what === 'all' || fresh) {
+    if (all) {
       painter.paint(lines, boxes);
       onpaint(painter.picture);
       return;

@@ -148,8 +148,11 @@ All paths are under `frontend/src/`.
 | **New** | `lib/modules/library/book/shaders.ts`, `stage.ts` | the night landscape and the bent page, taken over from the prototype |
 | **New** | `lib/modules/library/book/still.ts` | the same open book as one still picture, drawn without WebGL |
 | **New** | `lib/modules/library/book/stamp.ts` | a stamp's punched edge and picture, and how it lifts |
-| **New** | `lib/modules/library/book/covers.ts` | loads covers near you, forgets those far away |
-| **New** | `lib/modules/library/widgets/` `Book`, `OpeningPages`, `StampPages`, `AddStamp` (`.svelte`) | the book and what stands on its pages |
+| **New** | `lib/modules/library/book/covers.svelte.ts` | loads covers near you, forgets those far away |
+| **New** | `lib/modules/library/book/names.ts`, `adding.svelte.ts` | names cut to fit under a stamp; adding a game (it lives beside the pages, so turning one does not lose it) |
+| **New** | `lib/modules/library/book/invented.ts` | development only: the invented games of `/dev/book` |
+| **New** | `backend/…/blue-codex-core/src/library/opening.rs` | finds the line for the opening in the user's own game |
+| **New** | `lib/modules/library/widgets/` `Book`, `OpeningPage`, `StampPage`, `Stamp` (`.svelte`) | the book and what stands on its pages |
 | **New** | `lib/modules/library/pages/BookPage.svelte` | loads the games, holds the book |
 | **New** | `lib/modules/library/pages/DevBookPage.svelte`, `routes/dev/book/+page.svelte` | development only, like the fake game: the book with invented games. `BookPage` is told where games and covers come from, so this page can hand it invented ones; the ribbon is put in by the route, as in the app |
 | **New** | `tools/book/check.mjs` (from the repo root) | takes the pictures and measures (part 4) |
@@ -157,7 +160,7 @@ All paths are under `frontend/src/`.
 | **Changed** | `lib/shared/dither/engine.ts` | may draw 60 times a second while a page turns, 30 otherwise |
 | **Changed** | `routes/+page.svelte` | shows `BookPage` in place of `LibraryPage` |
 | **Changed** | `lib/shared/styles/tokens.css` | names for the ink on paper, using colours that exist |
-| **Removed** in step 6 | `LibraryPage`, `CoverCard`, `AddGameCard` and their tests; `scenes/codexPage.ts`, `scenes/pageCard.ts`, `pageText.ts` and their tests | the old Library and drawings only it used; its lines of writing move to `OpeningPages`. `coverageToInk` in `pageText.ts` stays, moved to `scenes/math.ts`, because the setup window uses it (`openingCodex.ts`) |
+| **Removed** in step 6 | `LibraryPage`, `CoverCard`, `AddGameCard` and their tests; `scenes/codexPage.ts`, `scenes/pageCard.ts`, `pageText.ts` and their tests | the old Library and drawings only it used; its lines of writing go with them. `coverageToInk` in `pageText.ts` stays, moved to `scenes/math.ts`, because the setup window uses it (`openingCodex.ts`) |
 
 **Not touched:** `GamePage.svelte` and everything it shows, `CoverEditor.svelte`, `cover.svelte.ts`, the
 whole Play module, `ThresholdOverlay.svelte`, `+layout.svelte`.
@@ -175,13 +178,15 @@ reachable only at `/dev/book` in a development build. This is the same trick as 
 |---|---|---|---|---|
 | 1 ✓ | **Paper.** `shared/paper`, the ink tokens, `/dev/book` with one flat page | a page, sharp or in dots | a line is painted at the place the page reports; wrapped lines; Vietnamese letters; art in its box; a change repaints only its own box | new `frontend/docs/paper_guidelines.md` and its row in the map; styling (ink on paper) |
 | 2 ✓ | **The drawn book.** `gl.ts`, `shaders.ts`, `stage.ts`, `still.ts`, `engine.ts`, the start of `layout.ts` and `Book` | the book in the night; a slider turns a page; a button "lose the graphics card" | the engine's two speeds; picture lost and restored; no WebGL2 → still; everything freed at the end | **ADR-0042**; dithering guidelines: when WebGL, when `DitherCanvas` |
-| 3 | **Stamps.** `layout.ts`, `stamp.ts`, `covers.ts`, `StampPages`, `AddStamp` | 0, 1, 3, 11, 23, 24, 25 and 300 invented games | the table in part 2 as tests; long titles; a cover that is slow, missing or broken; unreadable game; add, busy, refused | library module doc: the stamps, a diagram of loading covers |
-| 4 | **Turning.** `turn.ts`, `Book`, `OpeningPages` | wheel, touchpad, keys, page edges, resizing | falls into place; one spread per swipe; keys; reduced motion; keeps its place when resized; focus goes only to the open spread | library doc: moving in the book; styling: the new motion "Page turn" |
+| 3 ✓ | **Stamps, and the line on the opening.** `layout.ts`, `stamp.ts`, `covers.svelte.ts`, `names.ts`, `adding.svelte.ts`, `Stamp`, `StampPage`, `OpeningPage`; in the backend `library/opening.rs` | 0, 1, 3, 11, 23, 24, 25 and 300 invented games | the table in part 2 as tests; long titles; a cover that is slow, missing or broken; unreadable game; add, busy, refused | library module doc: the stamps, a diagram of loading covers |
+| 4 | **Turning.** `turn.ts`, `Book` | wheel, touchpad, keys, page edges, resizing | falls into place; one spread per swipe; keys; reduced motion; keeps its place when resized; focus goes only to the open spread | library doc: moving in the book; styling: the new motion "Page turn" |
 | 5 | **The ribbon on paper** | the ribbon in `/dev/book`, all its states | the update's tests of today, on paper | update doc |
 | 6 | **The switch.** the route `/`, `BookPage`; the old Library is removed | the new Library in the app | a stamp opens the game's page; back from a game the book is open at its stamp; import then turn to the new stamp; failed load. The tests of a game's page and of Play pass **unchanged** | architecture, frontend guidelines, library, update, backend library (its diagrams name `LibraryPage`), dithering, styling, getting-started, "amended by 0042" in the list of decisions |
 | 7 | **Film and pictures.** `tools/readme`, README, `CHANGELOG.md` | the new README film | none, it is watched | `tools/readme/README.md`, the root README's texts under the film |
 
-✓ is built. After step 2 the work waits until Hieu has measured the page turn on the real computer.
+✓ is built. The page turn was measured on Hieu's computer after step 2 (2560 × 1392, 100 %):
+95 of 100 frames within 5.1 ms, the slowest 11.2 ms, no stop, at most 7.9 MB of pictures, nothing drawn at rest.
+All within the limits. After step 3 Hieu looks at the real covers as stamps.
 
 **Order.** 1 → 2 → 3 → 4 → 6 is one chain. 5 can come any time after 2, but before 6. 7 comes last.
 
@@ -226,7 +231,7 @@ Nothing on the left may disappear without a line here.
 |---|---|
 | Title "The codex that knows the story" | the same, in the sky of the opening |
 | "Your library" and "3 games · 2 with a Brief" | "Your library, 3 games", as in the prototype |
-| The Vietnamese line in gold on the opening | the same. It no longer writes itself again and again while you point at it; the page's light still follows the pointer |
+| Lines about the app on the opening, one of them in Vietnamese and gold | one real line of the first translated game, in both languages (see "The line on the opening"). The Vietnamese is gold. It no longer writes itself again and again while you point at it; the page's light still follows the pointer |
 | Status "Brief ready" | said no longer: it is the normal case, and details belong on the game's page (Hieu, 2026-12-30) |
 | Status "No Brief yet" | in the stamp's name for a screen reader. On the game's page the tabs count 0 and say "Nothing is written here yet", as today |
 | "39 people, 81 words" under a card | gone from the shelf; the tabs of a game's page have both counts, as today |
@@ -251,6 +256,22 @@ Nothing on the left may disappear without a line here.
 page. So nothing on a game's page moves, and nothing new is added to it. "Where you left off" was
 only in the prototype and is not built: nothing saves it today, and it would be a new thing on a page
 that should not change.
+
+### The line on the opening
+
+**Decision (Hieu, 2026-12-30):** no made-up words about the app. The opening shows one famous line of
+the first game that was translated: English on the left page in ink, Vietnamese on the right page in
+gold, and the game's title under it, so it is clear which game it is.
+
+- **The line never comes with the app,** because this repository is public. A game names one sentence of its
+  script in its `game.json`: `"opening_line": "<sentence id>"`. The app reads the words from that game's
+  translations on the user's computer.
+- **Chosen by hand, never at random,** so it cannot give away the story.
+- **Several games have one:** the first that was prepared (`created` in `game.json`) wins, then the title.
+- **No games, no line named, or the sentence has no Vietnamese: decision:** the two pages are blank paper.
+  The title in the sky and the book are enough, and an error has no place there.
+- **Long lines** wrap; above 110 letters the letters get smaller, so that the line stays on the page.
+- **While the update's ribbon is there** the Vietnamese is in ink.
 
 ### Number of games, names and covers
 
@@ -290,7 +311,7 @@ At 2560 × 1396 this gives:
   the same page number, because the number of stamps changes.
 - **Scaling:** a cell is always 2 real screen pixels, also at 125, 150 and 175 %. When the scaling
   changes (another monitor), everything is painted again, as today.
-- **The opening's four lines** have a size that follows the page (34 px at 1280, 68 px at 2560).
+- **The opening's line** has a size that follows the page (34 px at 1280, 68 px at 2560; smaller when it has more than 110 letters).
   They are part of the picture, not a fourth font size. In windows of 1700 px and wider they stay in
   dots, like the prototype; the words are still there for a screen reader.
 
@@ -306,7 +327,7 @@ At 2560 × 1396 this gives:
 - **Colours on paper** (contrast against the paper): ink `--night-000` 6.3 to 1; quiet ink
   `--field-700` 4.9 to 1. Orange `--warn` has 1.4 to 1, so a problem on paper is written in ink and
   starts with plain words. Gold is used only for the ribbon, with dark words on it, for a stamp's
-  picture, and for the one Vietnamese line of the opening, which Hieu approved and which carries no information.
+  picture, and for the one Vietnamese line of the opening, which Hieu approved; its English stands beside it in ink.
 - **One gold thing:** the Vietnamese line or the ribbon on the opening; the stamp you point at on
   the stamps.
 
@@ -353,8 +374,8 @@ At 2560 × 1396 this gives:
 ### A lifted stamp and its neighbours
 
 In the prototype a lifted stamp covers part of the name above it (visible in
-[stamps.jpg](stamps.jpg)). **Decision:** it grows by about 7 % instead of
-10 %, which is what fits between the name above and its own name below, so both stay readable. This is
+[stamps.jpg](stamps.jpg)). **Decision:** it grows by 12 pixels in
+height (4 to 6 %) instead of 10 %, which is what fits between the name above and its own name below, so both stay readable. This is
 the one place on the landing page where the look differs from the prototype on purpose, apart from the
 words lying exactly.
 
@@ -479,8 +500,8 @@ takes both pictures:
 - **Stamps and the book's edges** are at the same place, at most 1 cell (2 screen pixels) off.
 - **The rest is looked at,** side by side, against the short list of agreed differences: exact words and
   the lift.
-- **Words:** for every line on the page the script compares the painted baseline and left edge with
-  the page's own. At most 0.5 px apart, at 100 and 175 %.
+- **Words:** for every line on the page the script slides the shape of the drawn ink over the
+  shape of the sharp ink, sideways and up and down, and takes the best place. At most 0.5 px apart, at 100 and 175 %.
 - **Without WebGL2** and **after a lost graphics card** it takes the opening and the stamps once more:
   all words readable, all buttons there.
 

@@ -15,7 +15,7 @@ A game is a folder `games/<id>/` under `%APPDATA%\dev.hieu.bluecodex\`
 
 ```
 games/<id>/
-├─ game.json                 title, card, register, created, source_document, hero_name, brief_by
+├─ game.json                 title, card, register, created, source_document, hero_name, brief_by, opening_line
 ├─ knowledge/
 │  ├─ characters.json        { characters: [ { name, aliases, description, arc[], addresses[] } ] }
 │  ├─ terms.json             { terms: [ { en, vi, kind?, note? } ] }
@@ -42,13 +42,34 @@ sequenceDiagram
   C->>G: list()
   G->>F: each folder with game.json → read its Brief, count
   G-->>C: GameSummary[] (by title; broken ones carry error)
-  C-->>L: { dir, games }
+  C->>G: opening_line()
+  C-->>L: { dir, games, opening }
   L->>B: user clicks Open Brief → /games/<id>
   B->>C: invoke("get_brief", { id })
   C->>G: brief(id)
   G->>F: game.json + knowledge/*.json + cover.json (settings, if valid)
   G-->>B: Brief { game, characters, terms, chapters, cover } or an error sentence
 ```
+
+## The line on the opening pages
+
+The Library's book opens with one line of a game, in English and Vietnamese
+([plan](../../../docs/library-book/plan.md), "The line on the opening"; so far only `/dev/book` shows it). `game.json` names the
+sentence with `"opening_line": "<sentence id>"`; `opening.rs` finds its `en` and `vi` in the game's
+`translations/sentences.jsonl`. `list_games` returns it as `opening: { title, en, vi }`, or `null`.
+
+```mermaid
+flowchart LR
+  A["all games with an opening_line"] --> B["oldest created first,<br/>then by title,<br/>no day last"]
+  B --> C{"sentence there,<br/>with both languages?"}
+  C -->|yes| D["title, en, vi"]
+  C -->|no| E["next game"]
+  E --> C
+  E -->|none left| F["null: the pages stay blank"]
+```
+
+It is read apart from the Brief: a wrong `opening_line` never makes the game unreadable, and is no error
+in the app. The hero's name is the script's own, not one that the player chose.
 
 ## The cover
 
@@ -147,6 +168,7 @@ sequenceDiagram
 blue-codex-core/src/library/         (logic, no Tauri)
 ├─ mod.rs        games_dir(app_data_dir), is_game_id, GameLibrary { list, brief }
 ├─ import.rs     GameLibrary { import }: checks, copy to .import-<id>, rename
+├─ opening.rs   OpeningLine, GameLibrary { opening_line }
 ├─ cover.rs      CoverSettings, COVER_W/COVER_H, GameLibrary { cover_settings,
 │                get_cover, set_cover, remove_cover }: validation + atomic files
 └─ brief.rs      the file shapes: GameInfo, Character, ArcNote, Address, Term,
@@ -154,7 +176,7 @@ blue-codex-core/src/library/         (logic, no Tauri)
                  Brief and GameSummary carry `cover`)
 
 blue-codex-app/src/commands/library.rs   (Tauri layer)
-                 list_games → GameList { dir, games }, get_brief(id) → Brief,
+                 list_games → GameList { dir, games, opening }, get_brief(id) → Brief,
                  get_cover(id) → bytes, set_cover(id, data, settings),
                  remove_cover(id), import_game(source) → new game id
 ```

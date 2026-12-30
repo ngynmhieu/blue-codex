@@ -29,6 +29,8 @@ Today's opening image, a sixth of that size, already takes about 21 ms a picture
 - **Only the open spread and its two neighbours exist,** so the memory does not grow with the
   number of games.
 - **A game's page and Play stay as they are** (Hieu).
+- **The opening shows one line of the user's own first game,** named by its id in that game's
+  `game.json` (`opening_line`) and read when the app runs: no game's text is in this public repository.
 - **The update's ribbon** is drawn on the paper it lies on, no longer on a layer of its own.
 
 ## Alternatives considered

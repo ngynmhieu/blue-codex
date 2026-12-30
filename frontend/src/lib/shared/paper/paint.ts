@@ -60,6 +60,7 @@ function ascent({ fontWeight, fontSize, fontFamily }: CSSStyleDeclaration): numb
 export function readLines(page: HTMLElement): Line[] {
   const { left, top } = page.getBoundingClientRect();
   const lines: Line[] = [];
+  const scaling = window.devicePixelRatio || 1;
   const walk = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let node = walk.nextNode(); node; node = walk.nextNode()) {
@@ -79,7 +80,10 @@ export function readLines(page: HTMLElement): Line[] {
       if (blank && !r?.width) continue;
       if (r && (!line || Math.abs(r.top - top - line.top) > r.height / 2)) {
         if (blank) continue;
-        line = { text: '', x: r.left - left, top: r.top - top, height: r.height, ascent: ascent(style), font, tone };
+        // The browser puts the letters on a whole pixel of the screen.
+        const up = ascent(style);
+        const stands = Math.round((r.top + up) * scaling) / scaling;
+        line = { text: '', x: r.left - left, top: r.top - top, height: r.height, ascent: stands - r.top, font, tone };
         lines.push(line);
       }
       if (line) line.text += blank ? ' ' : text[i];

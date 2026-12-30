@@ -12,7 +12,7 @@ import { NO_TEXT, codexPage, rasterizePageText } from '$lib/shared/dither';
 import LibraryPage from './LibraryPage.svelte';
 
 const game = { id: 'fft', title: 'Final Fantasy Tactics', characters: 1, terms: 1, scenes: 1, error: null, cover: null };
-const list = (games: GameList['games']): GameList => ({ dir: 'C:/games', games });
+const list = (games: GameList['games']): GameList => ({ dir: 'C:/games', games, opening: null });
 const raster = vi.mocked(rasterizePageText);
 const scene = vi.mocked(codexPage);
 
