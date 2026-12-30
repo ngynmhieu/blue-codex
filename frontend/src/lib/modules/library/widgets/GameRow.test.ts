@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('../api', () => ({ getCover: vi.fn(), pickGameFolder: vi.fn(), importGame: vi.fn() }));
 
 import { getCover, pickGameFolder, importGame, type GameSummary } from '../api';
+import { work } from '$lib/shared/work.svelte';
 import GameRow from './GameRow.svelte';
 
 const get = vi.mocked(getCover);
@@ -58,6 +59,17 @@ describe('GameRow covers', () => {
     await rerender({ ...props, chosen: 'reef' });
     expect(seen.at(-1)).toBe('The Glass Reef');
     delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  });
+
+  it('takes the focus along when another game is chosen from a focused cover', async () => {
+    const { rerender, props } = row();
+    cover('Lanterns over Hollow Bay').focus();
+    await rerender({ ...props, chosen: 'reef' });
+    expect(document.activeElement).toBe(cover('The Glass Reef'));
+    // Focus that is elsewhere stays there.
+    plus().focus();
+    await rerender({ ...props, chosen: 'bay' });
+    expect(document.activeElement).toBe(plus());
   });
 
   it('turns a wheel notch into a sideways scroll that goes no further', () => {
@@ -192,11 +204,14 @@ describe('GameRow add', () => {
     const { props } = row();
     await fireEvent.click(plus());
     await waitFor(() => expect(plus().getAttribute('aria-busy')).toBe('true'));
+    // The update waits for this.
+    expect(work.running).toBe(1);
     await fireEvent.click(plus());
     expect(pick).toHaveBeenCalledTimes(1);
     finish('reef');
     await waitFor(() => expect(props.onadded).toHaveBeenCalledTimes(1));
     expect(plus().getAttribute('aria-busy')).toBe('false');
+    expect(work.running).toBe(0);
   });
 
   it('shows the newest reason, the failed reload or the refusal', async () => {

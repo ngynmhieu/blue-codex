@@ -8,6 +8,7 @@
    */
   import { onMount, tick } from 'svelte';
   import { DitherCanvas, nightStage, reducedMotion } from '$lib/shared/dither';
+  import { work } from '$lib/shared/work.svelte';
   import { forget, install, running, start } from '../progress.svelte';
   import { isPostponed, newerVersion, postpone } from '../offer';
   import { cometScene, rest, type Look } from '../widgets/comet';
@@ -55,9 +56,10 @@
   const head = $derived({ x: stage.head.x * stage.cell, y: stage.head.y * stage.cell });
   const picture = $derived(stage.left * stage.cell);
 
-  // Downloaded: say so, fly off, install. Leaving the page stops the timers.
+  // Downloaded: say so, fly off, install. Leaving the page stops the timers, and so does
+  // work that closing would cut off; they start again when it is done.
   $effect(() => {
-    if (running.step !== 'ready') {
+    if (running.step !== 'ready' || work.running > 0) {
       end = 'saying';
       return;
     }

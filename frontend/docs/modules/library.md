@@ -72,7 +72,8 @@ head. The comet uses the same, so both layers line up.
   down while pressed.
 - `widgets/GameRow.svelte`: a `SmallCover` per game (without gold; the chosen one bright, with a
   gold line under it) in a box of 39 % of the window's width that scrolls sideways, by the wheel
-  too, without a scroll bar; the chosen one is brought into view. **+** (Add a game) stands
+  too, without a scroll bar; the chosen one is brought into view, and takes the focus if a cover
+  had it. **+** (Add a game) stands
   outside it. It opens the folder picker (`pickGameFolder`), imports (`importGame`) and hands the
   new id to the page, which reloads the list and shows the new game. A refusal shows its sentence
   under the row (for example 'A game called "reef" is already in your library.'). The copy itself

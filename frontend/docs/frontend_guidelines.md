@@ -26,6 +26,7 @@ frontend/
 │     │                      (the page transition), fileDrop (and later global stores, status)
 │     ├─ shared/             business-agnostic: api helpers, styles, dither engine, generic ui
 │     │  ├─ api/             invoke/listen re-exports, errorText
+│     │  ├─ work.svelte.ts   work that closing the app would cut off (an update waits for it)
 │     │  ├─ dither/          the live art engine: DitherCanvas, engine (one loop), bayer, palette,
 │     │  │                   cells, nightStage
 │     │  │                   (the Library's measures), scenes/ (book, gem, crest,

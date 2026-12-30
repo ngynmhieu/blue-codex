@@ -7,6 +7,7 @@
    * or `problem`, whichever is newer.
    */
   import { errorText } from '$lib/shared/api';
+  import { work } from '$lib/shared/work.svelte';
   import { importGame, pickGameFolder, type GameSummary } from '../api';
   import SmallCover from './SmallCover.svelte';
 
@@ -40,12 +41,16 @@
     void chosen;
     void small;
     void games;
-    box?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    const cover = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    // The arrow keys choose from a focused cover too: the focus goes along.
+    if (cover && box?.contains(document.activeElement)) cover.focus({ preventScroll: true });
+    cover?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
 
   async function add() {
     if (busy) return;
     busy = true;
+    work.running++;
     try {
       const path = await pickGameFolder();
       if (path === null) return;
@@ -57,6 +62,7 @@
       problemIsNewer = false;
     } finally {
       busy = false;
+      work.running--;
     }
   }
 

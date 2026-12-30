@@ -195,6 +195,21 @@ describe('UpdateComet', () => {
     expect(api.installUpdate).toHaveBeenCalledTimes(1);
   });
 
+  it('waits while a game is being added', async () => {
+    vi.useFakeTimers();
+    const { work } = await import('$lib/shared/work.svelte');
+    await downloading();
+    done();
+    await pass(2000);
+    work.running = 1;
+    await pass(10_000);
+    expect(api.installUpdate).not.toHaveBeenCalled();
+    expect(look().state).toBe('working');
+    work.running = 0;
+    await pass(3000);
+    expect(api.installUpdate).toHaveBeenCalledTimes(1);
+  });
+
   it('comes back when the installing fails', async () => {
     vi.useFakeTimers();
     api.installUpdate.mockRejectedValue('the installer did not start');
