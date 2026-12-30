@@ -27,6 +27,7 @@ pub fn run() {
         .setup(|app| {
             app.manage(AppState::new(app_paths(&app.path().app_data_dir()?)));
             app.manage(commands::update::Found::default());
+            app.manage(commands::update::Ready::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -42,6 +43,7 @@ pub fn run() {
             commands::play::read_picture,
             commands::play::close_play,
             commands::update::check_update,
+            commands::update::download_update,
             commands::update::install_update,
             #[cfg(debug_assertions)]
             commands::play::open_fake_game,

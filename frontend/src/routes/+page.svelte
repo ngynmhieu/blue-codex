@@ -1,5 +1,8 @@
 <script lang="ts">
   import { LibraryPage } from '$lib/modules/library/pages';
+  import { UpdateComet } from '$lib/modules/update/pages';
 </script>
 
-<LibraryPage />
+<LibraryPage>
+  {#snippet notice()}<UpdateComet />{/snippet}
+</LibraryPage>
