@@ -9,6 +9,8 @@ use tauri::{AppHandle, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const ASK_FOR_AT_MOST: Duration = Duration::from_secs(15);
+/// The whole installer must come within this, however slow the line.
+const DOWNLOAD_FOR_AT_MOST: Duration = Duration::from_secs(30 * 60);
 
 /// The version that the last check found, for `download_update`.
 #[derive(Default)]
@@ -51,7 +53,9 @@ pub async fn check_update(app: AppHandle, found: State<'_, Found>) -> Result<Opt
 /// Downloads the version that was found and checks its signature. `progress` gets whole percents.
 #[tauri::command]
 pub async fn download_update(found: State<'_, Found>, ready: State<'_, Ready>, progress: Channel<u8>) -> Result<(), String> {
-    let update = found.get().ok_or("There is no new version.")?;
+    let mut update = found.get().ok_or("There is no new version.")?;
+    // The plugin would give the download the few seconds that asking has.
+    update.timeout = Some(DOWNLOAD_FOR_AT_MOST);
     let (mut have, mut told) = (0, None);
     let on_chunk = |more: usize, all: Option<u64>| {
         have += more as u64;

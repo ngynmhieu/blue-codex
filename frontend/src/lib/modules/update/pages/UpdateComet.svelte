@@ -216,7 +216,8 @@
   p { margin: 0; white-space: nowrap; }
   .said { color: var(--ink-muted); outline: none; }
   .said:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-  .problem { color: var(--warn); }
+  /* Pointed at for its reason. */
+  .problem { color: var(--warn); pointer-events: auto; }
   .choices { display: flex; gap: var(--space-6); pointer-events: auto; }
   .update { color: var(--gold); font-weight: 600; cursor: var(--pointer-sword, pointer); }
   .update:hover { color: var(--gold-bright); }
