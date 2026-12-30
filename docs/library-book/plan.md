@@ -157,7 +157,7 @@ All paths are under `frontend/src/`.
 | **Changed** | `lib/shared/dither/engine.ts` | may draw 60 times a second while a page turns, 30 otherwise |
 | **Changed** | `routes/+page.svelte` | shows `BookPage` in place of `LibraryPage` |
 | **Changed** | `lib/shared/styles/tokens.css` | names for the ink on paper, using colours that exist |
-| **Removed** in step 6 | `LibraryPage`, `CoverCard`, `AddGameCard` and their tests; `scenes/codexPage.ts`, `scenes/pageCard.ts`, `pageText.ts` and their tests | the old Library and drawings only it used; its lines of writing move to `OpeningPages` |
+| **Removed** in step 6 | `LibraryPage`, `CoverCard`, `AddGameCard` and their tests; `scenes/codexPage.ts`, `scenes/pageCard.ts`, `pageText.ts` and their tests | the old Library and drawings only it used; its lines of writing move to `OpeningPages`. `coverageToInk` in `pageText.ts` stays, moved to `scenes/math.ts`, because the setup window uses it (`openingCodex.ts`) |
 
 **Not touched:** `GamePage.svelte` and everything it shows, `CoverEditor.svelte`, `cover.svelte.ts`, the
 whole Play module, `ThresholdOverlay.svelte`, `+layout.svelte`.
