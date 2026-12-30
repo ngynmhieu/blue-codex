@@ -9,6 +9,8 @@ export interface CoverView {
   readonly map: { bytes: Uint8Array; gold: number } | null;
   /** True once the game's own cover has loaded (it then takes the lantern). */
   readonly own: boolean;
+  /** True while the cover is on its way: false once it is there, has failed, or there is none. */
+  readonly pending: boolean;
 }
 
 /**
@@ -18,7 +20,7 @@ export interface CoverView {
  * settings object changes (not on every render). New settings for the same game keep
  * the old cover on screen until the new map arrives. Until the first load, with no
  * cover, or when `getCover` fails, it shows `fallback()` (the crest by default). DitherCanvas reads
- * `cellPx` and `lantern` when it mounts, so key the canvas on `scene`.
+ * `lantern` only when it mounts, so a canvas with one is keyed on `scene`.
  */
 export function useCover(id: () => string, cover: () => CoverSettings | null, fallback: () => Scene = () => crest): CoverView {
   /** The loaded cover; scene and cell size change together. */
@@ -28,6 +30,8 @@ export function useCover(id: () => string, cover: () => CoverSettings | null, fa
   // does not run the effect (and fetch) again.
   const wantId = $derived(id());
   const wantCover = $derived(cover());
+  /** What the last finished fetch was for, loaded or failed; null while one is under way. */
+  let settled = $state.raw<{ id: string; settings: CoverSettings } | null>(null);
   /** The id the shown cover belongs to (not reactive: only the effect reads it). */
   let shownId: string | null = null;
 
@@ -37,10 +41,11 @@ export function useCover(id: () => string, cover: () => CoverSettings | null, fa
     // A new game, or no cover any more: drop the old picture now. New settings for the
     // same game (a reloaded Brief) keep it until the new map arrives, so nothing flashes.
     if (want !== shownId || !settings) shown = null;
+    settled = null;
     if (!settings) return;
     let live = true;
-    getCover(want).then(
-      (map) => {
+    getCover(want)
+      .then((map) => {
         if (!live) return;
         shown = {
           scene: lightMapScene(map, settings.gold),
@@ -48,12 +53,14 @@ export function useCover(id: () => string, cover: () => CoverSettings | null, fa
           map: { bytes: map, gold: settings.gold },
         };
         shownId = want;
-      },
-      () => {
+        settled = { id: want, settings };
+      })
+      .catch(() => {
         // A missing or unreadable cover file: show the fallback.
-        if (live) shown = null;
-      },
-    );
+        if (!live) return;
+        shown = null;
+        settled = { id: want, settings };
+      });
     return () => {
       live = false;
     };
@@ -71,6 +78,10 @@ export function useCover(id: () => string, cover: () => CoverSettings | null, fa
     },
     get own() {
       return shown !== null;
+    },
+    get pending() {
+      // Compared here, not set by the effect, so it is right as soon as the id or settings change.
+      return wantCover !== null && (settled?.id !== wantId || settled.settings !== wantCover);
     },
   };
 }

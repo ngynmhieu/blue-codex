@@ -11,6 +11,7 @@
   import PageShell from '$lib/shared/ui/PageShell.svelte';
   import { getBrief, removeCover, type Brief } from '../api';
   import { loadView, saveView } from '../settings';
+  import { splitTitle } from '../title';
   import CastSky from '../widgets/CastSky.svelte';
   import CoverEditor from '../widgets/CoverEditor.svelte';
   import Person from '../widgets/Person.svelte';
@@ -181,11 +182,7 @@
   });
   const nothing = $derived(q ? `Nothing matches “${query.trim()}”.` : 'Nothing is written here yet.');
 
-  /** "Final Fantasy Tactics: The Ivalice Chronicles" → the name, and its second half in smaller letters. */
-  const title = $derived.by(() => {
-    const [, name, rest] = /^(.+?)(?::| [-–—]) +(.+)$/.exec(brief?.game.title ?? '') ?? [];
-    return name ? { name, rest } : { name: brief?.game.title ?? '', rest: '' };
-  });
+  const title = $derived(splitTitle(brief?.game.title ?? ''));
   const written = $derived(
     brief?.game.brief_by && `Written by ${brief.game.brief_by}${brief.game.created ? `, ${brief.game.created}` : ''}.`,
   );
