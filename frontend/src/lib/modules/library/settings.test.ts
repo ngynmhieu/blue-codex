@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { loadView, saveView } from './settings';
+import { loadGame, loadView, saveGame, saveView } from './settings';
 
 const DEFAULTS = { top: 0.13, open: null };
 beforeEach(() => localStorage.clear());
@@ -16,4 +16,11 @@ it('falls back to defaults for anything damaged', () => {
     localStorage.setItem('blue-codex.library', text);
     expect(loadView('fft'), text).toEqual(DEFAULTS);
   }
+});
+
+it('keeps the game chosen last', () => {
+  expect(loadGame()).toBeNull();
+  saveGame('reef');
+  expect(loadGame()).toBe('reef');
+  expect(localStorage.getItem('blue-codex.library.game')).toBe('reef');
 });

@@ -30,3 +30,9 @@ export function loadView(game: string): GameView {
 export function saveView(game: string, change: Partial<GameView>) {
   localStorage.setItem(KEY, JSON.stringify({ ...all(), [game]: { ...loadView(game), ...change } }));
 }
+
+const GAME_KEY = 'blue-codex.library.game';
+
+/** The game the Library showed last, or null. It may be gone by now. */
+export const loadGame = (): string | null => localStorage.getItem(GAME_KEY);
+export const saveGame = (id: string) => localStorage.setItem(GAME_KEY, id);
