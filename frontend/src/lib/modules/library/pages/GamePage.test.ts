@@ -60,13 +60,16 @@ describe('GamePage', () => {
   it('has a door back to the Library, also when the game does not open', async () => {
     const { unmount } = render(GamePage, { id: 'fft' });
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.getByRole('link', { name: 'Library' })).toHaveAttribute('href', '/');
-    expect(screen.queryByText('Library')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Leave' })).toHaveAttribute('href', '/');
+    // The word is there to be shown when the door is pointed at, as in Play.
+    expect(screen.getByText('Leave')).not.toHaveClass('on');
+    await fireEvent.mouseEnter(screen.getByRole('link', { name: 'Leave' }));
+    expect(screen.getByText('Leave')).toHaveClass('on');
     unmount();
     invokeMock.mockRejectedValue('No such game.');
     render(GamePage, { id: 'gone' });
     await screen.findByRole('alert');
-    expect(screen.getByRole('link', { name: 'Library' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Leave' })).toBeInTheDocument();
   });
 
   it('keeps what the story changes about a person covered until asked', async () => {

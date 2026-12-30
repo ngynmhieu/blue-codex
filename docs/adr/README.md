@@ -60,3 +60,4 @@ boundary between modules, or reverses an earlier record.
 | [0038](0038-rules-protect-the-repository.md) | GitHub's rules protect `main`, the version tags and the releases | Accepted |
 | [0039](0039-subtitles-use-the-apps-font.md) | Subtitles use the app's font, and two lines look the same | Accepted; replaces the subtitles part of 0031 |
 | [0040](0040-lines-the-game-words-differently.md) | A long line may be worded a little differently than the script | Accepted; amends 0027 |
+| [0041](0041-speakers-titles-in-vietnamese.md) | Speakers' titles are shown in Vietnamese, their names are not | Accepted |

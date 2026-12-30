@@ -192,7 +192,7 @@
 </script>
 
 <main>
-  <div class="door"><DitherButton picture={door} label="Library" href="/" /></div>
+  <div class="door"><DitherButton picture={door} label="Leave" word href="/" /></div>
   {#if error}
     <PageShell><p class="error" role="alert">{error}</p></PageShell>
   {:else if brief}

@@ -145,7 +145,7 @@ flowchart TB
   it shows; drag the picture up or down (or focus it and use the arrow keys) to
   choose which. A game without a cover shows the crest without gold.
 - **The door** at the top left of the cover leads back to the
-  Library (`DitherButton`). It is there too while the game loads or cannot be opened.
+  Library (`DitherButton`). Pointed at, it opens and says "Leave", as in Play. It is there too while the game loads or cannot be opened.
 - **The title** is split at its first ": " or " - ": the name at 72 px, the rest under
   it at 40 px.
 - **Play** is filled in by the route ([play.md, Before playing](play.md#before-playing),

@@ -141,8 +141,8 @@ frontend guidelines, "App frame").
   Hieu turned down pictures made of many small parts, and a knob that looked like a clock.
 - **The door is the way back**, at the same place on both screens: from Play to the game's
   page, from there to the Library.
-- **In Play the word shows only when pointed at**, because the game comes first, in
-  the 22 px serif with a dark shadow. On a game's page the door has no word (Hieu).
+- **The word shows only when pointed at**, in the 22 px serif with a dark shadow, because
+  the game comes first. The door says "Leave" on both screens (Hieu).
 - **A panel stands beside the game, never over it** (the settings, what the app reads), on `--night-100`: a 40 px title,
   lapis labels, faint names of which the picked one is `--ink` with a gold diamond.
   No boxes, no `<select>`.

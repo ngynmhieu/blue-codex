@@ -44,10 +44,12 @@ struct Entry {
     vi: String,
 }
 
-/// Vietnamese by sentence id.
+/// Vietnamese by sentence id, and the speakers' titles.
 #[derive(Debug)]
 pub struct Translations {
     vi: HashMap<String, String>,
+    /// By the script's name without its number: "Head Cook" → "Bếp trưởng".
+    speakers: HashMap<String, String>,
 }
 
 /// What loading found. It holds ids only, so it is safe to show or log.
@@ -85,16 +87,39 @@ impl Translations {
         }
         report.translated = vi.len();
         report.missing = english.len() - vi.len();
-        Ok((Translations { vi }, report))
+        Ok((Translations { vi, speakers: HashMap::new() }, report))
+    }
+
+    /// Takes the names from the text of `speakers.json`: `{"Head Cook": "Bếp trưởng"}`.
+    pub fn with_speakers(mut self, text: &str) -> Result<Translations, String> {
+        self.speakers = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+            .map_err(|e| format!("The speakers' names are damaged at line {}, column {}.", e.line(), e.column()))?;
+        self.speakers.retain(|_, vi| !vi.trim().is_empty());
+        Ok(self)
+    }
+
+    /// The speaker as the subtitle names them: without the script's number, and in
+    /// Vietnamese if the game's text has it. Personal names have none and stay.
+    pub fn speaker<'a>(&'a self, name: &'a str) -> &'a str {
+        let name = name.split('(').next().unwrap_or_default().trim();
+        self.speakers.get(name).map_or(name, |vi| vi.trim())
     }
 
     /// A game with no translations yet is not an error: all are missing.
+    /// Without a file for the speakers their names stay as the script has them.
     pub fn load(game_dir: &Path, script: &Script) -> Result<(Translations, LoadReport), String> {
-        let path = game_dir.join("translations").join("sentences.jsonl");
-        match std::fs::read_to_string(&path) {
-            Ok(text) => Translations::parse(&text, script),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Translations::parse("", script),
-            Err(e) => Err(format!("Cannot read {}: {e}", path.display())),
+        let read = |file: &str| {
+            let path = game_dir.join("translations").join(file);
+            match std::fs::read_to_string(&path) {
+                Ok(text) => Ok(Some(text)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(format!("Cannot read {}: {e}", path.display())),
+            }
+        };
+        let (translations, report) = Translations::parse(&read("sentences.jsonl")?.unwrap_or_default(), script)?;
+        match read("speakers.json")? {
+            Some(names) => Ok((translations.with_speakers(&names)?, report)),
+            None => Ok((translations, report)),
         }
     }
 }
@@ -136,9 +161,8 @@ fn one(script: &Script, translations: &Translations, m: &Match, hero: Option<&He
         return Subtitle::NotTranslated { ids: missing };
     }
     let vi = found.iter().map(|id| translations.vi[id].as_str()).collect::<Vec<_>>().join(" ");
-    // The script numbers its guards; the game does not.
     let line = &script.lines[m.line];
-    let name = if line.plain { "" } else { line.speaker.split('(').next().unwrap_or_default().trim() };
+    let name = if line.plain { "" } else { translations.speaker(&line.speaker) };
     let yours = |text: &str| hero.map_or_else(|| text.to_string(), |h| h.apply(text));
     Subtitle::Show { speaker: yours(name), vi: yours(&vi) }
 }
@@ -180,6 +204,20 @@ mod tests {
         let (tr, report) = load(&[row("l0.0", "Halt!", "Đứng lại!"), row("l0.1", "Who goes there?", "Ai đó?")]);
         assert_eq!(show(&tr, "Halt! Who goes there?"), shown("Guard", "Đứng lại! Ai đó?"));
         assert_eq!((report.translated, report.missing), (2, 4));
+    }
+
+    #[test]
+    fn a_title_is_shown_in_vietnamese() {
+        let (tr, _) = load(&[row("l0.0", "Halt!", "Đứng lại!"), row("l1.0", "The soup is ready.", "Súp xong rồi.")]);
+        let tr = tr.with_speakers(r#"{"Guard": "Lính gác", "Cook": " "}"#).unwrap();
+        assert_eq!(show(&tr, "Halt!"), shown("Lính gác", "Đứng lại!"));
+        assert_eq!(show(&tr, "The soup is ready."), shown("Cook", "Súp xong rồi."));
+    }
+
+    #[test]
+    fn a_damaged_list_of_speakers_is_an_error() {
+        let e = load(&[]).0.with_speakers("{\"Guard\": ").err().unwrap();
+        assert!(e.contains("line 1") && !e.contains("Guard"), "{e}");
     }
 
     #[test]

@@ -104,7 +104,7 @@ flowchart TB
 | Backend | Rust, Tauri 2, serde | built | Owns the files; reads each game's Brief |
 | Capture in the window | WebView2 `getUserMedia` | built | The capture card's picture and sound, subtitles drawn over it (ADR-0022, ADR-0029). The browser scales the picture; sharper WebGL scaling is not built |
 | Agent server + relay | MCP, localhost + token; `--mcp` relay mode | planned | How Claude Code asks for batches and submits translations (ADR-0021) |
-| App data | Plain files per game; SQLite planned with the agent server | built (partly) | `games/<id>/` with the Brief, `script/lines.jsonl` and `translations/sentences.jsonl` (ADR-0016, ADR-0027) |
+| App data | Plain files per game; SQLite planned with the agent server | built (partly) | `games/<id>/` with the Brief, `script/lines.jsonl`, `translations/sentences.jsonl` and `translations/speakers.json` (ADR-0016, ADR-0027, ADR-0041) |
 
 ## 3. Components
 

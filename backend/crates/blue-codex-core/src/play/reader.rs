@@ -68,7 +68,7 @@ pub enum Reason {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Heard {
     pub bubble: u64,
-    /// The script's name for the speaker, when it is known; else as it was read.
+    /// The speaker as the subtitle names them, when they are known; else as it was read.
     pub speaker: Option<String>,
     /// The English as it was read.
     pub text: String,
@@ -227,7 +227,7 @@ impl Reader {
 
     fn heard_from(&self, open: &Open) -> Heard {
         let found = open.subtitle.as_ref().map(|s| s.speaker.clone()).filter(|name| !name.is_empty());
-        let read = || open.seen.speaker.as_ref().map(|read| self.full_name(read));
+        let read = || open.seen.speaker.as_ref().map(|read| self.translations.speaker(&self.full_name(read)).to_string());
         Heard { speaker: found.or_else(read), ..open.heard() }
     }
 
