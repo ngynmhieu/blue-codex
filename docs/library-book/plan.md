@@ -36,7 +36,7 @@ sizes are the inside of the window, title bar included.
 | 300 games at 2560 × 1396 | All spreads are drawn at once: a stop of 0.7 s, and 82 MB | draws a spread only when you come near it |
 | Drawing one frame without a graphics card, 1280 × 760 | About 55 ms: a page turn would stutter | changes pages at once on such a computer |
 | 960 × 600, the smallest window | 2 × 2 stamps a page, and all of it fits | keeps that |
-| 175 % Windows scaling on a 2560 px screen | The app sees a window of about 1463 px, so 3 × 2 stamps a page, not 4 × 3 | asks Hieu (question 2) |
+| 175 % Windows scaling on a 2560 px screen | The app sees a window of about 1463 px, so 3 × 2 stamps a page, not 4 × 3 | asks Hieu (question 1) |
 | Gold on the paper | Too close to the paper's blue: contrast 1.5 to 1. The app's gold focus ring and its orange for problems cannot be seen there | writes those in ink on paper |
 
 ---
@@ -225,8 +225,8 @@ Nothing on the left may disappear without a line here.
 | Title "The codex that knows the story" | the same, in the sky of the opening |
 | "Your library" and "3 games · 2 with a Brief" | "Your library, 3 games", as in the prototype |
 | The Vietnamese line in gold on the opening | the same. It no longer writes itself again and again while you point at it; the page's light still follows the pointer |
-| Status "Brief ready" | said no longer: it is the normal case (question 1) |
-| Status "No Brief yet" | in the stamp's name for a screen reader. On the game's page the tabs count 0 and say "Nothing is written here yet", as today (question 1) |
+| Status "Brief ready" | said no longer: it is the normal case, and details belong on the game's page (Hieu, 2026-12-30) |
+| Status "No Brief yet" | in the stamp's name for a screen reader. On the game's page the tabs count 0 and say "Nothing is written here yet", as today |
 | "39 people, 81 words" under a card | gone from the shelf; the tabs of a game's page have both counts, as today |
 | Status "Cannot read", with the reason | the stamp's place has no picture but the words "Cannot read", its name below. Its page shows the reason in full, as today |
 | Progress bar, always at 0 % | gone until there is progress to show (ADR-0021) |
@@ -529,13 +529,13 @@ graphics card, and the README film. All of that needs Hieu's computer.
 
 ## Questions for Hieu
 
-The most important first. Each has the answer I recommend, and the plan is written for it.
+One is left. The plan is written for the answer I recommend.
 
-1. **May a stamp have only the game's name under it?** Today a card also says "Brief ready" or "No Brief
-   yet", and "39 people, 81 words". *Recommended:* yes, as in the prototype. The game's page has the
-   counts. Only "Cannot read" is said on the stamp.
-2. **With 175 % Windows scaling you would see 12 stamps on the open book, not 24. Is that fine?**
+1. **With 175 % Windows scaling you would see 12 stamps on the open book, not 24. Is that fine?**
    *Recommended:* yes. More stamps would make pictures and names too small.
 
-**Answered:** People, Words, Story, Notes, Play and everything else on a game's page stay as they are
-(2026-12-30).
+**Answered** (2026-12-30):
+
+- People, Words, Story, Notes, Play and everything else on a game's page stay as they are.
+- A stamp has only the picture and the game's name. Details such as "39 people, 81 words" stay on the
+  game's page. Only a game that cannot be read says so on its stamp.
