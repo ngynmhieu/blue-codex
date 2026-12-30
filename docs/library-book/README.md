@@ -22,7 +22,7 @@ word "Prototype" in the bar are not part of the design. Play and Add a game do n
   1280 px one. With few games the stamps are larger. The last one is "Add a game".
 - **Above the stamps:** only the number of games ("30 games"), top left. No heading, no line.
 - **Pointing at a stamp** lifts it and lights its picture in gold.
-- **Clicking it:** the stamp grows into the big cover while the page turns to the game's own page:
+- **Clicking it** (not built, see the table below): the stamp grows into the big cover while the page turns to the game's own page:
   cover on the left; title, "N people, N words", Play and "Where you left off" on the right. The wheel
   goes to the next or previous game. "All games" (an arrow in ink) or Esc goes back.
 - **The paper is one thing:** words, stamps and Play are drawn in it in the same dots and bend with it.
@@ -36,6 +36,7 @@ word "Prototype" in the bar are not part of the design. Play and Add a game do n
 | One game on each page | Many on a page, "like when you're collecting stamps" |
 | A search box, then search written on the paper | **Left out.** Hieu wants a better idea first; do not build it |
 | "Your games" and thin lines above the stamps | Removed; only the number of games stays |
+| A game's page inside the book, with "Where you left off" | **Not built.** Only the landing page changes; a click on a stamp opens the game's page as it is today (2026-12-30) |
 
 Standing taste: calm motion in place, never particles; one font in three sizes; one gold thing on a
 screen; no boxed controls lying on top of the book; no decoration without a meaning.
