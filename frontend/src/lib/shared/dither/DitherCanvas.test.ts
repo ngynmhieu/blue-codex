@@ -144,6 +144,15 @@ describe('DitherCanvas', () => {
       expect(last()).toEqual({ w: 50, h: 25 });
     });
 
+    test('paints the new scene on the new cells when both change at once', async () => {
+      const r = render(DitherCanvas, { scene: () => 0, cellPx: 4, fit: 'cover' });
+      await r.rerender({ scene: () => 1.2, cellPx: 2 });
+      const p = painted[painted.length - 1];
+      expect(last()).toEqual({ w: 51, h: 26 });
+      expect([...p.data.slice(0, 4)]).toEqual(GOLD);
+      expect([...p.data.slice(-4)]).toEqual(GOLD);
+    });
+
     test('lays out again each time the display scaling changes', () => {
       const r = render(DitherCanvas, { scene: () => 0, cellPx: 4, fit: 'cover' });
       expect([...watched.keys()]).toEqual(['(resolution: 1dppx)']);

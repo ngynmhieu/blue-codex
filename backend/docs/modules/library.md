@@ -43,7 +43,7 @@ sequenceDiagram
   G->>F: each folder with game.json → read its Brief, count
   G-->>C: GameSummary[] (by title; broken ones carry error)
   C-->>L: { dir, games }
-  L->>B: user clicks Open Brief → /games/<id>
+  L->>B: user clicks Open → /games/<id>
   B->>C: invoke("get_brief", { id })
   C->>G: brief(id)
   G->>F: game.json + knowledge/*.json + cover.json (settings, if valid)
@@ -53,7 +53,7 @@ sequenceDiagram
 ## The cover
 
 A game may have a cover: a 240×320 light map (76,800 bytes) that the frontend
-dithers into the cover card and Brief header. The frontend makes the map; the
+dithers into the Library's picture, its small cover and the game page's header. The frontend makes the map; the
 backend only checks and stores it (`cover.rs`). `cover.json` holds the
 settings so the editor can reopen the cover as it was left:
 
@@ -100,7 +100,7 @@ sequenceDiagram
 
 ## Importing a game
 
-The Library's "Add a game" card lets the user pick a folder holding a game
+The Library's **+** (Add a game) lets the user pick a folder holding a game
 (`game.json` plus `knowledge/`). The frontend opens the system folder picker
 (`pickGameFolder()` in `library/api.ts`, from `@tauri-apps/plugin-dialog`;
 the capability `dialog:allow-open` allows it) and passes the chosen path to
@@ -126,7 +126,7 @@ valid game id character. An existing game is never overwritten.
 
 ```mermaid
 sequenceDiagram
-  participant A as Add a game card (library api.ts)
+  participant A as Add a game (library api.ts)
   participant D as system folder dialog
   participant C as app: import_game
   participant G as core: GameLibrary::import
@@ -172,7 +172,7 @@ blue-codex-app/src/commands/library.rs   (Tauri layer)
 - **Tolerant format.** Optional fields may be left out and extra keys (such as
   `_about`) are ignored, so a hand-written or model-written Brief loads.
 - **Getting a Brief in.** The app reads only the app data folder. The
-  "Add a game" card imports a folder into it (see "Importing a game");
+  Library's **+** imports a folder into it (see "Importing a game");
   by hand, copy `data\games\<id>` there from a PowerShell opened from the Start menu (a
   shell inside the Claude app writes into its own redirected AppData).
 - Tests build their own game folders in a temp dir; no personal data.

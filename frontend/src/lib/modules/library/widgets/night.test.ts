@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { coverLight, nightStage, type Scene } from '$lib/shared/dither';
+import { BAYER8, coverLight, nightStage, type Scene } from '$lib/shared/dither';
 import { makeNight, nightScene, sceneLight, type Showing } from './night';
 
 const stage = nightStage(960, 556, 1);
@@ -94,6 +94,42 @@ describe('the picture', () => {
     expect(half).not.toEqual(frame(old, since + 0.35));
     expect(half).not.toEqual(frame(next, since + 0.35));
     expect(frame(scene, since + 0.7)).toEqual(frame(next, since + 0.7));
+  });
+
+  test('half way through, each block of 2×2 cells shows the old cover or the new one', () => {
+    const since = 20;
+    const t = since + 0.35;
+    const half = frame(nightScene(night, { now, before, since }), t);
+    const old = frame(nightScene(night, { now: before, before: null, since }), t);
+    const next = frame(nightScene(night, { now, before: null, since }), t);
+    const wrong: number[] = [];
+    half.forEach((L, i) => {
+      const turned = BAYER8[(Math.floor(i / w) >> 1) & 7][((i % w) >> 1) & 7] < (t - since) / 0.7;
+      if (L !== (turned ? next : old)[i]) wrong.push(i);
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  test('draws an earlier time again as it did the first time', () => {
+    const since = 20;
+    const showing = { now, before, since };
+    const scene = nightScene(night, showing);
+    frame(scene, since + 2);
+    expect(frame(scene, since + 0.35)).toEqual(frame(nightScene(night, showing), since + 0.35));
+    // Before the change began, the old cover is all there is.
+    expect(frame(scene, since - 1)).toEqual(frame(nightScene(night, { now: before, before: null, since }), since - 1));
+  });
+
+  test('gives a number on a grid one cell wide', () => {
+    const narrow = nightStage(2, 600, 1);
+    expect(narrow.w).toBe(1);
+    for (const showing of [null, { now, before, since: 5 }]) {
+      const scene = nightScene(makeNight(narrow, []), showing);
+      for (let y = 0; y < narrow.h; y++) {
+        const L = scene(0.5, (y + 0.5) / narrow.h, 5.3, off, 1);
+        expect(L >= 0 && L <= 0.5).toBe(true);
+      }
+    }
   });
 
   test('stands still under reduced motion, and changes at once', () => {

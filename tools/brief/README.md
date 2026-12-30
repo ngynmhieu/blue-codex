@@ -48,7 +48,7 @@ the story so far (ADR-0020).
 
 ## Put a Brief in the app
 
-Open the Library and click the **Add a game** card, then pick the game's
+Open the Library and click the **+** after the small covers, then pick the game's
 folder (for example `data\games\fft`). The folder needs a `game.json`, and
 its name becomes the game's id (lower-case letters, digits, `-` or `_`). The
 app copies it into `games\<id>\` in the app data folder (ADR-0026) and

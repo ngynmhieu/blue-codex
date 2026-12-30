@@ -3,7 +3,7 @@
 SvelteKit in SPA mode (`adapter-static`, `ssr = false`), Svelte 5 runes,
 TypeScript. It runs inside the Tauri window and talks to the Rust core only
 through Tauri commands and events. Four features today: **Library** (the games and
-each game's page), **Update** (a line in the Library when a newer version is out), **Setup** (the window of the setup program, ADR-0035) and **Play** (the capture card's picture with Vietnamese
+each game's page), **Update** (a comet in the Library when a newer version is out), **Setup** (the window of the setup program, ADR-0035) and **Play** (the capture card's picture with Vietnamese
 subtitles, ADR-0022), which starts from a game's page (ADR-0030).
 
 ## Layout
@@ -15,7 +15,7 @@ frontend/
 │  ├─ routes/                URLs only: each +page.svelte mounts one module page
 │  │  ├─ +layout.svelte      global CSS; TopBar row + .content scroll box (easeWheel);
 │  │  │                      ThresholdOverlay; guardFileDrops
-│  │  ├─ +page.svelte        → library (the Library page) with update's UpdateRibbon in it
+│  │  ├─ +page.svelte        → library (the Library page) with update's UpdateComet in it
 │  │  ├─ games/[id]/         → library (a game's page) with play's PlayEntry in it
 │  │  ├─ play/[id]/          → play (the game's picture)
 │  │  ├─ setup/              → setup (only the setup program shows it; no TopBar)
@@ -27,12 +27,14 @@ frontend/
 │     ├─ shared/             business-agnostic: api helpers, styles, dither engine, generic ui
 │     │  ├─ api/             invoke/listen re-exports, errorText
 │     │  ├─ dither/          the live art engine: DitherCanvas, engine (one loop), bayer, palette,
-│     │  │                   cells, scenes/ (book, gem, crest, stars, sky, withoutGold,
-│     │  │                   pageCard, codexPage), pageText (writing on a page),
+│     │  │                   cells, nightStage
+│     │  │                   (the Library's measures), scenes/ (book, gem, crest,
+│     │  │                   stars, sky, withoutGold), pageText (ink of drawn letters),
 │     │  │                   convert + lightmap (poster covers), numeral (a
 │     │  │                   chapter's lamp), wipe + threshold (page wipe maths)
 │     │  ├─ ui/              PageShell (page width + padding), LogoMark, DitherButton + DitherIcon +
-│     │  │                   buttons (door, gear, speech, screen, console), easedWheel (the eased mouse wheel)
+│     │  │                   buttons (door, gear, speech, screen, console), pointers (the app's own mouse),
+│     │  │                   easedWheel (the eased mouse wheel)
 │     │  └─ styles/          tokens.css, components.css (bc-*), app.css
 │     └─ modules/<feature>/  one vertical slice per feature
 │        ├─ api.ts           typed wrappers over backend/crates/blue-codex-app/src/commands/<feature>.rs
@@ -47,7 +49,7 @@ frontend/
 1. **Routes stay thin.** A `+page.svelte` imports its page from
    `$lib/modules/<feature>/pages` and renders it. No logic, no styles. When a page
    needs a piece of another feature, the route puts them together: `games/[id]` hands
-   Play's `PlayEntry` to the Library's `GamePage` as a snippet, and `/` hands it `UpdateRibbon`, so neither module
+   Play's `PlayEntry` to the Library's `GamePage` as a snippet, and `/` hands `LibraryPage` `UpdateComet`, so neither module
    knows the other's screens.
 2. **One feature, one folder.** Everything a feature needs (API wrappers,
    types, widgets, pages, tests) lives under `lib/modules/<feature>/`.
@@ -84,9 +86,9 @@ npm run dev       # Vite alone on :1420 (no Rust; use the root `npm run dev` for
 
 Every route wraps its page in `shared/ui/PageShell` (max 1280 px,
 side padding `--space-12`); pages themselves add no horizontal page padding. The
-exceptions are the Library and a game's page: they use `PageShell` themselves around
-their text, so their image can span the full width while the text lines up with the
-column.
+exceptions are a game's page, which uses `PageShell` itself around its text, so its
+image can span the full width while the text lines up with the column, and the
+Library, one full-window picture that places its own words (ADR-0042).
 `PageShell` owns only width and padding. The page transition is not in it,
 because it has to outlive the page being left (ADR-0024).
 
@@ -101,7 +103,7 @@ flowchart TB
   bar --> content --> page
 ```
 
-- **`app/TopBar`** is the title bar: `LogoMark size={22}` and "Blue Codex"
+- **`app/TopBar`** is the title bar: `LogoMark size={44}` and "Blue Codex"
   (one link, to the Library), a spacer, the optional status, then
   `app/WindowControls` (Minimise, Maximise/Restore, Close through
   `getCurrentWindow()` from `@tauri-apps/api/window`; the middle label follows
@@ -137,6 +139,9 @@ flowchart TB
   in the DOM), and a wheel over an inner scroll box that can still scroll
   that way. When idle it re-reads `scrollTop`, so a scroll made by anything else
   is where the next notch starts, and a glide stops if the box moves under it.
+
+The layout also calls `usePointers(document.documentElement)` once, for the app's own
+mouse on every page (styling guidelines, "The mouse").
 
 `+layout.svelte` also mounts
 `app/ThresholdOverlay`, a canvas under the title bar that wipes between pages through the Bayer

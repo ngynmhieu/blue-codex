@@ -14,7 +14,7 @@ A small, simple scene (an open book, a gem, stacked pages, a constellation) is d
 |---|---|
 | Matrix | 8×8 Bayer, threshold `t = (m + 0.5) / 64` |
 | Tones | exactly 3, dark → mid → bright |
-| Dark tone | `--field-700` `#121c66` for small art and cards; `--night-100` `#0e1530` for the hero, so it melts into the page background |
+| Dark tone | `--field-700` `#121c66` for small art and cards; `--night-100` `#0e1530` for art across the page, so it melts into the background |
 | Mid tone | `--lapis` `#7f8fd6` |
 | Bright tone | `--gold` `#d9ae55` |
 | Mapping | brightness `L` in 0..1. If `L < 0.5`: dark vs mid by `2L > t`. Else: mid vs gold by `2(L − 0.5) > t` |
@@ -78,12 +78,13 @@ flowchart LR
   subgraph dither["shared/dither"]
     P[palette.ts<br/>reads CSS tokens] --> D[DitherCanvas.svelte<br/>fills ImageData, one pixel per cell]
     S[scenes/*.ts and<br/>lightmap.ts: Scene] --> D
-    PT[pageText.ts<br/>page writing masks] --> S
+    PT[pageText.ts<br/>ink of drawn letters] --> S
     B[bayer.ts<br/>8x8 matrix, tone] --> D
     C[cells.ts<br/>whole device px per cell] --> D
     E[engine.ts<br/>one loop, 30 fps,<br/>skips off screen, idles when<br/>nothing needs a draw,<br/>still when reduced motion] <--> D
   end
-  D --> LIB[Library: codexPage hero,<br/>pageCard, CoverCard]
+  D --> LIB[Library: the night and the comet,<br/>small covers]
+    NS[nightStage.ts<br/>one set of measures] --> LIB
   D --> BRIEF[A game's page: WideCover,<br/>CastSky, ChapterMark]
   T[threshold.ts<br/>coverAmount] --> WI[wipe.ts<br/>covers and uncovers a canvas] --> TO[app/ThresholdOverlay.svelte<br/>in the layout] --> ALL[every route change]
   WI --> TW[library/TabWipe.svelte] --> TABS[a game's tabs]
@@ -113,23 +114,23 @@ fifth; `skyScene` has none, because on a page a band looks like a line that mean
 small dots, a halo is a small soft ring (in the Cast sky: 0.12 with
 σ² = 0.0008) and lines are thin (solid to 0.0015, gone by 0.004). Time-driven
 detail in a canvas that is not `animated` freezes at a random moment, so
-draw it complete at rest: the Library's gold Vietnamese line (`codexPage`) is
-complete unless the lantern is on, and then writes itself again and again.
+draw it complete at rest.
 
 **When a canvas redraws:** the engine redraws a canvas every frame only while
 it is `animated`. A `lantern` canvas counts as animated only while its light is
 still easing (the pointer moved or left, or focus came or went); once it
 settles, the loop stops drawing it. When the light goes off it also drifts
 back to the centre. Focus is watched on the nearest link, button or
-`[tabindex]` around the canvas (the card link, for a cover), else its parent.
+`[tabindex]` around the canvas, else its parent.
 A `tabindex="-1"` box does not count: the app's scroll area is one, and it is
 focused from code after every navigation, which would leave the Library
-hero's Lantern on (and its gold line rewriting itself) with no pointer near.
+art's Lantern on with no pointer near.
 A canvas with neither flag is drawn once, again when its box is resized, and
 again whenever its `scene` prop changes (so a new selection shows even under
-reduced motion). `cellPx`, `lantern` and `ground` are read when the canvas
-mounts, so key the canvas on the scene when they must change. The palette is
-read from the tokens at mount and at each resize, not every frame.
+reduced motion). It is laid out again when `cellPx`, `fit` or the display
+scaling changes. `lantern` and `ground` are read when the canvas mounts, so key
+the canvas when they must change. The palette is read from the tokens at each
+layout, not every frame.
 
 **When the loop runs:** after each frame the engine checks whether any
 visible canvas still needs a draw (not yet drawn, or animated without reduced
@@ -148,148 +149,35 @@ stateDiagram-v2
   Running --> [*]: last canvas unregistered
 ```
 
-- **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, `pageCard` (the "Add a game" card), the factory `codexPage(text, half)` for the Library's opening image (both in "Page scenes" below), the factory `codexLogo(parts)` for the brand mark ("The logo" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (1 to 4 device pixels per cell: 3 or 4 for art, 1 or 2 for the small logo), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
+- **Live art** (the Library, covers, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, the factory `codexLogo(parts)` for the brand mark ("The logo" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (any whole number of device pixels per cell, and it may change: 3 or 4 for a cover, 1 or 2 for the small logo, whatever `nightStage` says for the Library), `fit` (`'inside'` keeps the cells within the box; `'cover'` reaches every edge and may overhang, so the box must clip), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
 - **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`, idles when nothing needs a draw); the palette is read from the tokens by `palette.ts`. When a canvas redraws is in "The engine" above.
 - **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with, and `wideCover(map, gold)(top)` draws a band of it across a whole window: smoothed, because it is much enlarged, and fading into the night at its foot (`intoNight`).
 - **Big marks:** `numeral.ts` draws a chapter's Roman numeral (or a diamond) as a lamp. `letters(text)` draws the glyphs once and says which cells are inside; `lamp(shape, level)` gives them dim lapis (L about 0.2) or, from the foot up to `level`, gold (L about 0.9, with a soft edge). Cells outside the letters stay 0, so nothing around the mark ever lights.
 - The PNGs `hero-codex.png` and `art-gem.png` are no longer shipped in `static/art/`; the live scenes `book` and `gem` replaced them. The generators in `tools/dither/` remain the reference for new scenes.
 - Art panels use `--radius-sm` and the dark tone as their background, so edges never flash white while loading.
 
-### Page scenes
+### The Library's night
 
-Two scenes draw paper. Both keep the paper itself at or below 0.49, so it
-never turns gold on its own (any L above 0.5 can light a gold cell at the
-lowest Bayer threshold).
+The Library is one full-window picture (ADR-0042), drawn by two layers on the same cells: the
+night with the chosen cover (`modules/library/widgets/night.ts`) and, while there is a newer
+version, the comet (`modules/update/widgets/comet.ts`).
 
-**`pageCard`** (`scenes/pageCard.ts`): the "Add a game" card. One upright
-blank page fills a cover-sized card: the bound edge on the left (a soft
-shadow), the stacked page edges on the right (alternating light and dark
-rows), and the bottom-right corner folded over (the corner beyond the fold
-is cut away to the dark, a thin dark fold line, and the back of the flap
-darker towards the fold). Around the page the card is plain dark (L 0; a
-faint shelf there read as a row of dots). A bold + sits in its centre as ink (L 0), four
-cells thick and 14 cells to each arm on the reference card of 90×120 cells.
-The geometry is laid out in those reference cells, so it scales with the
-box; the + is measured with the aspect, so it stays square.
-- **Gold:** none, anywhere (the test sweeps the whole card with the light
-  off and on).
-- **Motion:** only the Lantern. The page brightens a little near the light
-  (still capped at 0.49) and the + arms grow by two cells as `light.on`
-  rises. Nothing moves at rest.
+- **`nightStage(cssW, cssH, dpr)`** (`shared/dither/nightStage.ts`) gives both their measures:
+  `cellPx` (device pixels, `max(2, round(cssH·dpr / 340))`, so about 278 to 425 rows in any
+  window), `cell` (CSS px), the grid `w` × `h` (laid out with `fit` `'cover'`), `left` (the
+  first cell of the cover's picture) and `head` (the comet's head, in cells).
+- **Whole cells:** what lies on the night and must line up with its dots (the Open link) is put
+  on whole multiples of `cell`.
+- **Cost:** a frame runs for some 230,000 cells. `makeNight` works out once what depends only on
+  the window, `nightScene` reads the covers onto it once, and a frame only looks arrays up.
+  `cellNoise(i, k)` (`scenes/math.ts`) gives numbers that do not band over that many cells.
+- **No particles:** stars stand where they are and twinkle.
 
-**`codexPage(text, half)`** (`scenes/codexPage.ts`): the Library's opening image,
-"Real words". A huge open book seen up close: centred, `half` of the canvas
-width to each side of the gutter (`u = (x − 0.5) / half`, so u = ±1 lands
-exactly at x = 0.5 ± half), its pages rising from below the canvas (page
-origin at y 1.1, height scale 1), so they run off the bottom. LibraryPage
-passes the content column's half-width (the PageShell column the shelf sits
-in, divided by twice the canvas width), so the book's outer page edges line
-up with the shelf's edges at every window width, and the sky and stars still
-fill the whole hero. Only the width follows `half`: the vertical shape (the
-curves, the origin, the fade) is in heights and does not change. The glow
-under the book is scaled by the same width (`0.28 / half` across). Top and bottom page
-edges curve as in the old hero book; the gutter is a soft shadow, the left
-page a little darker. The pages fade into the shelf over the last 7 % of
-the height (`L *= 1 − 0.85·smooth(0.93, 1, y)`), so there is no hard cut and
-the lower rows of writing stay on full-strength paper.
-`pageTop(k)` gives the pages' top edge (0 at the gutter, 1 at the outer edge), for what lies on
-the book: the update's ribbon (`modules/update/widgets/ribbon.ts`, see
-[Update](modules/update.md)).
-Above the book: 60 faint, small round stars in the top half of the sky (the
-left half dimmer, peak 0.44, so never gold) and a faint glow over the
-gutter. The shared `stars` scene is not reused: it assumes a 4:3 box and
-smears into blobs on this wide canvas.
-- **Cost:** the hero is animated and full width, so the scene is kept cheap
-  per cell: the stars are skipped below y 0.53 and for any star more than
-  0.02 away in y or 0.03 (aspect-corrected) in x (its light there is below
-  the lowest Bayer threshold, so the dithered picture is the same), each
-  star's twinkle is worked out once per frame, and the page point comes back
-  in module variables rather than a new object per cell. On a 1493×256 cell
-  grid one frame went from about 1 s to about 37 ms in Node. The hero draws
-  it at `cellPx` 2: for a 1493×440 CSS px hero the scene alone costs about
-  21 ms a frame in Node at 100 % scaling (746×220 cells; 10 ms at cellPx 3)
-  and about 60 ms at 175 % (1306×385 cells).
-- **Writing:** `text` is a `PageText` (next section). Ink darkens the paper
-  by `1 − 0.82·ink`.
-- **Gold:** wherever the gold mask is above 0.45 and
-  `u < from + (to − from)·write`, L is 1.08, where `[from, to]` is
-  `text.goldSpan`, the gold line's own extent measured when it was drawn
-  (plus two cells, so its last letter is never cut). This is the Library's one gold thing: the Vietnamese line.
-  Gold mask not yet written is drawn as ink.
-- **Motion:** at rest `write = 1` (the line is complete; so it is under
-  reduced motion and in a still canvas). While the Lantern is on
-  (`light.on > 0.05`), `write = min(1, (t·0.3) mod 1.7)`: the line writes
-  itself left to right, holds, and starts again. The pages also take a soft
-  pool of light near the pointer (capped at 0.49). The stars twinkle slowly.
-  Nothing else moves.
+### Ink of drawn letters
 
-### Writing on a page
-
-Real letters on the codex page come from `pageText.ts`. They are drawn once
-with the browser's text renderer into an offscreen canvas, then sampled per
-cell by the scene, so they bend with the paper and are dithered like the
-rest of the picture.
-
-- **Page space:** `u` runs from −1 to 1 across the whole spread (0 at the
-  gutter), `r` from 0 at the top of a page down to 0.5 (the writing lives in
-  the top half). `codexPage` turns each cell into (u, r) along the page's
-  curve and asks the masks for coverage there.
-- **`PageText`** is `{ ink(u, r), gold(u, r), goldSpan }`: the two masks, each
-  0..1, and `goldSpan = [from, to]`, where the gold line starts and ends in u
-  (from its page margin, plus its `measureText` width and two mask pixels,
-  that is two cells: `goldEnd`). `NO_TEXT` is all 0 (no
-  writing) with `goldSpan` `[0, 0]`.
-- **`PAGE_LINES`** is the copy: four English lines on the left page, four on
-  the right, the second right line the Vietnamese translation of the first,
-  in gold. Generic text about the app, never game script.
-- **`rasterizePageText(lines, book, cell)`** draws them: left lines start at
-  u = −0.80, right lines at u = 0.14, baselines at r = 0.10 + row·0.085
-  (`lineOrigin(line, size)` gives the point in mask pixels), in `700` weight
-  Cormorant Garamond (bundled in `app.css` for this). The approved mockup was
-  drawn in Georgia 700 because its web font was blocked; Hieu kept Cormorant,
-  and the weight and size here match that look: at 600 its hairlines broke
-  up into stray cells. Ink is drawn in the red channel and gold in the green;
-  each mask pixel's coverage (the channel times alpha) becomes ink through
-  `coverageToInk(c) = smooth(0.2, 0.6, c)`: a glyph's faint antialiased edge
-  is dropped and a stroke thinner than a cell, which still covers about half
-  of it, keeps one solid cell instead of breaking into dots.
-- **One mask pixel per dither cell:** `maskSize(book, cell)` makes the mask
-  `round(width / cell)` × `round(0.42·height / cell)` pixels and the font
-  `28·height/440 / cell` px, where `width` is the book's width (the whole
-  spread, u −1..1) and `height` the hero's, both in CSS pixels, and `cell` is
-  the hero canvas's cell in CSS pixels (its `cellPx` / `devicePixelRatio`:
-  the hero uses `cellPx` 2, so 2 CSS px at 100 % scaling, about 1.14 at 175 %). So each mask pixel is
-  sampled by exactly one cell. A mask at 1 px per CSS px did not match the
-  cell grid at 175 % scaling, and the strokes broke into dots there.
-  LibraryPage passes the content column's width (the book's width) and the
-  cell. Line starts (u), rows (r) and `goldSpan` stay in page space, so they
-  follow the book. Rebuild the mask (and hand a new `codexPage(text, half)`
-  to the canvas) when the book, the hero or the display scaling changes.
-  The left start is −0.80 (not −0.74) for the smallest window: at the 960 px
-  minimum the column is 864 px, and the left page's two longest lines (about
-  320 px at 28 px) end at u ≈ −0.05, short of the gutter (at −0.74 they ran
-  into it). Being in u, the start stays inside the stacked page edges
-  (|u| > 0.965) at every width.
-- **Fonts must be loaded first:** a canvas does not wait for web fonts, so
-  call it after `document.fonts.load(...)` for the 700 face, passing the text
-  as the second argument (the face is split into latin and vietnamese files and
-  only the files covering the text are loaded), otherwise the words, or just
-  the Vietnamese letters, come out in a fallback face. Until then,
-  draw with `NO_TEXT`.
-- **No canvas:** where there is no 2D context (jsdom in tests) or the book is
-  empty, it returns `NO_TEXT` and does not throw.
-
-```mermaid
-flowchart LR
-  L[PAGE_LINES] --> R[rasterizePageText<br/>after fonts load,<br/>one mask px per cell]
-  BOX[book: content column width,<br/>hero height] --> R
-  CELL[cell = cellPx / devicePixelRatio] --> R
-  R -->|offscreen canvas:<br/>red = ink, green = gold,<br/>coverage → smooth 0.2..0.6| M[PageText<br/>ink u,r · gold u,r · goldSpan]
-  M --> C[codexPage text, half]
-  BOX -->|half = column / 2·canvas width| C
-  C -->|cell x,y → page u,r<br/>along the curve| D[DitherCanvas]
-  BOX -.resize: rebuild.-> R
-```
+`pageText.ts` holds `coverageToInk(c) = smooth(0.2, 0.6, c)`, for letters drawn by the browser
+into an offscreen canvas and sampled per cell (the setup window's codex): a glyph's faint
+antialiased edge is dropped, and a stroke thinner than a cell still keeps one solid cell.
 
 ### The logo
 

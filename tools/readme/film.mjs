@@ -55,7 +55,7 @@ await withPage(SIZE, async ({ send, run, until, on }) => {
 
   await send('Page.addScriptToEvaluateOnNewDocument', { source: readFileSync(new URL('sample.js', import.meta.url), 'utf8') + CURSOR });
   await send('Page.navigate', { url: APP });
-  await until(`document.querySelectorAll('a.card').length === 3`);
+  await until(`document.querySelectorAll('button.mini').length === 3`);
   // The development server prepares each page at its first visit; not on film.
   for (const path of ['/games/the-silver-spoon', '/play/the-silver-spoon', '/']) {
     await send('Page.navigate', { url: APP + path });
@@ -72,13 +72,13 @@ await withPage(SIZE, async ({ send, run, until, on }) => {
   });
   await send('Page.startScreencast', { format: 'jpeg', quality: 95, everyNthFrame: 1 });
 
-  // The Library: the light follows the pointer and the gold line writes itself.
-  await wait(300);
-  await move(760, 330, 900);
-  await move(930, 350, 2600);
-  await scroll(100, 4);
+  // The Library: another game by its small cover, back again, and in.
   await wait(900);
-  await click('a.card', 'The Silver Spoon', 800);
+  await click('button[aria-label="Lanterns over Hollow Bay"]', '', 900);
+  await wait(1800);
+  await click('button[aria-label="The Silver Spoon"]', '', 700);
+  await wait(1800);
+  await click('a.open', '', 900);
   await until(`document.querySelector('[role=listbox]')`);
   await wait(1500);
   // The game's page: who is who, the words, the story and its lamps.

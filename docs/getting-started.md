@@ -24,7 +24,7 @@ that plays by itself ([Play](../frontend/docs/modules/play.md)).
 
 ## Add a game
 
-Open the Library and click the **Add a game** card (the last one), then pick
+Open the Library and click the **+** after the small covers, then pick
 the game's folder. The folder must contain `game.json` (and normally
 `knowledge\`), and its name is the game's id: lower-case letters, digits, `-`
 or `_`. The app copies it into its own data folder. If the folder is not a
@@ -33,7 +33,8 @@ and changes nothing.
 
 ## Play
 
-Open the game in the Library and press **Play**. The line beside the button says
+In the Library, choose the game by its small cover (or with Left and Right), press
+**Open**, then press **Play**. The line beside the button says
 whether the Vietnamese is there and which capture card is used. It asks for the card
 only when it cannot tell, and once for the name you gave the hero. **Leave** goes back
 to the game, and the door on the game's page (or the name Blue Codex in the title bar) goes to the Library.

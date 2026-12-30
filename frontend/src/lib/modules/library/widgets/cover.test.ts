@@ -5,7 +5,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('../api', () => ({ getCover: vi.fn() }));
 
 import { getCover, type CoverSettings } from '../api';
-import { crest } from '$lib/shared/dither';
 import CoverProbe from './CoverProbe.svelte';
 import type { CoverView } from './cover.svelte';
 
@@ -51,19 +50,18 @@ describe('useCover', () => {
     await rerender({ id: 'bay', cover: settings });
     load.give();
     await waitFor(() => expect(view().pending).toBe(false));
-    expect(view().own).toBe(true);
+    expect(view().map).toEqual({ bytes: map, gold: 0.05 });
     await rerender({ id: 'bay', cover: settings });
     expect(get).toHaveBeenCalledTimes(1);
     expect(get).toHaveBeenCalledWith('bay');
   });
 
-  it('keeps the fallback and stops pending when the cover cannot be read', async () => {
+  it('has no picture and stops pending when the cover cannot be read', async () => {
     const load = held();
     const { view } = probe(settings);
     load.fail();
     await waitFor(() => expect(view().pending).toBe(false));
-    expect(view().own).toBe(false);
-    expect(view().scene).toBe(crest);
+    expect(view().map).toBeNull();
   });
 
   it('is pending again when the cover changes, and keeps the old picture until then', async () => {
@@ -75,7 +73,7 @@ describe('useCover', () => {
     void rerender({ id: 'bay', cover: { ...settings } });
     expect(view().pending).toBe(true);
     await tick();
-    expect(view().own).toBe(true);
+    expect(view().map).not.toBeNull();
     next.fail();
     await waitFor(() => expect(view().pending).toBe(false));
   });

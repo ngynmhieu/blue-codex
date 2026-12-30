@@ -159,11 +159,11 @@ flowchart LR
 |---|---|---|---|
 | `routes/` | built | URLs only; each page mounts one module page | [frontend_guidelines](../frontend/docs/frontend_guidelines.md) |
 | `lib/app/` | built | Shell: TopBar (the app's own title bar: brand, status slot, drag region, WindowControls for Minimise / Maximise-Restore / Close, ADR-0025), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
-| `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes (and the dithered scroll bar in `app.css`); `dither/` (the live Canvas 2D art engine, scenes and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `LogoMark`, `easedWheel` for the eased mouse wheel) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
-| `lib/modules/library` | built | Library (`/`): a full-width written codex page (`codexPage`), game cards with their covers and the Add a game card (folder picker → `import_game`); a game's page (`/games/<id>`): the wide cover, Play, and the Brief in four tabs (People, Words, Story, Notes) with search, later story covered; the cover editor (poster → dithered light map; with the import, one of the two things the UI writes) | [library](../frontend/docs/modules/library.md) |
+| `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes (and the dithered scroll bar in `app.css`); `dither/` (the live Canvas 2D art engine, scenes, the night's measures and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `LogoMark`, `pointers` for the app's own mouse, `easedWheel` for the eased mouse wheel) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
+| `lib/modules/library` | built | Library (`/`): one full-window picture of the chosen game (its cover in a night of stars, title, counts, Open) over a row of small covers with **+** (folder picker → `import_game`), ADR-0042; a game's page (`/games/<id>`): the wide cover, Play, and the Brief in four tabs (People, Words, Story, Notes) with search, later story covered; the cover editor (poster → dithered light map; with the import, one of the two things the UI writes) | [library](../frontend/docs/modules/library.md) |
 | `lib/modules/play` | built | `PlayEntry` on a game's page (the Play button, whether the Vietnamese is ready, which card; asks only what it cannot know, ADR-0030), then `/play/<id>`: `Stage` (the card's picture and sound, subtitles over it, one message when something is wrong; settings for card, sound, volume and the hero's name beside the game, ADR-0032). Opens and recovers the card, copies the picture to the reader about 4 times a second. The fake game (`/dev/fake-game`, development only) plays 29 checks on the real stage | [play](../frontend/docs/modules/play.md) |
 | `lib/modules/setup` | built | The setup program's one screen (`/setup`): the codex opens while the app is installed (ADR-0035) | [setup](../frontend/docs/modules/setup.md) |
-| `lib/modules/update` | built | `UpdateRibbon` on the Library's open book: the newer version on a gold ribbon with a wax seal to press, or Later (ADR-0034, ADR-0037) | [update](../frontend/docs/modules/update.md) |
+| `lib/modules/update` | built | `UpdateComet` on the Library: the newer version on a gold comet with Update and Later; the download runs for the whole app, installing waits for the Library (ADR-0034, ADR-0043) | [update](../frontend/docs/modules/update.md) |
 
 ### Commands and events (the contract between the two sides)
 
@@ -227,7 +227,7 @@ sequenceDiagram
 ```
 
 **An event is Rust telling the UI that something happened.** No built
-command uses events yet; `install_update` reports its progress through a channel that
+command uses events yet; `download_update` reports its progress through a channel that
 belongs to that one call. Phase 2 will: the agent server reports each batch to
 the game page, and Play sends each subtitle with its timings to the window.
 
@@ -248,7 +248,8 @@ the game page, and Play sends each subtitle with its timings to the window.
 | play | `open_fake_game` | `{ session, lines }` | Development builds only: opens a session on invented lines, with one `fault` if asked |
 | setup | `install`, `open_app` | nothing | Only in the setup program: install the app; start it and end the setup |
 | update | `check_update` | `NewVersion` or null | Asks GitHub for a newer version and its notes; always null in development builds |
-| update | `install_update` | only on failure | Downloads and starts the installer found by the last check, which closes the app; whole percents go through the channel `progress` |
+| update | `download_update` | nothing | Downloads the version found by the last check and checks its signature; whole percents go through the channel `progress` |
+| update | `install_update` | only on failure | Starts the installer of what was downloaded, which closes the app |
 | library | `import_game` | `string` (the new game id) | Takes `source`, a folder path; copies it into `games/<id>` (temp folder, then rename), off the main thread (async); an error sentence otherwise |
 
 ### The window frame
@@ -280,12 +281,12 @@ flowchart TB
 **Brief (built, outside the app).** Claude reads a game's whole script and
 writes its Brief (Cast with forms of address, Glossary, Story) as JSON files
 under `data/games/<id>/` (ADR-0019); Hieu may correct them. Put into the
-app data folder (`games/<id>/`) with the Add a game card (next flow), the
+app data folder (`games/<id>/`) with the Library's **+** (next flow), the
 Brief is shown read-only (the cover is the only thing besides the import
 that the app writes): Library → the game's page (`list_games`, `get_brief`). The
 format is in `tools/brief/README.md`.
 
-**Add a game (built, ADR-0026).** The Library's last card opens the system
+**Add a game (built, ADR-0026).** The **+** after the Library's covers opens the system
 folder picker (Tauri's dialog plugin, permission `dialog:allow-open`). Only
 the chosen path goes to Rust: `import_game` copies the folder into a hidden
 `games/.import-<id>` and renames it to `games/<id>`, so a failed copy never
@@ -293,7 +294,7 @@ leaves a half game. The command is async, so a slow copy does not freeze the
 window. A folder with a bad name, without `game.json`, whose id already
 exists, or that holds the library's own games folder (the copy would recurse
 into itself) is refused with a sentence; the UI shows it as is and
-reloads the shelf on success.
+reloads the list and shows the new game on success.
 
 ```mermaid
 sequenceDiagram
@@ -314,7 +315,7 @@ sequenceDiagram
 drops a poster, crops it to 3:4 and tunes the look with a live dithered
 preview. The conversion runs in the frontend (`shared/dither/convert.ts`);
 only the 240×320 light map and its settings go to Rust, on Save
-(`set_cover`). The poster itself is never stored. The shelf and the game's
+(`set_cover`). The poster itself is never stored. The Library and the game's
 page fetch the map (`get_cover`) and dither it live with a lantern
 (`shared/dither/lightmap.ts`); details in the
 [library module doc](../frontend/docs/modules/library.md#covers).
@@ -400,7 +401,7 @@ flowchart LR
 
 | Data | Location | In git? |
 |---|---|---|
-| The card, volume and hero names; per game the cover's band and open chapters | the window's local storage | no |
+| The card, volume and hero names; the game the Library showed last; per game the cover's band and open chapters | the window's local storage | no |
 | Code, docs | repo | yes |
 | The installers and `latest.json` | GitHub Releases, made from a tag ([how](../tools/release/README.md)) | no (built) |
 | Games, their Briefs and covers (`games/<id>/`, cover in `cover.bin` + `cover.json`), their script and translations by sentence; Play's logs (`logs/`, the newest 10) | `%APPDATA%\dev.hieu.bluecodex\` | no |
@@ -409,7 +410,7 @@ flowchart LR
 
 Programs started from inside the Claude app write to a private copy of
 `%APPDATA%`, which Blue Codex cannot see. That is why only the app itself
-will write the translation store (ADR-0021). The Add a game card writes into
+will write the translation store (ADR-0021). The Library's **+** writes into
 the app's own data folder, so no PowerShell step is needed (an app started
 from the Claude terminal still sees only that redirected copy). The dev-only icon writer (ADR-0026) is the one
 other thing that writes outside the app data folder: it writes icon files into
