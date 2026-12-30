@@ -36,7 +36,7 @@ sizes are the inside of the window, title bar included.
 | 300 games at 2560 × 1396 | All spreads are drawn at once: a stop of 0.7 s, and 82 MB | draws a spread only when you come near it |
 | Drawing one frame without a graphics card, 1280 × 760 | About 55 ms: a page turn would stutter | changes pages at once on such a computer |
 | 960 × 600, the smallest window | 2 × 2 stamps a page, and all of it fits | keeps that |
-| 175 % Windows scaling on a 2560 px screen | The app sees a window of about 1463 px, so 3 × 2 stamps a page, not 4 × 3 | asks Hieu (question 1) |
+| 175 % Windows scaling on a 2560 px screen | The app sees a window of about 1463 px, so 3 × 2 stamps a page, not 4 × 3 | keeps 3 × 2, so 12 on the open book (Hieu, 2026-12-30) |
 | Gold on the paper | Too close to the paper's blue: contrast 1.5 to 1. The app's gold focus ring and its orange for problems cannot be seen there | writes those in ink on paper |
 
 ---
@@ -529,13 +529,11 @@ graphics card, and the README film. All of that needs Hieu's computer.
 
 ## Questions for Hieu
 
-One is left. The plan is written for the answer I recommend.
-
-1. **With 175 % Windows scaling you would see 12 stamps on the open book, not 24. Is that fine?**
-   *Recommended:* yes. More stamps would make pictures and names too small.
+None is left. The plan waits only for Hieu's approval.
 
 **Answered** (2026-12-30):
 
 - People, Words, Story, Notes, Play and everything else on a game's page stay as they are.
 - A stamp has only the picture and the game's name. Details such as "39 people, 81 words" stay on the
   game's page. Only a game that cannot be read says so on its stamp.
+- With 175 % Windows scaling the open book shows 12 stamps, not 24, so pictures and names stay large.
