@@ -19,7 +19,7 @@ frontend/
 │  │  ├─ games/[id]/         → library (a game's page) with play's PlayEntry in it
 │  │  ├─ play/[id]/          → play (the game's picture)
 │  │  ├─ setup/              → setup (only the setup program shows it; no TopBar)
-│  │  └─ dev/                development only: icons, fake-game (go home when installed)
+│  │  └─ dev/                development only: icons, fake-game, book (go home when installed)
 │  └─ lib/
 │     ├─ app/                app shell: TopBar (the title bar: brand, status slot, drag
 │     │                      region), WindowControls (window buttons), ThresholdOverlay
@@ -30,7 +30,8 @@ frontend/
 │     │  │                   cells, scenes/ (book, gem, crest, stars, sky, withoutGold,
 │     │  │                   pageCard, codexPage), pageText (writing on a page),
 │     │  │                   convert + lightmap (poster covers), numeral (a
-│     │  │                   chapter's lamp), wipe + threshold (page wipe maths)
+│     │  │                   chapter's lamp), wipe + threshold (page wipe maths), gl (WebGL2, for the book only)
+│     │  ├─ paper/           pages that are real and drawn: Paper, PaperArt, paint (paper_guidelines.md)
 │     │  ├─ ui/              PageShell (page width + padding), LogoMark, DitherButton + DitherIcon +
 │     │  │                   buttons (door, gear, speech, screen, console), easedWheel (the eased mouse wheel)
 │     │  └─ styles/          tokens.css, components.css (bc-*), app.css

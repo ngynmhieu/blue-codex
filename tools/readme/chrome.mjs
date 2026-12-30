@@ -1,5 +1,6 @@
 // Starts the frontend and a headless Chrome with an empty profile, and talks to
-// one page of it. Used by film.mjs and art.mjs; needs no packages.
+// one page of it. Used by film.mjs, art.mjs and
+// ../book/check.mjs; needs no packages. CHROME is its path, CHROME_FLAGS more flags.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +22,8 @@ export async function withPage({ width, height, scale = 1 }, work) {
   const profile = mkdtempSync(join(tmpdir(), 'blue-codex-film-'));
   const chrome = spawn(CHROME, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio',
-    '--autoplay-policy=no-user-gesture-required', `--force-device-scale-factor=${scale}`, `--window-size=${width},${height}`, 'about:blank',
+    '--autoplay-policy=no-user-gesture-required', `--force-device-scale-factor=${scale}`, `--window-size=${width},${height}`,
+    ...(process.env.CHROME_FLAGS?.split(' ') ?? []), 'about:blank',
   ]);
   try {
     while (!(await up())) await wait(200);

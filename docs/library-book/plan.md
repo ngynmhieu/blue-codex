@@ -1,6 +1,6 @@
 # The plan: building the Library as a book
 
-**Status: waiting for Hieu's approval.** No app code is written yet. What Hieu agreed to is in
+**Status: approved by Hieu on 2026-12-30, being built.** What Hieu agreed to is in
 [README.md](README.md); this file says how to put it into the app, what to watch for, how to
 review it and how to know it works. It is written so that you do not need to read the code. File
 and function names are there only so they can be found. Names marked **new** do not exist yet.
@@ -101,7 +101,7 @@ flowchart LR
   GC["get_cover<br/>only near spreads"] --> ART["art on the page<br/>stamps, ribbon"]
   DOM -->|"where each line stands"| P["paint.ts"]
   ART -->|"drawn in grey"| P
-  P --> T["page picture<br/>1: paper and art, 2: words"]
+  P --> T["page picture<br/>1: paper and art, 2: the same with words"]
   T --> S{"can the graphics<br/>card draw?"}
   S -->|yes| W["stage.ts: bend, light, dither"]
   S -->|no| N["still.ts: lie flat, dither"]
@@ -109,8 +109,8 @@ flowchart LR
   DOM -->|"at rest"| SHARP["the sharp words above"]
 ```
 
-A page's picture has two layers, *paper and art* and *words*. At rest only the first is shown and
-the sharp words lie above it. In motion both are shown and the sharp words are hidden. One picture
+A page's picture has two layers, *paper and art*, and *the same with the words*. At rest the first is shown and
+the sharp words lie above it. In motion the second is shown and the sharp words are hidden. One picture
 does both, where the prototype keeps two.
 
 ### How a page moves
@@ -173,13 +173,15 @@ reachable only at `/dev/book` in a development build. This is the same trick as 
 
 | # | Step | You can see | Tests | Docs in the same step |
 |---|---|---|---|---|
-| 1 | **Paper.** `shared/paper`, the ink tokens, `/dev/book` with one flat page | a page, sharp or in dots | a line is painted at the place the page reports; wrapped lines; Vietnamese letters; art in its box; a change repaints only its own box | new `frontend/docs/paper_guidelines.md` and its row in the map; styling (ink on paper) |
-| 2 | **The drawn book.** `gl.ts`, `shaders.ts`, `stage.ts`, `still.ts`, `engine.ts` | the book in the night; a slider turns a page; a button "lose the graphics card" | the engine's two speeds; picture lost and restored; no WebGL2 → still; everything freed at the end | **ADR-0042**; dithering guidelines: when WebGL, when `DitherCanvas` |
+| 1 ✓ | **Paper.** `shared/paper`, the ink tokens, `/dev/book` with one flat page | a page, sharp or in dots | a line is painted at the place the page reports; wrapped lines; Vietnamese letters; art in its box; a change repaints only its own box | new `frontend/docs/paper_guidelines.md` and its row in the map; styling (ink on paper) |
+| 2 ✓ | **The drawn book.** `gl.ts`, `shaders.ts`, `stage.ts`, `still.ts`, `engine.ts`, the start of `layout.ts` and `Book` | the book in the night; a slider turns a page; a button "lose the graphics card" | the engine's two speeds; picture lost and restored; no WebGL2 → still; everything freed at the end | **ADR-0042**; dithering guidelines: when WebGL, when `DitherCanvas` |
 | 3 | **Stamps.** `layout.ts`, `stamp.ts`, `covers.ts`, `StampPages`, `AddStamp` | 0, 1, 3, 11, 23, 24, 25 and 300 invented games | the table in part 2 as tests; long titles; a cover that is slow, missing or broken; unreadable game; add, busy, refused | library module doc: the stamps, a diagram of loading covers |
 | 4 | **Turning.** `turn.ts`, `Book`, `OpeningPages` | wheel, touchpad, keys, page edges, resizing | falls into place; one spread per swipe; keys; reduced motion; keeps its place when resized; focus goes only to the open spread | library doc: moving in the book; styling: the new motion "Page turn" |
 | 5 | **The ribbon on paper** | the ribbon in `/dev/book`, all its states | the update's tests of today, on paper | update doc |
 | 6 | **The switch.** the route `/`, `BookPage`; the old Library is removed | the new Library in the app | a stamp opens the game's page; back from a game the book is open at its stamp; import then turn to the new stamp; failed load. The tests of a game's page and of Play pass **unchanged** | architecture, frontend guidelines, library, update, backend library (its diagrams name `LibraryPage`), dithering, styling, getting-started, "amended by 0042" in the list of decisions |
 | 7 | **Film and pictures.** `tools/readme`, README, `CHANGELOG.md` | the new README film | none, it is watched | `tools/readme/README.md`, the root README's texts under the film |
+
+✓ is built. After step 2 the work waits until Hieu has measured the page turn on the real computer.
 
 **Order.** 1 → 2 → 3 → 4 → 6 is one chain. 5 can come any time after 2, but before 6. 7 comes last.
 
@@ -529,7 +531,7 @@ graphics card, and the README film. All of that needs Hieu's computer.
 
 ## Questions for Hieu
 
-None is left. The plan waits only for Hieu's approval.
+None is left. Hieu approved the plan on 2026-12-30.
 
 **Answered** (2026-12-30):
 

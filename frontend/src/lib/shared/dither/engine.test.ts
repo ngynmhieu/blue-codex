@@ -108,4 +108,29 @@ describe('engine', () => {
     advanceTo(120);
     expect(queued).toBeNull();
   });
+
+  test('a fast drawable is not held to 30 fps; the others still are', async () => {
+    const { register } = await loadEngine();
+    const page = drawable({ fast: true });
+    const star = drawable();
+    register(page.d);
+    register(star.d);
+    for (let ms = 16; ms <= 64; ms += 16) advanceTo(ms);
+    expect(page.draw).toHaveBeenCalledTimes(4);
+    expect(star.draw).toHaveBeenCalledTimes(1);
+  });
+
+  test('a dirty drawable is drawn once more, also with reduced motion', async () => {
+    const { register, wake } = await loadEngine(true);
+    const a = drawable();
+    a.draw.mockImplementation(() => (a.d.dirty = false));
+    register(a.d);
+    advanceTo(40);
+    a.d.dirty = true;
+    wake();
+    advanceTo(80);
+    advanceTo(120);
+    expect(a.draw).toHaveBeenCalledTimes(2);
+    expect(queued).toBeNull();
+  });
 });

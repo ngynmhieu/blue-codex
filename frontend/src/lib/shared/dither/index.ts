@@ -5,6 +5,8 @@ export * from './bayer';
 export * from './palette';
 export * from './cells';
 export * from './engine';
+export * from './gl';
+export { rnd, smooth } from './scenes/math';
 export * from './threshold';
 export * from './wipe';
 export * from './scenes';

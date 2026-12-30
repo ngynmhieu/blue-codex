@@ -47,6 +47,14 @@ copy in the app.
    column) and starts from the shared classes and
    the dither engine; a new screen should not need anything invented.
 
+## On paper
+
+A page of the book is lapis, so its colours differ: ink is `--paper-ink`, quiet ink `--paper-quiet`
+(both with good contrast), and the focus ring is ink. `--warn` and gold cannot be read there: a
+problem is written in ink and starts with plain words. Words on paper have weight 700, because thin
+strokes break up into dots. The class `.bc-paper` does all this; see
+[paper_guidelines.md](paper_guidelines.md).
+
 ## One gold thing per screen
 
 Gold marks the single thing the eye should land on: the Vietnamese line

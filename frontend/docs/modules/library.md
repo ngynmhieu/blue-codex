@@ -387,3 +387,32 @@ routes/games/[id]/+page.svelte   GamePage with Play's PlayEntry inside it
   review stand out.
 - Scene ids are shown as titles through the Story's scene list; an id that is
   not in the Story is shown as is.
+
+## The book (being built)
+
+The Library will be an open book as wide as the window ([ADR-0042](../../../docs/adr/0042-the-library-is-a-drawn-book.md),
+[plan](../../../docs/library-book/plan.md)). So far it can be seen only in development, with
+`npm run book` (`DevBookPage`, [tools/book](../../../tools/book/README.md)). The app still shows the shelf above.
+
+`widgets/Book.svelte` holds it together. It gets `at`, the place where the book is open (0 the opening,
+1 the next spread, 1.5 a page half turned), the number of `spreads`, and `page`, which says what
+stands on each page.
+
+```mermaid
+flowchart LR
+  AT["at"] --> B["Book"]
+  B -->|"the open spread<br/>and its neighbours"| P["Paper, left and right"]
+  P -->|"a picture of the page"| B
+  L["layout.ts<br/>where the book lies,<br/>how far it is open"] --> S & N
+  B --> S["stage.ts<br/>graphics card: night, bent page, dots"]
+  B -->|"no graphics card,<br/>or it is lost"| N["still.ts<br/>the same book, standing still"]
+```
+
+- **At rest** the sharp words lie above the picture. They fade out within a twentieth of a page as it
+  starts to turn. In a window of 1700 px and wider the opening's lines always stay in dots.
+- **It is drawn only when something changes:** the page, the light under the pointer, or the stars of
+  the opening (30 times a second). While a page moves, as often as the screen shows a picture.
+- **When the size of the window changes** the book waits 0.2 s, then is drawn anew.
+- **When the graphics card is lost** the still book shows at once; when it is back the pages are sent to
+  it again. With reduced motion a half-turned page is never shown and the stars stand still.
+- **Leaving the page** frees the pictures and the graphics card.

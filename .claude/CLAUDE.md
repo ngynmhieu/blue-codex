@@ -50,18 +50,20 @@ decided.
 | `docs/architecture.md` | First, to see the whole system: components, processes, commands, data flow |
 | `docs/getting-started.md` | Installing, running, building, adding a game: the technical detail the root README leaves out |
 | `docs/adr/` | Before changing anything a decision record covers; add a record for a new architectural choice |
-| `docs/library-book/` | Working on the Library as a book: what Hieu agreed to, the clickable prototype, and the plan (`plan.md`). Not in the app yet |
+| `docs/library-book/` | Working on the Library as a book: what Hieu agreed to, the clickable prototype, and the plan (`plan.md`), approved. Being built; the app still shows the old Library |
 | `docs/superpowers/HANDOFF.md` | Starting a session: where things stand, decisions already made, rules |
 | `docs/superpowers/specs/` | Product design (the binding authority) |
 | `docs/superpowers/plans/` | Implementation plans, one per phase |
 | `frontend/docs/frontend_guidelines.md` | Any change under `frontend/` |
 | `frontend/docs/styling_guidelines.md` | Any markup or CSS change |
 | `frontend/docs/dithering_guidelines.md` | Making or changing any image or illustration (generators in `tools/dither/`) |
+| `frontend/docs/paper_guidelines.md` | Putting words or art on a page of the book (`shared/paper`) |
 | `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`library`, `play`, `setup`, `update`) |
 | `backend/docs/backend_guidelines.md` | Any change under `backend/` |
 | `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`, `ocr`, `play`, `setup`, `update`) |
 | `tools/brief/README.md` | Writing or changing a game's Brief, and putting it in the app |
 | `tools/script/README.md` | Preparing a game's script for Play: the sentence file and its ids |
+| `tools/book/README.md` | Looking at the drawn book, measuring it, checking its words |
 | `tools/release/README.md` | Releasing a version: the tag, the signing key, what GitHub does |
 | `docs/adr/0038-rules-protect-the-repository.md` | What GitHub refuses on `main`, version tags and releases, and how to turn the rules on (`.github/rulesets/`) |
 | `tools/readme/README.md` | Changing the root README's film or art, or a screen that the film shows |
@@ -77,6 +79,7 @@ blue-codex/
 │                      + crates/blue-codex-app (Tauri window, state, commands)
 ├─ tools/dither/       dithered-image generators + reference images
 ├─ tools/brief/        the Brief's file format and how to put it in the app (ADR-0019)
+├─ tools/book/         checks the drawn book in a browser (ADR-0042)
 ├─ tools/script/       splits a game's script into sentences for Play (ADR-0027)
 ├─ .github/workflows/  the checks on every push, and the release from a version tag
 ├─ .github/rulesets/   the rules that protect main and the version tags, to import on GitHub (ADR-0038)
@@ -122,6 +125,7 @@ which call the logic in `backend/crates/blue-codex-core/src/library`.
 npm install                 # installs the frontend workspace and the Tauri CLI
 npm run dev                 # tauri dev: Vite on :1420 + the Rust app
 npm run fake-game           # the same, opened on the fake game that tests Play
+npm run book                # the same, opened on the drawn book that is being built
 npm test                    # vitest (frontend) + cargo test (backend)
 npm run check               # svelte-check
 npm run build               # NSIS installer in backend/target/release/bundle/

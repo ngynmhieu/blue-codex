@@ -19,6 +19,9 @@
   --ok: #7fd1a3;
   --warn: #e8a06a;
   --paper-white: #ffffff;
+  /* On the book's paper, which is lapis: ink, quiet ink, and the focus ring. */
+  --paper-ink: var(--night-000);
+  --paper-quiet: var(--field-700);
   /* Subtitles over the game only. */
   --subtitle-ink: #f8f4ea;
   --subtitle-mark: #d5d9e6;

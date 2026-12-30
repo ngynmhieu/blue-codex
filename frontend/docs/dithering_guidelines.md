@@ -148,6 +148,16 @@ stateDiagram-v2
   Running --> [*]: last canvas unregistered
 ```
 
+A drawable may also be `fast` (a page that turns: drawn as often as the screen shows a picture, up to
+120 times a second) or `dirty` (draw it once more, also under reduced motion).
+
+**When not `DitherCanvas`: a large picture that moves.** The Library's book ([ADR-0042](../../docs/adr/0042-the-library-is-a-drawn-book.md))
+covers the window and its pages bend, which is far too much for the processor. It is drawn by the
+graphics card with WebGL2: `gl.ts` starts it, makes pictures and counts their memory; the shaders are
+in `modules/library/book/shaders.ts`. They work with brightness and dither once at the end, with the
+same pattern, colours and cells as everything else. There is one such canvas in the app. Do not add
+another; small art stays on `DitherCanvas`.
+
 - **Live art** (hero, cards, anything themed): `DitherCanvas.svelte` in `frontend/src/lib/shared/dither/`. It takes a `scene` (a function `(x, y, t, light, aspect) => L`, in `scenes/`: `book`, `bookCutout`, `gem`, `crest`, `stars`, `pageCard` (the "Add a game" card), the factory `codexPage(text, half)` for the Library's opening image (both in "Page scenes" below), the factory `codexLogo(parts)` for the brand mark ("The logo" below) and the factory `skyScene(points, links, selected, matches)` for the Cast sky; `withoutGold(scene)` wraps any scene so it never reaches the gold tone, for art that must not compete with a screen's one gold thing), a `ground` (`'night'` or `'field'`, the dark tone), `cellPx` (1 to 4 device pixels per cell: 3 or 4 for art, 1 or 2 for the small logo), and optional `lantern` (the pointer or focus moves a soft light the scene can use), `animated` and `label` (adds `role="img"`; without it the canvas is `aria-hidden`). It fills its parent, so put it in a `position: relative; overflow: hidden` box whose background is the dark tone. A scene value below 0 is transparent.
 - **How it draws:** `cells.ts` picks a whole number of cells per device pixel, so there is no moiré at 125 % or 150 % scaling; `engine.ts` is the one shared `requestAnimationFrame` loop (30 fps cap, skips off-screen canvases, draws once under `prefers-reduced-motion`, idles when nothing needs a draw); the palette is read from the tokens by `palette.ts`. When a canvas redraws is in "The engine" above.
 - **Covers from posters:** `convert.ts` and `lightmap.ts` turn a game poster into a cover (see the next section); `lightMapScene(map, gold)` is the Scene a stored cover is drawn with, and `wideCover(map, gold)(top)` draws a band of it across a whole window: smoothed, because it is much enlarged, and fading into the night at its foot (`intoNight`).
