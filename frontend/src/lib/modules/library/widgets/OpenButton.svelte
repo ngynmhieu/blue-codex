@@ -18,7 +18,9 @@
     small: boolean;
   } = $props();
 
+  // Kept apart: the pointer leaving must not dim a button that has the keyboard.
   let pointed = $state(false);
+  let focused = $state(false);
   let down = $state(false);
   const plate = $derived(plateSize(cell, small));
   const drawing = $derived({ w: plate.w + 2 * ROOM, h: plate.h + 2 * ROOM });
@@ -35,8 +37,8 @@
   style:--room="{ROOM * cell}px"
   onmouseenter={() => (pointed = true)}
   onmouseleave={() => (pointed = false)}
-  onfocus={(e) => (pointed ||= e.currentTarget.matches(':focus-visible'))}
-  onblur={() => (pointed = false)}
+  onfocus={(e) => (focused = e.currentTarget.matches(':focus-visible'))}
+  onblur={() => (focused = false)}
   onpointerdown={(e) => (down = e.button === 0)}
   onpointerup={release}
   onpointerleave={release}
@@ -44,13 +46,14 @@
 >
   <!-- DitherIcon reads its size only once. -->
   {#key `${cell} ${small}`}
-    <DitherIcon {picture} lit={pointed} size={drawing} {cell} edge={false} />
+    <DitherIcon {picture} lit={pointed || focused} size={drawing} {cell} edge={false} />
   {/key}
 </a>
 
 <style>
   /* flow-root keeps the drawing's negative margin from moving the link itself. */
   .open { display: flow-root; cursor: pointer; }
-  .open:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+  /* Outside the room around the plate, where the lit dots are. */
+  .open:focus-visible { outline: 2px solid var(--gold); outline-offset: var(--room); }
   .open > :global(canvas) { margin: calc(-1 * var(--room)); pointer-events: none; }
 </style>

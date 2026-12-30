@@ -120,6 +120,32 @@ describe('OpenButton', () => {
     await vi.waitFor(() => expect(painted()).toBe(rest));
   });
 
+  it('lights while it has the keyboard, also when the pointer comes and goes', async () => {
+    const link = open();
+    await vi.waitFor(() => expect(painted()).toBeGreaterThan(0));
+    const rest = painted();
+    link.focus();
+    await vi.waitFor(() => expect(painted()).toBeGreaterThan(rest));
+    const lit = painted();
+    await fireEvent.mouseEnter(link);
+    await fireEvent.mouseLeave(link);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(painted()).toBe(lit);
+    link.blur();
+    await vi.waitFor(() => expect(painted()).toBe(rest));
+  });
+
+  it('stays the same focused link, and lit, when it is drawn anew', async () => {
+    const view = render(OpenButton, props);
+    const link = view.getByRole('link');
+    link.focus();
+    await view.rerender({ ...props, cell: 2, small: true });
+    expect(view.getByRole('link')).toBe(link);
+    expect(document.activeElement).toBe(link);
+    // 66 × 31 cells, with the gold edge around the 58 × 23 plate.
+    await vi.waitFor(() => expect(painted()).toBeGreaterThan(58 * 23));
+  });
+
   it('goes down while the mouse button is pressed on it', async () => {
     const link = open();
     await vi.waitFor(() => expect(firstRow()).toBe(4));
