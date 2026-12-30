@@ -152,7 +152,8 @@ export function usePointers(root: HTMLElement): () => void {
 
   /** The window losing the focus ends a press; a button on the page losing it does not. */
   function blurred(e: Event) {
-    if (e.target === window) lift();
+    // The window itself is no node.
+    if (!(e.target instanceof Node)) lift();
   }
 
   const timer = setInterval(() => {
