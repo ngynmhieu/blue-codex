@@ -255,6 +255,8 @@
   .go { margin-top: 28px; }
   .small h1 { font-size: var(--text-head); }
   .small .rest { font-size: var(--text); }
-  .small .go { margin-top: var(--space-4); }
+  /* Tight, so two lines of title and a reason still fit at 960 × 600. */
+  .small .counts { margin-top: var(--space-2); }
+  .small .go { margin-top: var(--space-3); }
   .choose { position: absolute; left: 6.5%; bottom: 40px; }
 </style>

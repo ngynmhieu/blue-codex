@@ -84,7 +84,7 @@
     </div>
   {/if}
   <button type="button" class="add" aria-label="Add a game" aria-busy={busy} onclick={add}>+</button>
-  {#if reason}<p class="reason" role="alert" title={reason}>{reason}</p>{/if}
+  {#if reason}<p class="reason" data-quiet role="alert" title={reason}>{reason}</p>{/if}
 </div>
 
 <style>

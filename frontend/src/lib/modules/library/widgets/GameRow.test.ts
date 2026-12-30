@@ -169,6 +169,8 @@ describe('GameRow add', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('A game called "reef" is already in your library.');
     expect(alert.getAttribute('title')).toBe('A game called "reef" is already in your library.');
+    // It stands below the row's box, so the stars are kept off it by itself.
+    expect(alert.hasAttribute('data-quiet')).toBe(true);
     expect(props.onadded).not.toHaveBeenCalled();
   });
 
