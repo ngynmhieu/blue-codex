@@ -68,8 +68,13 @@ describe('usePointers', () => {
     expect(side('hand')).toBe(32);
     move(300, window.innerHeight - 20);
     expect(side('hand')).toBe(32);
-    move(2, 100);
+    // The large hand reaches 18 px left of where it points, the arrow 5 px above.
+    move(17, 100);
     expect(side('hand')).toBe(32);
+    move(18, 100);
+    expect(side('hand')).toBe(51);
+    move(300, 4);
+    expect(side('arrow')).toBe(32);
     move(300, 100);
     expect(side('hand')).toBe(51);
   });
@@ -90,6 +95,20 @@ describe('usePointers', () => {
       vi.advanceTimersByTime(1);
       expect(pointer('arrow'), release).toBe(up);
     }
+  });
+
+  it('stays down when something on the page loses the focus', () => {
+    fakeCanvas();
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    stop = usePointers(root);
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+    window.dispatchEvent(new MouseEvent('pointerdown', { clientX: 300, clientY: 100 }));
+    const pressed = pointer('arrow');
+    field.blur();
+    vi.advanceTimersByTime(200);
+    expect(pointer('arrow')).toBe(pressed);
+    field.remove();
   });
 
   it('shines every few seconds, but not under reduced motion', () => {

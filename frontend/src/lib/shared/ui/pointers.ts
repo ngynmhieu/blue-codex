@@ -55,9 +55,13 @@ const KINDS = Object.keys(POINTERS) as Kind[];
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 /** Frames 0..13 are the shine going across; this one is the pointer pressed down. */
 const PRESSED = 14;
-/** Browsers swap a pointer over 32 px for the system one where it would leave the window. */
+/**
+ * Browsers swap a pointer over 32 px for the system one where it would leave the window:
+ * the large one is 51 px, and reaches up to 18 px left of where it points and 5 px above.
+ */
 const EDGE_PX = 51;
-const LEFT_EDGE_PX = 4;
+const LEFT_EDGE_PX = 18;
+const TOP_EDGE_PX = 5;
 const RELEASE_MS = 90;
 
 type Colours = { night: string; ink: string; lapis: string; gold: string; goldBright: string };
@@ -125,7 +129,8 @@ export function usePointers(root: HTMLElement): () => void {
   }
 
   function size(e: PointerEvent) {
-    const near = e.clientX > window.innerWidth - EDGE_PX || e.clientY > window.innerHeight - EDGE_PX || e.clientX < LEFT_EDGE_PX;
+    const near =
+      e.clientX > window.innerWidth - EDGE_PX || e.clientY > window.innerHeight - EDGE_PX || e.clientX < LEFT_EDGE_PX || e.clientY < TOP_EDGE_PX;
     const next = near ? 2 : 3;
     if (next === z) return;
     z = next;
@@ -145,6 +150,11 @@ export function usePointers(root: HTMLElement): () => void {
     }, RELEASE_MS);
   }
 
+  /** The window losing the focus ends a press; a button on the page losing it does not. */
+  function blurred(e: Event) {
+    if (e.target === window) lift();
+  }
+
   const timer = setInterval(() => {
     if (document.hidden) return;
     const t = Math.floor(performance.now() / 90) % 40;
@@ -154,7 +164,7 @@ export function usePointers(root: HTMLElement): () => void {
     if (!down) apply();
   }, 45);
 
-  const listeners = { pointermove: size, pointerdown: press, pointerup: lift, pointercancel: lift, blur: lift };
+  const listeners = { pointermove: size, pointerdown: press, pointerup: lift, pointercancel: lift, blur: blurred };
   // Capture: a widget that stops an event must not leave the pointer stuck.
   for (const [type, listen] of Object.entries(listeners)) window.addEventListener(type, listen as EventListener, true);
   apply();
