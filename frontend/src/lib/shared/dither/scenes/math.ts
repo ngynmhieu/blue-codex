@@ -21,3 +21,13 @@ export const rnd = (s: number): number => {
   const x = Math.sin(s * 127.1) * 43758.5453;
   return x - Math.floor(x);
 };
+
+/**
+ * The same kind of number for cell `i` in layer `k`, from whole-number hashing: it does
+ * not repeat or band over the hundreds of thousands of cells of a full window.
+ */
+export const cellNoise = (i: number, k: number): number => {
+  let h = Math.imul(i + 1, 374761393) + Math.imul(k, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};

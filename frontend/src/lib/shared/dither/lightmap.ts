@@ -35,8 +35,11 @@ function goldCut(map: Uint8Array, gold: number): number {
   return v > 255 ? Infinity : v / 255;
 }
 
-/** The tone map: `v < cut ? 0.49·v : 0.82 + 0.2·min(1, (v − cut) / (1 − cut))`, `cut` from `goldCut`. */
-function tones(map: Uint8Array, gold: number): Float64Array {
+/**
+ * A cover's tones as numbers, one per byte of its light map:
+ * `v < cut ? 0.49·v : 0.82 + 0.2·min(1, (v − cut) / (1 − cut))`, `cut` from `goldCut`.
+ */
+export function coverLight(map: Uint8Array, gold: number): Float64Array {
   const cut = goldCut(map, gold);
   const span = Math.max(0.01, 1 - cut);
   return Float64Array.from(map, (byte) => {
@@ -57,7 +60,7 @@ const inside = (v: number, size: number) => Math.min(size - 1, Math.max(0, Math.
 
 /** A cover's light map (240×320 bytes) as a Scene, read with nearest sampling. */
 export function lightMapScene(map: Uint8Array, gold: number): Scene {
-  const L = tones(map, gold);
+  const L = coverLight(map, gold);
   return (x, y, _t, light, aspect) =>
     lit(L[inside(y * COVER_H, COVER_H) * COVER_W + inside(x * COVER_W, COVER_W)], x, y, light, aspect);
 }
@@ -75,7 +78,7 @@ export const intoNight = (y: number): number => 1 - smooth(0.5, 0.92, y);
  * the band is cheap.
  */
 export function wideCover(map: Uint8Array, gold: number): (top: number) => Scene {
-  const L = tones(map, gold);
+  const L = coverLight(map, gold);
   const at = (x: number, y: number) => L[inside(y, COVER_H) * COVER_W + inside(x, COVER_W)];
   return (top) => (x, y, _t, light, aspect) => {
     const dark = intoNight(y);

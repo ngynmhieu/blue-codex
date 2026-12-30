@@ -1,4 +1,5 @@
 export type { Light, Scene } from './types';
+export { cellNoise, smooth } from './math';
 export { book, bookCutout } from './book';
 export { gem } from './gem';
 export { crest } from './crest';

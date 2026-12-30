@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COVER_H, COVER_W } from './convert';
-import { bandShare, lightMapScene, wideCover } from './lightmap';
+import { bandShare, coverLight, lightMapScene, wideCover } from './lightmap';
 
 const N = COVER_W * COVER_H;
 /** A ramp: 0 at the top-left to 255 at the bottom-right, row by row. */
@@ -71,6 +71,14 @@ describe('lightMapScene', () => {
     const gold = s(0.999, 0.999, 0, dark, 0.75);
     expect(gold).toBeGreaterThanOrEqual(0.82);
     expect(s(0.999, 0.999, 0, { x: 0.999, y: 0.999, on: 1 }, 0.75)).toBe(gold);
+  });
+});
+
+describe('coverLight', () => {
+  it('gives the tones a cover scene reads, one number per byte of the map', () => {
+    const L = coverLight(ramp, 0.05);
+    expect(L.length).toBe(N);
+    expect(Array.from(L)).toEqual(sample(lightMapScene(ramp, 0.05)));
   });
 });
 

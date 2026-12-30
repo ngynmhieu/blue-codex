@@ -101,6 +101,61 @@ describe('DitherCanvas', () => {
     expect([...p.data.slice(0, 4)]).toEqual(GOLD);
   });
 
+  describe('layout', () => {
+    const last = () => ({ w: painted[painted.length - 1].w, h: painted[painted.length - 1].h });
+    /** The listeners of the resolution queries, by query. */
+    let watched: Map<string, () => void>;
+
+    beforeEach(() => {
+      watched = new Map();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private cb: ResizeObserverCallback) {}
+          observe(el: Element) {
+            this.cb([{ target: el, contentRect: { width: 101, height: 51 } } as ResizeObserverEntry], this as never);
+          }
+          disconnect() {}
+        },
+      );
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: false,
+        addEventListener: (_: string, l: () => void) => watched.set(query, l),
+        removeEventListener: () => watched.delete(query),
+      }));
+    });
+
+    afterEach(() => Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true }));
+
+    test("keeps the cells inside the box unless the fit is 'cover'", () => {
+      const a = render(DitherCanvas, { scene: () => 0, cellPx: 4 });
+      expect(last()).toEqual({ w: 25, h: 12 });
+      a.unmount();
+      render(DitherCanvas, { scene: () => 0, cellPx: 4, fit: 'cover' });
+      expect(last()).toEqual({ w: 26, h: 13 });
+    });
+
+    test('lays out again when the cell or the fit changes, without a resize', async () => {
+      const r = render(DitherCanvas, { scene: () => 0, cellPx: 4, fit: 'cover' });
+      await r.rerender({ cellPx: 2 });
+      expect(last()).toEqual({ w: 51, h: 26 });
+      expect(r.container.querySelector('canvas')!.style.width).toBe('102px');
+      await r.rerender({ fit: 'inside' });
+      expect(last()).toEqual({ w: 50, h: 25 });
+    });
+
+    test('lays out again each time the display scaling changes', () => {
+      const r = render(DitherCanvas, { scene: () => 0, cellPx: 4, fit: 'cover' });
+      expect([...watched.keys()]).toEqual(['(resolution: 1dppx)']);
+      Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+      watched.get('(resolution: 1dppx)')!();
+      expect(last()).toEqual({ w: 51, h: 26 });
+      expect([...watched.keys()]).toEqual(['(resolution: 2dppx)']);
+      r.unmount();
+      expect(watched.size).toBe(0);
+    });
+  });
+
   describe('animated reporting', () => {
     let frame: (() => void) | null;
     let clock: number;
