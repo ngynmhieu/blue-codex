@@ -200,9 +200,9 @@
 <style>
   /* Over the night. It lets the pointer through, but for its buttons. */
   .layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-  button { pointer-events: auto; padding: 0; border: 0; background: none; cursor: pointer; }
+  button { pointer-events: auto; padding: 0; border: 0; background: none; cursor: var(--pointer-hand, pointer); }
   button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-  .comet { position: absolute; }
+  .comet { position: absolute; cursor: var(--pointer-sword, pointer); }
   .star { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; }
   /* Centred on the head, but ending before the picture. */
   .words {
@@ -218,7 +218,7 @@
   .said:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
   .problem { color: var(--warn); }
   .choices { display: flex; gap: var(--space-6); pointer-events: auto; }
-  .update { color: var(--gold); font-weight: 600; }
+  .update { color: var(--gold); font-weight: 600; cursor: var(--pointer-sword, pointer); }
   .update:hover { color: var(--gold-bright); }
   .later { color: var(--ink-muted); }
   .later:hover { color: var(--ink); }

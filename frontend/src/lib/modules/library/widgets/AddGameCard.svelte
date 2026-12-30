@@ -50,7 +50,7 @@
     color: var(--ink-muted);
     font: inherit;
     text-align: left;
-    cursor: pointer;
+    cursor: var(--pointer-quill, pointer);
     transition: transform var(--dur-reveal) var(--ease-reveal), color var(--dur-hover) var(--ease-out);
   }
   .card:hover,

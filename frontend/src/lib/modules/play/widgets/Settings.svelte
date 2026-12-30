@@ -85,7 +85,7 @@
   .name { display: block; margin: 0; color: var(--lapis); }
   input[type='text'] { width: 100%; height: 40px; padding: 0; border: 0; border-bottom: 1px solid var(--lapis); border-radius: 0; background: none; color: var(--ink); font: inherit; }
   input[type='text']:focus-visible { outline: 0; border-color: var(--gold); }
-  input[type='range'] { appearance: none; display: block; width: 100%; height: 30px; margin: 0 0 24px; background: none; cursor: pointer; }
+  input[type='range'] { appearance: none; display: block; width: 100%; height: 30px; margin: 0 0 24px; background: none; cursor: var(--pointer-hand, pointer); }
   input[type='range']:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
   input[type='range']::-webkit-slider-runnable-track {
     height: 12px;

@@ -77,7 +77,7 @@
     border: 0;
     background: transparent;
     color: var(--ink-muted);
-    cursor: default;
+    cursor: var(--pointer-arrow, default);
     transition: background var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
   }
   .ctl:hover { background: var(--night-300); color: var(--ink); }

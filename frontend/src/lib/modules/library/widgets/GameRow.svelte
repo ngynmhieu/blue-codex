@@ -112,7 +112,7 @@
     background: none;
     color: var(--lapis);
     font-size: var(--text-head);
-    cursor: pointer;
+    cursor: var(--pointer-quill, pointer);
     opacity: 0.75;
     transition: opacity var(--dur-hover) var(--ease-out), transform var(--dur-hover) var(--ease-out);
   }

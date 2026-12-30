@@ -52,7 +52,7 @@
 
 <style>
   /* flow-root keeps the drawing's negative margin from moving the link itself. */
-  .open { display: flow-root; cursor: pointer; }
+  .open { display: flow-root; cursor: var(--pointer-sword, pointer); }
   /* Outside the room around the plate, where the lit dots are. */
   .open:focus-visible { outline: 2px solid var(--gold); outline-offset: var(--room); }
   .open > :global(canvas) { margin: calc(-1 * var(--room)); pointer-events: none; }

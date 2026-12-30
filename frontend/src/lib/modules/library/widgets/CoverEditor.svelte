@@ -316,10 +316,10 @@
   .editor { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-8); }
   .left, .right { display: flex; flex-direction: column; gap: var(--space-4); }
   .stage { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--radius-sm); background: var(--night-100); border: 1px solid var(--line); }
-  .crop { position: absolute; inset: 0; cursor: grab; touch-action: none; }
-  .crop:active { cursor: grabbing; }
+  .crop { position: absolute; inset: 0; cursor: var(--pointer-hand, grab); touch-action: none; }
+  .crop:active { cursor: var(--pointer-hand, grabbing); }
   .crop:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-  .pick { position: absolute; inset: 0; cursor: pointer; border-radius: var(--radius-sm); }
+  .pick { position: absolute; inset: 0; cursor: var(--pointer-hand, pointer); border-radius: var(--radius-sm); }
   .pick:focus-within { border-color: var(--gold); }
   .pick-title { color: var(--ink); }
   .file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -333,7 +333,7 @@
   .slider input { accent-color: var(--lapis); }
   .slider input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); overflow: hidden; }
-  .seg button { appearance: none; border: 0; background: transparent; color: var(--ink-muted); min-height: 36px; padding: 0 16px; cursor: pointer; transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out); }
+  .seg button { appearance: none; border: 0; background: transparent; color: var(--ink-muted); min-height: 36px; padding: 0 16px; cursor: var(--pointer-hand, pointer); transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out); }
   .seg button + button { border-left: 1px solid var(--line-strong); }
   .seg button:hover { color: var(--ink); }
   .seg button[aria-pressed='true'] { background: var(--field-500); color: var(--ink); }

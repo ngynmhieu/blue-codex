@@ -81,7 +81,7 @@
 
 <style>
   .art { position: relative; height: clamp(300px, 31vw, 520px); overflow: hidden; background: var(--night-100); }
-  .own { cursor: grab; touch-action: none; }
-  .own:active { cursor: grabbing; }
+  .own { cursor: var(--pointer-hand, grab); touch-action: none; }
+  .own:active { cursor: var(--pointer-hand, grabbing); }
   .own:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 </style>

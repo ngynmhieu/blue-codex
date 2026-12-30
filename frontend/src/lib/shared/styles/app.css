@@ -11,6 +11,13 @@
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--night-100); font-family: var(--font); }
 
+/* The app's own mouse (ui/pointers.ts). The browser gives links, buttons and fields a
+   pointer of its own, so each kind is named here; the arrow is inherited by the rest. */
+html { cursor: var(--pointer-arrow, auto); }
+a[href], button, summary, input[type='range'], input[type='file'] { cursor: var(--pointer-hand, pointer); }
+input:not([type]), input[type='text'], input[type='search'], textarea { cursor: var(--pointer-beam, text); }
+button:disabled, input:disabled { cursor: var(--pointer-arrow, default); }
+
 /* The dithered scroll bar ("5B"), everywhere: a 2 px dotted rail (2 px on, 4 px off)
    down the middle of a 12 px gutter, and a thumb that shows as an 8 px wide checker
    of 2 px lapis cells (a 4 px tile, inside 2 px transparent side borders), solid
