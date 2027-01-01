@@ -43,7 +43,7 @@ pub fn group(picture: &Picture, lines: Vec<TextLine>) -> Vec<SeenBubble> {
     for (row, is_name) in rows.into_iter().zip(named) {
         match blocks.iter_mut().find(|block| continues(block, &row, is_name)) {
             Some(block) => {
-                block.area = around(block.area, row.area);
+                block.area = block.area.around(row.area);
                 block.text = format!("{} {}", block.text, row.text);
                 block.rows += 1;
                 block.height = block.height.max(row.height);
@@ -84,7 +84,7 @@ fn split(line: TextLine) -> Vec<Block> {
     for Word { text, area } in line.words {
         match rows.last_mut() {
             Some(row) if area.left - row.area.right <= 1.5 * height => {
-                row.area = around(row.area, area);
+                row.area = row.area.around(area);
                 row.text = format!("{} {text}", row.text);
                 row.height = row.area.bottom - row.area.top;
             }
@@ -121,15 +121,6 @@ fn names(name: &Block, block: &Block) -> bool {
     let left = (block.area.left - name.area.left) / height;
     let gap = (block.area.top - name.area.bottom) / height;
     block.on_paper && !name.on_paper && name.rows == 1 && (-0.5..=5.5).contains(&left) && (-1.0..=1.0).contains(&gap) && name.area.top < block.area.top
-}
-
-fn around(a: Area, b: Area) -> Area {
-    Area {
-        left: a.left.min(b.left),
-        top: a.top.min(b.top),
-        right: a.right.max(b.right),
-        bottom: a.bottom.max(b.bottom),
-    }
 }
 
 /// Bubble paper is bright and even; the letters on it are a small dark part.

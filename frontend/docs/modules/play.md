@@ -27,24 +27,30 @@ flowchart LR
   watch --> msg["messages.ts<br/>one sentence"]
   card --> msg
   subs --> stage
+  lens["Lens.svelte<br/>lens.ts"] --> stage
+  video -- "a drag" --> lens
+  lens -- "translateArea()" --> look["Rust: translate_area"]
 ```
 
 ## Structure
 
 ```
 frontend/src/lib/modules/play/
-├─ api.ts        types + checkPlay, openPlay, updateGameText, readPicture, closePlay, openFakeGame
+├─ api.ts        types + checkPlay, openPlay, updateGameText, readPicture, closePlay, translateArea, cancelLookup, openFakeGame
 ├─ index.ts      public API (api.ts only)
 ├─ card.ts       which device is the card; opens it and gets it back
 ├─ devices.ts    the real card, over the browser's device API
 ├─ watch.ts      frozen, no picture, or the PC slept
 ├─ settings.ts   what Play remembers
 ├─ place.ts      which subtitles fit, where, and how large
+├─ lens.ts       where the Vietnamese of a dragged area goes
+├─ colour.ts     the colour of a text in the picture
+├─ tear.ts       the torn edge of a dragged area, and the dark around it
 ├─ shadow.ts     how strong the shadow behind the words must be
 ├─ heard.ts      the last texts read and what became of them
 ├─ messages.ts   what the stage says when something is wrong
 ├─ fonts.ts      loads the subtitle letters before playing
-├─ picture.ts    a video's picture → grey bytes
+├─ picture.ts    a video's picture → grey bytes, whole or a part
 ├─ readLoop.ts   one read at a time, about 4 a second
 ├─ fake/         the fake game (development only)
 │  ├─ scenario.ts   checks(): who talks when, and what should be seen
@@ -52,7 +58,7 @@ frontend/src/lib/modules/play/
 │  ├─ draw.ts       painter(): one moment of it → a canvas
 │  └─ judge.ts      judge(): the reader's answers → passed, or what went wrong
 ├─ testCard.ts   a card for the unit tests
-├─ widgets/      Stage, Subtitles, Settings and HeardList (the panels beside the game, on Side), PickList
+├─ widgets/      Stage, Subtitles, Lens (translate an area), Settings and HeardList (the panels beside the game, on Side), PickList
 └─ pages/        PlayEntry (Play's part of a game's page), PlayPage, FakeGamePage
 ```
 
@@ -115,6 +121,63 @@ A dark edge around each picture keeps it visible on a bright scene.
 | F, or double click | full screen on and off (Esc also leaves it) |
 | M | mute |
 | Esc, or a click on the picture | closes the panel beside the game |
+| Drag over the picture | translates the text there (next part); then Esc or a click goes back to the game |
+
+### Translate an area
+
+For text that is not part of the story: hold the left button, drag over it, let go
+([ADR-0044](../../../docs/adr/0044-a-small-model-for-text-outside-the-script.md)). `Lens.svelte`
+does it all on its own layer over the video.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Game
+  Game --> Dragging: pressed and moved more than 6 px<br/>(the picture is held)
+  Dragging --> Waiting: let go
+  Dragging --> Game: tiny area (under 30×20 on the layer),<br/>Esc, or the pointer is lost
+  Waiting --> Shown: the answer
+  Shown --> Dragging: another area, on the same held picture
+  Waiting --> Dragging: another area (the running one is cancelled)
+  Waiting --> Game: click, Esc
+  Shown --> Game: click, Esc
+```
+
+- **The picture is held, the game is not.** The Switch goes on, and so do the sound, the
+  reading and the subtitles, which are only hidden, like the buttons and messages at the
+  top. A line that is still open is there afterwards.
+- **A click keeps its meaning:** up to 6 px of movement it closes the panel, and a double click
+  is full screen. While the picture is held, a click or Esc only goes back to the game; an open
+  panel stays. Between the buttons at the top a drag can start too.
+- **Where the words go** (`lens.ts`): a list of names stands beside the area, on the side with more
+  room, each name at its own row; names in the same row are joined with " · ". Anything else, or
+  a list that does not fit there, stands under the area, or above it. Near the right edge single
+  rows end where the area ends, so they stay close to it. The letters shrink
+  to 24 px only to fit. If that is not enough, as when the whole
+  picture is selected, they stand on the area itself, which then goes dark too, down to 18 px.
+- **How the words look:** as large as the English and in its colour, in the subtitles' font.
+  The size comes from the height of a capital letter, which the core measures from the boxes of
+  the words; names that differ by less than a fifth get one size, 24 to 90 px. The
+  colour (`colour.ts`) comes from the held picture: what is most common in a thin rim around the
+  text is behind it, and the pixels furthest from that are the letters. Light letters win over
+  their dark outline. A dark colour is made stronger and lighter until it can be read on the
+  darkened picture. A dark grey or brown, or a text that does not stand out, keeps the
+  subtitles' colours, with gold for a name over a description.
+- **The torn edge** (`tear.ts`): the dark around the area is drawn in cells of 2 px, like the app's
+  art. How rough it is depends on the place on the screen, so the edge does not jitter while you
+  drag. While the answer is made the edge moves slowly; with the answer it stops where it is.
+  At rest nothing is drawn.
+- **After 2 seconds** without an answer it says that the first time can take a minute, as the
+  model has to be loaded. "Nothing to translate here" means that Windows read nothing, or
+  only numbers and short marks such as "HP". Short menu words such as "OK" are translated.
+  Anything wrong is a sentence under what was found
+  ([backend](../../../backend/docs/modules/lookup.md#the-model)).
+- **It also ends** when full screen starts or ends, the window is hidden, or the picture is lost
+  or changes its size. Every end cancels a running translation.
+- **In full screen Esc is the lens's first:** the browser lends it the key meanwhile, so the
+  first press ends the lens and the next one leaves full screen.
+- Coordinates: the layer is 1920 wide like the subtitles', and as high as the picture's shape
+  asks (1080 for 16:9). `cutOut` in `picture.ts` works in the
+  video's own pixels, so a 1280×720 picture works as well.
 
 ### The panels beside the game
 
@@ -171,6 +234,7 @@ flowchart LR
 | Sound | "The card's own sound" if it has one, every other sound input, "No sound" | only the sound changes; the picture goes on |
 | Volume | a bar; it says "Volume, muted" while muted | moving it also ends mute |
 | The hero's name | only when the game has a hero and translations | counts when you leave the field or press Enter; subtitles start again with it. Empty means the name in the game's text |
+| Translation model | the model for [areas](#translate-an-area); there is only one | nothing to change yet |
 
 A gold diamond slides to what you pick (`PickList`). A device that is plugged in or out
 changes the lists while they are open. The stage never saves the choice itself, so the fake

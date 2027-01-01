@@ -3,8 +3,9 @@
 A personal Windows app that shows a Nintendo Switch game from a capture card
 and puts the Vietnamese translation of each English dialogue line under it,
 like subtitles. The translations are written ahead of time by a top-tier
-agent (Claude Code) from the game's script and Brief; the app has no
-translation model (ADR-0020). Tauri 2 (Rust core) + SvelteKit (Svelte 5)
+agent (Claude Code) from the game's script and Brief, never by a model in the
+app (ADR-0020). Text outside the script (menus, skills, items) can be dragged
+over; a small model on the PC translates it then (ADR-0044). Tauri 2 (Rust core) + SvelteKit (Svelte 5)
 frontend.
 
 ## Rule 1 — The docs are how the developer understands the code
@@ -58,9 +59,9 @@ decided.
 | `frontend/docs/dithering_guidelines.md` | Making or changing any image or illustration (generators in `tools/dither/`) |
 | `frontend/docs/modules/<feature>.md` | Changing that feature's UI (`library`, `play`, `setup`, `update`) |
 | `backend/docs/backend_guidelines.md` | Any change under `backend/` |
-| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`, `ocr`, `play`, `setup`, `update`) |
+| `backend/docs/modules/<feature>.md` | Changing that feature's Rust code (`library`, `lookup`, `ocr`, `play`, `setup`, `update`) |
 | `tools/brief/README.md` | Writing or changing a game's Brief, and putting it in the app |
-| `tools/script/README.md` | Preparing a game's script for Play: the sentence file and its ids |
+| `tools/script/README.md` | Preparing a game's script for Play: the sentence file and its ids, and the game's word list |
 | `tools/release/README.md` | Releasing a version: the tag, the signing key, what GitHub does |
 | `docs/adr/0038-rules-protect-the-repository.md` | What GitHub refuses on `main`, version tags and releases, and how to turn the rules on (`.github/rulesets/`) |
 | `tools/readme/README.md` | Changing the root README's film or art, or a screen that the film shows |

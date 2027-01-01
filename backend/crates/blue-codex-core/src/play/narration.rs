@@ -70,7 +70,7 @@ impl Narration {
                     Some((p, whole)) => {
                         p.sentences = p.sentences.start.min(m.sentences.start)..p.sentences.end.max(m.sentences.end);
                         whole.text = format!("{} {}", whole.text, s.text);
-                        whole.area = around(whole.area, s.area);
+                        whole.area = whole.area.around(s.area);
                     }
                     None => places.push((m, s)),
                 },
@@ -149,10 +149,6 @@ impl Narration {
 
 fn overlap(a: &Match, b: &Match) -> bool {
     a.sentences.start < b.sentences.end && b.sentences.start < a.sentences.end
-}
-
-fn around(a: Area, b: Area) -> Area {
-    Area { left: a.left.min(b.left), top: a.top.min(b.top), right: a.right.max(b.right), bottom: a.bottom.max(b.bottom) }
 }
 
 #[cfg(test)]

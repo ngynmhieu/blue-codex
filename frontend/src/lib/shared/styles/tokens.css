@@ -23,6 +23,8 @@
   --subtitle-ink: #f8f4ea;
   --subtitle-mark: #d5d9e6;
   --subtitle-shadow: 5 8 20;
+  /* Around a selected area of the game. */
+  --lens-dark: rgb(8 12 29 / 0.8);
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;

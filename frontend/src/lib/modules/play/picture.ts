@@ -1,5 +1,5 @@
 // Copies the picture a video is showing, as the grey bytes the reader wants.
-import type { Grey } from './api';
+import type { Area, Grey } from './api';
 
 export function toGrey(rgba: Uint8ClampedArray): Uint8Array {
   const grey = new Uint8Array(rgba.length / 4);
@@ -25,4 +25,28 @@ export function pictureCopier(): (video: HTMLVideoElement) => Grey | null {
     context.drawImage(video, 0, 0);
     return { width, height, bytes: toGrey(context.getImageData(0, 0, width, height).data) };
   };
+}
+
+/** Windows reads a word better with a little of the picture around it. */
+const AROUND = 40;
+
+export interface CutOut {
+  grey: Grey;
+  /** The area inside the cut-out. */
+  area: Area;
+  /** Where the cut-out was in the picture. */
+  left: number;
+  top: number;
+}
+
+/** A part of a held picture with a little around it, all in the picture's own pixels. */
+export function cutOut(canvas: HTMLCanvasElement, area: Area): CutOut {
+  const left = Math.max(0, Math.floor(area.left - AROUND));
+  const top = Math.max(0, Math.floor(area.top - AROUND));
+  const width = Math.min(canvas.width, Math.ceil(area.right + AROUND)) - left;
+  const height = Math.min(canvas.height, Math.ceil(area.bottom + AROUND)) - top;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('The picture could not be copied.');
+  const bytes = toGrey(context.getImageData(left, top, width, height).data);
+  return { grey: { width, height, bytes }, area: { left: area.left - left, top: area.top - top, right: Math.min(width, area.right - left), bottom: Math.min(height, area.bottom - top) }, left, top };
 }

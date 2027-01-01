@@ -45,6 +45,26 @@ Speakers who go by a title can have a Vietnamese one, in an optional
 `translations/speakers.json` beside the sentences
 ([format](../../backend/docs/modules/play.md#the-speakers-titles), ADR-0041).
 
+## The game's words
+
+The script has no skills, items or menus. Their Vietnamese goes into an optional
+`translations/words.json` beside the sentences, and is used when the player drags over such a
+text in Play ([how](../../backend/docs/modules/lookup.md#the-games-words), ADR-0044):
+
+```json
+[{ "en": "Iron Spoon", "vi": "Thìa sắt", "kind": "item" }]
+```
+
+- List names that a small model gets wrong: skills, items, equipment, jobs, states, the
+  names of a character's values (Speed), menus. Descriptions are not needed, the model does
+  those. Marks without a word of three letters, such as HP, are never looked up;
+  only OK, Yes, No, On and Off are, and the app knows those itself.
+- Write `en` as the game writes it, with its capitals, in the singular; a plural
+  with -s is found too. Use the same Vietnamese as the Brief
+  and the subtitles. `kind` is a note for people.
+- It reaches the app with "Update the game's text" on the game's page, under Notes, like the
+  translations.
+
 ## The file
 
 UTF-8, one JSON object per script line, in script order:
@@ -78,7 +98,7 @@ do the same in the translations. Never change or reuse another id.
 It is personal data, like the Brief: never commit it. Copy the game's folder
 with the PowerShell step in [`tools/brief/README.md`](../brief/README.md),
 which copies `script/` and `translations/` too. For a game that is already in
-the app, use "Update the game's text" on the Play page and pick this folder: it
+the app, use "Update the game's text" on the game's page (Notes) and pick this folder: it
 checks the files first and keeps the old ones as a previous copy.
 
 ## Tests

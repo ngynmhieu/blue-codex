@@ -20,5 +20,5 @@ pub use game_text::GameText;
 pub use log::Log;
 pub use reader::{Heard, HeardState, Mark, Reader, Reason, Shown, View};
 pub use script::{Line, Script, Sentence};
-pub use session::{MakeEngine, Reading, Session};
+pub use session::{Reading, Session};
 pub use translations::{HeroName, LoadReport, Subtitle, Translations, subtitle};

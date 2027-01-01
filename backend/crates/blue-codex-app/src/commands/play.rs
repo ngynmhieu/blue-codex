@@ -2,8 +2,8 @@
 
 use crate::state::AppState;
 use blue_codex_core::library::GameLibrary;
-use blue_codex_core::ocr::{Picture, WindowsOcr};
-use blue_codex_core::play::{GameText, HeroName, Log, MakeEngine, Reader, Reading, Session};
+use blue_codex_core::ocr::{MakeEngine, Picture, WindowsOcr};
+use blue_codex_core::play::{GameText, HeroName, Log, Reader, Reading, Session};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::Arc;
@@ -119,7 +119,7 @@ pub fn open_fake_game(state: State<'_, AppState>, fault: Option<String>) -> Resu
     Ok(fake::FakeGame { session, lines })
 }
 
-fn picture_from(width: Option<&str>, height: Option<&str>, bytes: Vec<u8>) -> Result<Picture, String> {
+pub(super) fn picture_from(width: Option<&str>, height: Option<&str>, bytes: Vec<u8>) -> Result<Picture, String> {
     let size = |value: Option<&str>| value.and_then(|v| v.parse::<u32>().ok());
     match (size(width), size(height)) {
         (Some(width), Some(height)) => Picture::new(width, height, bytes),
@@ -129,8 +129,8 @@ fn picture_from(width: Option<&str>, height: Option<&str>, bytes: Vec<u8>) -> Re
 
 #[cfg(debug_assertions)]
 pub mod fake {
-    use blue_codex_core::ocr::{NO_ENGLISH, OcrEngine, Picture, TextLine, WindowsOcr};
-    use blue_codex_core::play::{Answer, MakeEngine, Match, Reader, Script, Session, Subtitle, Translations, subtitle};
+    use blue_codex_core::ocr::{MakeEngine, NO_ENGLISH, OcrEngine, Picture, TextLine, WindowsOcr};
+    use blue_codex_core::play::{Answer, Match, Reader, Script, Session, Subtitle, Translations, subtitle};
     use serde::Serialize;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};

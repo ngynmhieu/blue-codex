@@ -104,7 +104,7 @@ flowchart TB
   bar --> content --> page
 ```
 
-- **`app/TopBar`** is the title bar: `LogoMark size={44}` and "Blue Codex"
+- **`app/TopBar`** is the title bar: `LogoMark size={22}` and "Blue Codex"
   (one link, to the Library), a spacer, the optional status, then
   `app/WindowControls` (Minimise, Maximise/Restore, Close through
   `getCurrentWindow()` from `@tauri-apps/api/window`; the middle label follows

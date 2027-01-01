@@ -70,6 +70,7 @@ Then you simply play.
 - **Nothing rather than something wrong.** When it is not sure of a line, it shows no subtitle. The speech bubble
   above the game opens the lines it has read, and says why one has no Vietnamese.
 - **No translating while you play.** Every line was translated ahead of time, so there is no AI translator to wait for.
+  Only when you drag over a menu, a skill or an item does a small translator on your PC tell you what it means.
 - **Your games stay yours.** Scripts, Briefs, translations and the log of what was read live on your PC and are
   never published.
 

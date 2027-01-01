@@ -4,7 +4,8 @@
    * message when something is wrong, controls that hide, and beside it the settings or
    * what the app reads.
    * It keeps the card open (card.ts), watches the picture (watch.ts) and sends it to the reader
-   * (readLoop.ts). A null `session` plays without subtitles.
+   * (readLoop.ts). A null `session` plays without subtitles. Dragging over the picture
+   * translates an area (Lens.svelte).
    */
   import { onMount } from 'svelte';
   import { readPicture, type Reading, type View } from '../api';
@@ -18,13 +19,16 @@
   import DitherButton from '$lib/shared/ui/DitherButton.svelte';
   import { pictureWatch, type Watched } from '../watch';
   import HeardList from './HeardList.svelte';
+  import Lens from './Lens.svelte';
   import Settings from './Settings.svelte';
   import Subtitles from './Subtitles.svelte';
 
-  let { source, choice, session, notice = null, hero = null, onleave, onpick, onhero, onreading, onerror }: {
+  let { source, choice, session, game = null, notice = null, hero = null, onleave, onpick, onhero, onreading, onerror }: {
     source: CardSource;
     choice: Choice;
     session: number | null;
+    /** Whose words the translated areas use; null for the fake game. */
+    game?: string | null;
     /** Why there are no subtitles; shown for a while. */
     notice?: string | null;
     /** The hero's name, to change it; null when there is none. */
@@ -60,6 +64,8 @@
   let muted = $state(saved.muted);
   let resting = $state(false);
   let full = $state(false);
+  /** An area is being translated: the picture is held and only that is shown. */
+  let looking = $state(false);
   /** The panel that stands beside the game. */
   let side = $state<'heard' | 'settings' | null>(null);
   /** The card and sound in use; the settings change them. */
@@ -288,7 +294,7 @@
 <svelte:window onkeydown={keyPressed} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="stage" class:resting class:aside={side} bind:this={stage} onmousemove={moved} onfocusin={moved}>
+<div class="stage" class:resting class:looking class:aside={side} bind:this={stage} onmousemove={moved} onfocusin={moved}>
   <div class="game" bind:clientWidth={width} bind:clientHeight={height}>
     <!-- svelte-ignore a11y_media_has_caption, a11y_click_events_have_key_events -->
     <video
@@ -298,7 +304,11 @@
       ondblclick={toggleFull}
       onresize={() => video.videoWidth && (real = { width: video.videoWidth, height: video.videoHeight })}
     ></video>
-    {#if video}<Subtitles {view} {video} {box} />{/if}
+    {#if video}
+      <!-- They go on underneath, so a line that is still said is there again afterwards. -->
+      <div class="subtitles"><Subtitles {view} {video} {box} /></div>
+      <Lens {game} {video} {box} bind:open={looking} />
+    {/if}
 
     <div class="top">
       <div class="controls">
@@ -332,14 +342,19 @@
 <style>
   .stage { --side: min(440px, 50%); position: relative; width: 100%; height: var(--stage-height, calc(100vh - var(--titlebar-h))); overflow: hidden; background: var(--night-000); }
   .stage:fullscreen { height: 100vh; }
-  .resting { cursor: none; }
+  .resting, .resting video { cursor: none; }
   /* The game steps aside for a panel, so it covers neither it nor the subtitles. */
-  .game { position: absolute; inset: 0; transition: right 420ms var(--ease-out); }
+  .game { position: absolute; inset: 0; user-select: none; transition: right 420ms var(--ease-out); }
   .aside .game { right: var(--side); }
-  video { display: block; width: 100%; height: 100%; object-fit: contain; }
+  video { display: block; width: 100%; height: 100%; object-fit: contain; cursor: var(--pointer-quill, crosshair); }
+  .looking video { cursor: var(--pointer-quill, crosshair); }
+  .looking .subtitles, .looking .top { visibility: hidden; }
   .top { position: absolute; inset: 0 0 auto; padding: 14px 18px; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); pointer-events: none; }
-  .controls { display: flex; align-items: center; gap: 10px; width: 100%; pointer-events: auto; transition: opacity var(--dur-hover) var(--ease-out); }
-  .resting .controls { opacity: 0; pointer-events: none; }
+  .controls { display: flex; align-items: center; gap: 10px; width: 100%; transition: opacity var(--dur-hover) var(--ease-out); }
+  /* Between the buttons a drag over the game can start. */
+  .controls :global(.button) { pointer-events: auto; }
+  .resting .controls { opacity: 0; }
+  .resting .controls :global(.button) { pointer-events: none; }
   .words { display: grid; flex: 1; align-items: center; font-family: var(--font-display); font-size: 22px; font-weight: 500; color: var(--ink); text-shadow: 0 0 2px var(--night-000), 0 0 2px var(--night-000), 0 0 3px var(--night-000), 0 0 6px var(--night-000), 0 0 14px var(--night-000); pointer-events: none; }
   .words span { grid-area: 1 / 1; white-space: nowrap; opacity: 0; transition: opacity 200ms, translate 300ms var(--ease-out); }
   .right span { justify-self: end; translate: 8px 0; }
