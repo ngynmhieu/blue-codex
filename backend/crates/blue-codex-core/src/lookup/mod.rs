@@ -10,7 +10,7 @@ mod rows;
 mod words;
 
 pub use kept::Kept;
-pub use ollama::Ollama;
+pub use ollama::{MODEL_NAME, Ollama};
 pub use rows::Text;
 pub(crate) use words::FILE as WORDS_FILE;
 pub use words::Words;

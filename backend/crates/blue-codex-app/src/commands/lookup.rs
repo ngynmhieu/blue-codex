@@ -4,7 +4,7 @@
 use super::play::picture_from;
 use crate::state::AppState;
 use blue_codex_core::library::GameLibrary;
-use blue_codex_core::lookup::{self, Answer, Kept, Words};
+use blue_codex_core::lookup::{self, Answer, Kept, MODEL_NAME, Ollama, Words};
 use blue_codex_core::ocr::{Area, WindowsOcr};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -38,6 +38,19 @@ pub fn translate_area(state: State<'_, AppState>, request: Request<'_>) -> Resul
 #[tauri::command(async)]
 pub fn cancel_lookup(state: State<'_, AppState>) {
     drop(state.ask());
+}
+
+/// The model that translates, for Play's settings.
+#[derive(serde::Serialize)]
+pub struct ModelState {
+    name: &'static str,
+    /// Why it cannot translate now, as a sentence.
+    problem: Option<String>,
+}
+
+#[tauri::command(async)]
+pub fn translation_model() -> ModelState {
+    ModelState { name: MODEL_NAME, problem: Ollama::check().err() }
 }
 
 /// The game's folder and words; the fake game has neither.

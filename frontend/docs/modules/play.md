@@ -219,6 +219,7 @@ flowchart LR
 | Sound | "The card's own sound" if it has one, every other sound input, "No sound" | only the sound changes; the picture goes on |
 | Volume | a bar; it says "Volume, muted" while muted | moving it also ends mute |
 | The hero's name | only when the game has a hero and translations | counts when you leave the field or press Enter; subtitles start again with it. Empty means the name in the game's text |
+| Translation model | only to read: the name of the model for [areas](#translate-an-area), and "Ready, on this PC" or what is missing | asked again each time the settings open, and when you come back to the window |
 
 A gold diamond slides to what you pick (`PickList`). A device that is plugged in or out
 changes the lists while they are open. The stage never saves the choice itself, so the fake

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const readPicture = vi.hoisted(() => vi.fn());
 const translateArea = vi.hoisted(() => vi.fn());
-vi.mock('../api', () => ({ readPicture, translateArea, cancelLookup: async () => {} }));
+const translationModel = vi.hoisted(() => vi.fn(async () => ({ name: 'A model', problem: null as string | null })));
+vi.mock('../api', () => ({ readPicture, translateArea, translationModel, cancelLookup: async () => {} }));
 const grab = vi.hoisted(() => vi.fn());
 vi.mock('../picture', () => ({
   pictureCopier: () => grab,
@@ -379,6 +380,17 @@ describe('Stage', () => {
     expect(opened).toEqual([CARD.id, WEBCAM.id]);
     expect(live(videos)).toBe(1);
     expect(onpick.mock.lastCall![0]).toMatchObject({ video: WEBCAM });
+  });
+
+  it('shows the translation model and whether it is ready', async () => {
+    translationModel.mockResolvedValueOnce({ name: 'A model', problem: 'It is not running.' });
+    open();
+    expect(translationModel).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByText('It is not running.')).toBeInTheDocument();
+    await fireEvent(window, new Event('focus'));
+    expect(await screen.findByText('Ready, on this PC')).toBeInTheDocument();
+    expect(screen.getByText('A model')).toBeInTheDocument();
   });
 
   it('changes the name of the hero once it is written, if there is one', async () => {

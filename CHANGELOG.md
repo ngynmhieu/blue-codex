@@ -6,7 +6,7 @@ write it for the player: short lines, no technical words.
 ## 0.5.0
 
 - Drag the mouse over any text in the game, such as a skill, an item or a help text, and read it in Vietnamese right there. Click or press Esc to go back.
-- This needs the free program Ollama and a small translation model on your PC. The app tells you how when they are missing.
+- This needs the free program Ollama and a small translation model on your PC. The app tells you how when they are missing, and the settings in Play show the model and whether it is ready.
 
 ## 0.4.0
 

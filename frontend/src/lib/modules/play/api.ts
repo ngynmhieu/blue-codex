@@ -125,6 +125,15 @@ export const translateArea = (game: string | null, { width, height, bytes }: Gre
 /** The last area is not wanted any more. */
 export const cancelLookup = () => invoke<void>('cancel_lookup');
 
+/** The model that translates areas. */
+export interface ModelState {
+  name: string;
+  /** Why it cannot translate now, as a sentence. */
+  problem: string | null;
+}
+
+export const translationModel = () => invoke<ModelState>('translation_model');
+
 /** A fault of the fake game's reader. */
 export type Fault = 'no_english' | 'slow' | 'hang' | 'error';
 

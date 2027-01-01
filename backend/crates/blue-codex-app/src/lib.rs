@@ -44,6 +44,7 @@ pub fn run() {
             commands::play::close_play,
             commands::lookup::translate_area,
             commands::lookup::cancel_lookup,
+            commands::lookup::translation_model,
             commands::update::check_update,
             commands::update::download_update,
             commands::update::install_update,
