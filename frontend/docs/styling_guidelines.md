@@ -96,7 +96,7 @@ Code in `src/lib/shared/ui/` and `src/lib/app/`:
 | Piece | Use |
 |---|---|
 | `PageShell` | Wraps every route's page: centred, max 1280 px, side padding `--space-12`. Pages add no horizontal padding of their own. It does not run the page transition (the layout's `ThresholdOverlay` does, because it must outlive the page being left) |
-| `LogoMark` | The brand mark: the dithered codex logo lit by the Lantern, `size` in CSS pixels (dithering guide, "The logo"). It replaces the gold ◆ as the brand mark; the title bar shows it at `size={44}` |
+| `LogoMark` | The brand mark: the dithered codex logo lit by the Lantern, `size` in CSS pixels (dithering guide, "The logo"). It replaces the gold ◆ as the brand mark; the title bar shows it at `size={22}`, where the book is as high as the letters |
 | `usePointers` (`ui/pointers.ts`) | The app's own mouse, see "The mouse" |
 | `DitherButton`, `DitherIcon` + `buttons.ts` | A button or link that is a small dithered picture acting out what it does: `door`, `gear`, `screen(full)`; `word` shows its label. `DitherIcon` is the picture alone, for a button of another shape: `console`, the gold object beside the word Play (cells of 4 px, no plate, no dark edge) |
 | `TopBar` (`lib/app/`) | The app's own title bar (see "The title bar" below): the brand (a link to the Library), an optional status slot (one `.bc-status`), the window buttons |
@@ -111,7 +111,7 @@ The window has no system frame (ADR-0025); `TopBar` is the title bar.
   `--night-100`, exactly the page's surface, and no border or shadow under
   it: the bar and the page read as one object. Nothing scrolls under it (the
   layout's content box starts below it).
-- **Left:** the brand: `LogoMark size={44}` (pulled 7 px left, 12 px before the name) and "Blue Codex" (weight 600). It is a link to
+- **Left:** the brand: `LogoMark size={22}` (the book is as high as the letters; pulled 3 px left, 8 px before the name) and "Blue Codex" (weight 600). It is a link to
   the Library. There are no section links: the Library is the only section, and you play
   from a game's page (ADR-0030).
 - **Middle:** an empty spacer that, with the bar itself, is the drag region.
