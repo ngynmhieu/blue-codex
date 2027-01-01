@@ -71,10 +71,10 @@ function beside(texts: LensText[], area: Area, height: Height, bottom: number): 
 }
 
 /** One under the other, from `top` on. */
-function column(texts: LensText[], heights: number[], box: { left: number; top: number; width: number }, size: number): PlacedText[] {
+function column(texts: LensText[], heights: number[], box: { left: number; top: number; width: number }, size: number, align: PlacedText['align'] = 'left'): PlacedText[] {
   let top = box.top;
   return texts.map(({ en, vi, heading }, n) => {
-    const placed: PlacedText = { vi, heading, ours: !en, left: box.left, top, width: box.width, size, align: 'left' };
+    const placed: PlacedText = { vi, heading, ours: !en, left: box.left, top, width: box.width, size, align };
     top += heights[n] + STACK.between;
     return placed;
   });
@@ -87,13 +87,18 @@ function measure(texts: LensText[], width: number, size: number, height: Height)
 
 function stacked(texts: LensText[], area: Area, height: Height, bottom: number): PlacedText[] | null {
   const width = Math.min(STACK.widest, Math.max(STACK.narrowest, area.right - area.left));
-  const left = Math.min(LAYER.width - STACK.edge - width, Math.max(STACK.edge, area.left));
+  const edge = LAYER.width - STACK.edge;
+  const left = Math.min(edge - width, Math.max(STACK.edge, area.left));
   for (let size = LARGEST; size >= SMALLEST; size -= STEP) {
     const { heights, all } = measure(texts, width, size, height);
     const under = area.bottom + STACK.under;
     const above = area.top - STACK.above - all;
-    if (under + all <= bottom) return column(texts, heights, { left, top: under, width }, size);
-    if (above >= 0) return column(texts, heights, { left, top: above, width }, size);
+    // Near the right edge the box begins far from a small area, so single rows end where the area ends.
+    const atRight = left < area.left && heights.every((h) => h < 1.5 * size * ROW);
+    const side = atRight ? { left: Math.min(edge, area.right) - width, width } : { left, width };
+    const align = atRight ? 'right' : 'left';
+    if (under + all <= bottom) return column(texts, heights, { ...side, top: under }, size, align);
+    if (above >= 0) return column(texts, heights, { ...side, top: above }, size, align);
   }
   return null;
 }

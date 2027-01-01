@@ -1,6 +1,7 @@
 //! Puts the words Windows read back into texts: a name, or the rows of one
 //! paragraph. It decides what is translated together.
 
+use super::words::menu;
 use crate::ocr::{Area, TextLine, Word};
 
 /// A wider gap between words, in row heights, starts another column.
@@ -98,8 +99,12 @@ fn join(rows: Vec<Row>) -> Text {
 }
 
 /// Not a number, a short mark like "HP" or "Lv. 6", or a picture read as letters:
-/// the model only makes things up for those.
+/// the model only makes things up for those. The short words of menus, such as
+/// "OK", are known without it.
 fn says_something(text: &str) -> bool {
+    if menu(text).is_some() {
+        return true;
+    }
     let word = text.split(|c: char| !c.is_alphabetic()).any(|word| word.chars().count() >= 3);
     word && text.chars().filter(|c| c.is_alphabetic()).count() > text.chars().filter(|c| c.is_numeric()).count()
 }
@@ -208,6 +213,11 @@ pub(super) mod tests {
         let read = texts(vec![right("Meadow", 900.0, 100.0), right("Ground with short grass.", 900.0, 145.0)], ALL);
         assert_eq!(read.iter().map(|t| t.en.as_str()).collect::<Vec<_>>(), ["Meadow", "Ground with short grass."]);
         assert!(read[0].heading);
+    }
+
+    #[test]
+    fn short_menu_words_are_kept() {
+        assert_eq!(english(vec![row("B Back", 100.0, 100.0), row("0 0K", 600.0, 100.0), row("ON", 1100.0, 100.0)]), ["B Back", "0 0K", "ON"]);
     }
 
     #[test]

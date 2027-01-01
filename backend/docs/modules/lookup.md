@@ -51,7 +51,7 @@ half a sentence cannot be translated and a list must stay a list.
   the paragraph. So names under each other stay apart.
 - A short row over a description is its **heading**, and is shown in gold.
 - Left out: numbers, and marks without a word of three letters, such as "HP" or "Lv. 6". The
-  model only makes things up for those.
+  model only makes things up for those. The [menu words](#the-games-words) stay.
 
 ## The game's words
 
@@ -69,6 +69,11 @@ a word, the list wins. They are used in two ways:
 - **Words inside a longer text** are told to the model ("Use these words: …"), at most 12. They
   count only with their own capitals, so a skill called "Steel" has nothing to do with a blade
   of steel. Of two that overlap the longer one counts.
+
+**Menu words** are built in for every game (`MENU` in `words.rs`), since the model guesses badly
+when such a short word stands alone: OK → Đồng ý, Yes → Có, No → Không, On → Bật, Off → Tắt. They
+count only as the whole text, in any capitals, also after a button's letter ("A OK"), and
+with a zero for the O: Windows reads "OK" alone as "0K". The game's own list wins over them.
 
 A damaged file is as good as none while playing. "Update the game's text" refuses it, like the
 other files ([play](play.md)).

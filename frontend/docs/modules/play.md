@@ -149,7 +149,8 @@ stateDiagram-v2
   panel stays. Between the buttons at the top a drag can start too.
 - **Where the words go** (`lens.ts`): a list of names stands beside the area, on the side with more
   room, each name at its own row; names in the same row are joined with " · ". Anything else, or
-  a list that does not fit there, stands under the area, or above it. The letters are as large
+  a list that does not fit there, stands under the area, or above it. Near the right edge single
+  rows end where the area ends, so they stay close to it. The letters are as large
   as a subtitle and shrink to 24 px only to fit. If that is not enough, as when the whole
   picture is selected, they stand on the area itself, which then goes dark too, down to 18 px.
 - **The torn edge** (`tear.ts`): the dark around the area is drawn in cells of 2 px, like the app's
@@ -158,7 +159,7 @@ stateDiagram-v2
   At rest nothing is drawn.
 - **After 2 seconds** without an answer it says that the first time can take a minute, as the
   model has to be loaded. "Nothing to translate here" means that Windows read nothing, or
-  only numbers and short marks such as "HP".
+  only numbers and short marks such as "HP". Short menu words such as "OK" are translated.
   Anything wrong is a sentence under what was found
   ([backend](../../../backend/docs/modules/lookup.md#the-model)).
 - **It also ends** when full screen starts or ends, the window is hidden, or the picture is lost

@@ -57,7 +57,8 @@ text in Play ([how](../../backend/docs/modules/lookup.md#the-games-words), ADR-0
 
 - List names that a small model gets wrong: skills, items, equipment, jobs, states, the
   names of a character's values (Speed), menus. Descriptions are not needed, the model does
-  those. Marks without a word of three letters, such as HP, are never looked up.
+  those. Marks without a word of three letters, such as HP, are never looked up;
+  only OK, Yes, No, On and Off are, and the app knows those itself.
 - Write `en` as the game writes it, with its capitals, in the singular; a plural
   with -s is found too. Use the same Vietnamese as the Brief
   and the subtitles. `kind` is a note for people.

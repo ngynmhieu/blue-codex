@@ -47,8 +47,14 @@ it('takes the other side before smaller letters', () => {
 });
 
 it('keeps a narrow or a far-right area inside the picture', () => {
-  const placed = placeTexts([text('Lửa', box(1800, 500, 1880, 530))], box(1780, 480, 1900, 540), height).texts[0];
-  expect([placed.left, placed.width]).toEqual([1160, 700]);
+  const at = (vi: string, area: Area) => {
+    const placed = placeTexts([text(vi, area)], area, height).texts[0];
+    return [placed.left, placed.width, placed.align];
+  };
+  expect(at('Lửa', box(1780, 480, 1900, 540))).toEqual([1160, 700, 'right']);
+  expect(at('Lửa', box(1700, 480, 1800, 540)), 'ends where the area ends').toEqual([1100, 700, 'right']);
+  expect(at('x'.repeat(60), box(1700, 480, 1800, 540)), 'more rows').toEqual([1160, 700, 'left']);
+  expect(at('Lửa', box(20, 480, 100, 540))).toEqual([60, 700, 'left']);
 });
 
 it('does not take sentences, or a list with a message, for a list', () => {

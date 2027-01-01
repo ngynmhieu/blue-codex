@@ -8,6 +8,21 @@ use std::path::Path;
 pub(crate) const FILE: &str = "translations/words.json";
 /// More would confuse the small model and make it slow.
 const MOST: usize = 12;
+/// The short words of every game's menus. Alone they say too little for the small
+/// model: it took "On" for a place and "Off" for leaving the game.
+const MENU: [(&str, &str); 5] = [("OK", "Đồng ý"), ("Yes", "Có"), ("No", "Không"), ("On", "Bật"), ("Off", "Tắt")];
+
+/// The Vietnamese when the text is one of them, in any capitals. The letter of a
+/// button may stand before it, as in "A OK". Windows reads "OK" alone as "0K",
+/// with a zero, and the button often as a zero too.
+pub(crate) fn menu(en: &str) -> Option<&'static str> {
+    let word = match en.trim().split_once(' ') {
+        Some((button, word)) if button.chars().count() == 1 => word,
+        _ => en,
+    };
+    let word = word.trim_matches(|c: char| !c.is_alphanumeric()).replace('0', "O");
+    MENU.iter().find(|(known, _)| known.eq_ignore_ascii_case(&word)).map(|&(_, vi)| vi)
+}
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 struct Entry {
@@ -42,9 +57,10 @@ impl Words {
         read(dir).map(|_| ())
     }
 
-    /// The Vietnamese when the whole text is one of the words, in any capitals.
+    /// The Vietnamese when the whole text is one of the words, in any capitals, or
+    /// one of every game's menu words. The game's own words win.
     pub fn whole(&self, en: &str) -> Option<&str> {
-        self.entries.iter().find(|e| find(e, en, 0, false) == Some((0, en.len()))).map(|e| e.vi.as_str())
+        self.entries.iter().find(|e| find(e, en, 0, false) == Some((0, en.len()))).map(|e| e.vi.as_str()).or_else(|| menu(en))
     }
 
     /// The words that occur in the text, as the list writes them, each once,
@@ -125,6 +141,18 @@ pub(super) mod tests {
 
     fn names(words: &Words, text: &str) -> Vec<String> {
         words.in_text(text).into_iter().map(|(en, _)| en).collect()
+    }
+
+    #[test]
+    fn menu_words_are_known_without_a_list_but_the_list_wins() {
+        let none = Words::default();
+        for (en, vi) in [("OK", "Đồng ý"), ("Ok", "Đồng ý"), ("A OK", "Đồng ý"), ("0K", "Đồng ý"), ("0 0K", "Đồng ý"), ("No", "Không"), ("ON", "Bật"), ("Off.", "Tắt")] {
+            assert_eq!(none.whole(en), Some(vi), "{en}");
+        }
+        for en in ["HP", "A", "0", "00", "", "No way", "AB OK", "On the hill"] {
+            assert_eq!(none.whole(en), None, "{en}");
+        }
+        assert_eq!(words(r#"[{"en":"OK","vi":"Được"}]"#, &[]).whole("OK"), Some("Được"));
     }
 
     #[test]
