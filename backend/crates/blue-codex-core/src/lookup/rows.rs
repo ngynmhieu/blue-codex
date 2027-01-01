@@ -37,7 +37,7 @@ pub fn texts(lines: Vec<TextLine>, area: Area) -> Vec<Text> {
             None => all.push(vec![row]),
         }
     }
-    let mut texts: Vec<Text> = all.into_iter().map(join).filter(|text| text.en.chars().any(char::is_alphabetic)).collect();
+    let mut texts: Vec<Text> = all.into_iter().map(join).filter(|text| says_something(&text.en)).collect();
     for n in 0..texts.len() {
         let name = &texts[n];
         let short = name.rows == 1 && words(&name.en) <= HEADING_WORDS && !ended(&name.en);
@@ -89,6 +89,13 @@ fn join(rows: Vec<Row>) -> Text {
     let area = rows.iter().skip(1).fold(rows[0].area, |area, row| area.around(row.area));
     let en = rows.iter().map(|row| row.en.as_str()).collect::<Vec<_>>().join(" ");
     Text { en, area, rows: rows.len() as u32, heading: false }
+}
+
+/// Not a number, a short mark like "HP" or "Lv. 6", or a picture read as letters:
+/// the model only makes things up for those.
+fn says_something(text: &str) -> bool {
+    let word = text.split(|c: char| !c.is_alphabetic()).any(|word| word.chars().count() >= 3);
+    word && text.chars().filter(|c| c.is_alphabetic()).count() > text.chars().filter(|c| c.is_numeric()).count()
 }
 
 fn words(text: &str) -> usize {
@@ -199,7 +206,10 @@ pub(super) mod tests {
     #[test]
     fn numbers_alone_are_left_out_but_not_from_a_sentence() {
         assert_eq!(english(under(&["Raises the damage dealt by", "30%."])), ["Raises the damage dealt by 30%."]);
-        assert_eq!(english(vec![row("194/194", 100.0, 100.0), row("Speed", 100.0, 300.0)]), ["Speed"]);
+        let marks = ["194/194", "HP", "Lv. 6", "e •3 •c", "EXP 34 33/33"].iter().enumerate();
+        let mut lines: Vec<TextLine> = marks.map(|(n, mark)| row(mark, 100.0, 100.0 + 100.0 * n as f32)).collect();
+        lines.push(row("Speed", 100.0, 900.0));
+        assert_eq!(english(lines), ["Speed"]);
     }
 
     #[test]

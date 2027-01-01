@@ -2,9 +2,13 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const readPicture = vi.hoisted(() => vi.fn());
-vi.mock('../api', () => ({ readPicture }));
+const translateArea = vi.hoisted(() => vi.fn());
+vi.mock('../api', () => ({ readPicture, translateArea, cancelLookup: async () => {} }));
 const grab = vi.hoisted(() => vi.fn());
-vi.mock('../picture', () => ({ pictureCopier: () => grab }));
+vi.mock('../picture', () => ({
+  pictureCopier: () => grab,
+  cutOut: (_: unknown, area: object) => ({ grey: { width: 9, height: 9, bytes: new Uint8Array(81) }, area, left: 0, top: 0 }),
+}));
 
 import type { Grey, Reading, View } from '../api';
 import { loadSettings } from '../settings';
@@ -312,6 +316,30 @@ describe('Stage', () => {
     expect(list).toHaveTextContent('Súp xong rồi.');
     await rerender({ session: 8 });
     expect(list).toHaveTextContent('Nothing yet.');
+  });
+
+  it('hides the subtitles while an area is translated, and Esc ends only that', async () => {
+    readPicture.mockResolvedValue(reading({ subtitles: [line] }));
+    translateArea.mockResolvedValue({ found: [], problem: null });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(960);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(540);
+    const { container } = open(undefined, { game: 'fft' });
+    await run(600);
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const stage = container.querySelector('.stage')!;
+    const video = container.querySelector('video')!;
+    Object.defineProperties(video, { videoWidth: { value: 1920 }, videoHeight: { value: 1080 } });
+    for (const [type, x] of [['pointerdown', 100], ['pointermove', 400], ['pointerup', 400]] as const) {
+      await fireEvent(video, new MouseEvent(type, { clientX: x, clientY: x }));
+    }
+    await settle();
+    expect(stage).toHaveClass('looking');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(stage).not.toHaveClass('looking');
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Súp xong rồi.')).toBeInTheDocument();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('has one panel beside the game at a time', async () => {

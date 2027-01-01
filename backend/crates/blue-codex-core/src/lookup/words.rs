@@ -13,9 +13,6 @@ const MOST: usize = 12;
 struct Entry {
     en: String,
     vi: String,
-    /// Only with its own capitals: "the Order" is a term, "in order" is not.
-    #[serde(skip)]
-    exact: bool,
 }
 
 /// The default has no words.
@@ -29,7 +26,7 @@ impl Words {
     /// No file, or a damaged one: only the terms.
     pub fn load(dir: &Path, terms: &[Term]) -> Words {
         let mut entries = read(dir).unwrap_or_default();
-        let terms = terms.iter().map(|t| Entry { en: t.en.clone(), vi: t.vi.clone(), exact: true });
+        let terms = terms.iter().map(|t| Entry { en: t.en.clone(), vi: t.vi.clone() });
         // The list comes first, so it wins over the terms.
         let terms: Vec<Entry> = terms.filter(|t| !entries.iter().any(|e| e.en.to_lowercase() == t.en.to_lowercase())).collect();
         entries.extend(terms);
@@ -43,20 +40,21 @@ impl Words {
         read(dir).map(|_| ())
     }
 
-    /// The Vietnamese when the whole text is one of the words.
+    /// The Vietnamese when the whole text is one of the words, in any capitals.
     pub fn whole(&self, en: &str) -> Option<&str> {
-        self.entries.iter().find(|e| find(e, en, 0) == Some((0, en.len()))).map(|e| e.vi.as_str())
+        self.entries.iter().find(|e| find(e, en, 0, false) == Some((0, en.len()))).map(|e| e.vi.as_str())
     }
 
     /// The words that occur in the text, as the list writes them, each once,
-    /// longest first. A place counts only for the longest word there.
+    /// longest first. A place counts only for the longest word there, and only with
+    /// the word's own capitals: the skill "Steel" is not in "a blade of steel".
     pub fn in_text(&self, en: &str) -> Vec<(String, String)> {
         let mut taken: Vec<(usize, usize)> = Vec::new();
         let mut found = Vec::new();
         for entry in &self.entries {
             let mut from = 0;
             let mut here = false;
-            while let Some((start, end)) = find(entry, en, from) {
+            while let Some((start, end)) = find(entry, en, from, true) {
                 if taken.iter().all(|&(s, e)| end <= s || start >= e) {
                     taken.push((start, end));
                     here = true;
@@ -81,12 +79,12 @@ fn read(dir: &Path) -> Result<Vec<Entry>, String> {
 }
 
 /// Where the word stands as a whole word, maybe with an `s`, from `from` on.
-fn find(entry: &Entry, text: &str, from: usize) -> Option<(usize, usize)> {
+fn find(entry: &Entry, text: &str, from: usize, exact: bool) -> Option<(usize, usize)> {
     let word = entry.en.trim();
     let whole = |at: Option<char>| !at.is_some_and(char::is_alphanumeric);
     for (at, _) in text[from..].char_indices() {
         let start = from + at;
-        let Some(end) = end_of(word, &text[start..], entry.exact).map(|len| start + len) else { continue };
+        let Some(end) = end_of(word, &text[start..], exact).map(|len| start + len) else { continue };
         let end = end + usize::from(text[end..].starts_with(['s', 'S']) && whole(text[end + 1..].chars().next()));
         if whole(text[..start].chars().next_back()) && whole(text[end..].chars().next()) {
             return Some((start, end));
@@ -133,7 +131,7 @@ pub(super) mod tests {
         assert_eq!(words.whole("HOLY KNIGHT"), Some("Thánh kỵ sĩ"));
         assert_eq!(words.whole("Potions"), Some("Thuốc"));
         assert_eq!(words.whole("the Order"), Some("Hội"));
-        for no in ["Knight of the realm", "Empty", "The order", ""] {
+        for no in ["Knight of the realm", "Empty", ""] {
             assert_eq!(words.whole(no), None, "{no}");
         }
     }
@@ -141,9 +139,9 @@ pub(super) mod tests {
     #[test]
     fn finds_the_words_in_a_text() {
         let words = words(LIST, &[("the Order", "Hội")]);
-        assert_eq!(names(&words, "A holy knight casts fire, then Fire again."), ["Holy Knight", "Fire"]);
-        assert_eq!(names(&words, "Two knights and a Holy Knight"), ["Holy Knight", "Knight"]);
-        assert_eq!(names(&words, "A Firewall and misfire"), [""; 0]);
+        assert_eq!(names(&words, "A Holy Knight casts Fire, then Fire again by the fire."), ["Holy Knight", "Fire"]);
+        assert_eq!(names(&words, "Two Knights and a Holy Knight"), ["Holy Knight", "Knight"]);
+        assert_eq!(names(&words, "A Firewall and a misfire by the fire"), [""; 0]);
         assert_eq!(names(&words, "Joined the Order in the order given"), ["the Order"]);
         assert_eq!(names(&words, "Đánh ﬁ İ ß Fire"), ["Fire"]);
     }

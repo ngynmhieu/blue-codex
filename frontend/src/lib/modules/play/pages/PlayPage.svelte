@@ -60,4 +60,4 @@
   });
 </script>
 
-{#if choice}<Stage {source} {choice} {session} {notice} {hero} {onleave} onpick={(choice) => saveSettings({ choice })} onhero={rename} />{/if}
+{#if choice}<Stage {source} {choice} {session} {game} {notice} {hero} {onleave} onpick={(choice) => saveSettings({ choice })} onhero={rename} />{/if}

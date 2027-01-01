@@ -193,12 +193,23 @@ Hieu chose this look; the game picture comes first.
 - **A mark** ("No translation yet") uses Mona Sans in `--subtitle-mark`, so it does not
   look like something a character said.
 
+## A translated area of the game
+
+When the player drags over text in Play (`play/widgets/Lens.svelte`):
+
+- The area stays as it is inside a line of square gold dots, 6 px wide, 12 px apart. The rest of
+  the held picture goes dark (`--lens-dark`), so the area is the one bright thing.
+- While the answer is made the dots run around the area; with reduced motion they stand still.
+- The Vietnamese looks like a subtitle, with the shadow at full strength. The name over a
+  description is gold (`--gold-bright`). The app's own sentences use `--subtitle-mark`, weight 500.
+- The mouse over the game is the quill.
+
 ## Tokens at a glance
 
 - **Grounds:** `--night-000/100/200/300`, `--field-700/500`
 - **Lines:** `--line`, `--line-strong`
 - **Text:** `--ink`, `--ink-muted`, `--ink-faint`, `--paper-white`
-- **Over the game only:** `--subtitle-ink`, `--subtitle-mark`, `--subtitle-shadow`
+- **Over the game only:** `--subtitle-ink`, `--subtitle-mark`, `--subtitle-shadow`, `--lens-dark`
 - **Accents:** `--lapis`, `--gold`, `--gold-bright`, `--gold-deep`, `--gold-wash`, `--on-gold`
 - **States:** `--ok`, `--warn`
 - **Frame:** `--titlebar-h` (44 px, the title bar's height)

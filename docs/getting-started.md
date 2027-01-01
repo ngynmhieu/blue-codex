@@ -11,6 +11,7 @@ is for is in the [README](../README.md); how it works is in
 - Visual Studio 2022 Build Tools with the "Desktop development with C++" workload
 - Node.js 24
 - To play: a Nintendo Switch in its dock and an HDMI capture card on USB
+- To translate menus and descriptions: [Ollama](https://ollama.com) (optional, see [below](#translate-menus-and-descriptions))
 
 ## Run it
 
@@ -38,6 +39,23 @@ In the Library, choose the game by its small cover (or with Left and Right), pre
 whether the Vietnamese is there and which capture card is used. It asks for the card
 only when it cannot tell, and once for the name you gave the hero. **Leave** goes back
 to the game, and the door on the game's page (or the name Blue Codex in the title bar) goes to the Library.
+
+## Translate menus and descriptions
+
+The subtitles cover the story. For anything else on the screen (a skill, an item, a help text),
+hold the left mouse button and drag over it: the picture is held, and the Vietnamese stands
+beside it. A click or Esc goes back to the game.
+
+A small model on your PC does this. It needs [Ollama](https://ollama.com) and, once, this
+download (3.3 GB):
+
+```powershell
+ollama pull translategemma:4b
+```
+
+A graphics card with 4 GB of free memory makes it quick. The first text after a while takes some
+seconds, until the model is loaded. Without Ollama, everything else works as before
+([why](adr/0044-a-small-model-for-text-outside-the-script.md)).
 
 How to write a Brief: [tools/brief](../tools/brief/README.md). How to prepare
 the script and its translations for Play:

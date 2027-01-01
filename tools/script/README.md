@@ -45,6 +45,22 @@ Speakers who go by a title can have a Vietnamese one, in an optional
 `translations/speakers.json` beside the sentences
 ([format](../../backend/docs/modules/play.md#the-speakers-titles), ADR-0041).
 
+## The game's words
+
+The script has no skills, items or menus. Their Vietnamese goes into an optional
+`translations/words.json` beside the sentences, and is used when the player drags over such a
+text in Play ([how](../../backend/docs/modules/lookup.md#the-games-words), ADR-0044):
+
+```json
+[{ "en": "Iron Spoon", "vi": "Thìa sắt", "kind": "item" }]
+```
+
+- List names that a small model gets wrong: skills, items, equipment, jobs, states, the
+  numbers of a character, places in menus. Descriptions are not needed, the model does those.
+- Write `en` as the game writes it, with its capitals. Use the same Vietnamese as the Brief
+  and the subtitles. `kind` is a note for people.
+- It reaches the app with "Update the game's text", like the translations.
+
 ## The file
 
 UTF-8, one JSON object per script line, in script order:

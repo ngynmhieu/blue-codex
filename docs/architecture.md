@@ -20,7 +20,9 @@ picture from a capture card and puts the Vietnamese translation of each
 English line of dialogue or narration under it, like subtitles. The translations are written
 **ahead of time** by a top-tier agent (Claude Code), from the game's script
 and the game's **Brief** (the agent's notes on the cast, terms and story).
-There is no translation model in the app (ADR-0020).
+The app never translates the story itself (ADR-0020). For menus, skills and items the player
+can drag over the text; a small model that runs beside the app in Ollama translates it
+(ADR-0044).
 
 ```mermaid
 flowchart LR
@@ -28,18 +30,20 @@ flowchart LR
   switch[[Nintendo Switch<br/>dock HDMI out]]
   card[[Capture card<br/>UGREEN 25854, USB]]
   app[Blue Codex<br/>desktop app]
+  ollama[[Ollama, optional<br/>TranslateGemma 4B on this PC]]
   agent([Claude Code<br/>top-tier agent])
 
   switch -- HDMI --> card
   card -- "1080p60 picture + sound" --> app
-  user -- "plays, reads subtitles" --> app
+  user -- "plays, reads subtitles,<br/>drags over other text" --> app
+  app -- "text outside the script" --> ollama
   agent -- "writes the Brief (built, outside the app)" --> app
   agent -. "translates scene by scene through the agent server (planned)" .-> app
 ```
 
 - **Inputs:** the game's script and its Brief (written by Claude, ADR-0019);
   the live capture feed.
-- **Outside services:** none while playing. When the Library opens, the app asks GitHub
+- **Outside services:** none while playing; Ollama is on the same PC. When the Library opens, the app asks GitHub
   whether a newer version is out (ADR-0034). Writing the Brief and the
   translations happens in Claude Code sessions.
 - **Never committed or published:** scripts, Briefs, translations
@@ -92,7 +96,10 @@ flowchart TB
   cc(["Claude Code"])
   data[("App data dir<br/>%APPDATA%/dev.hieu.bluecodex<br/>games/&lt;id&gt;/")]
 
+  ollama[["Ollama · 127.0.0.1:11434<br/>optional, not part of the app"]]
+
   card -- "getUserMedia (picture + sound)" --> win
+  be -- "HTTP, one text at a time" --> ollama
   cc -- "MCP over stdio" --> relay
   relay -- "localhost" --> srv
   be -- "read (today) / write (planned)" --> data
@@ -103,8 +110,9 @@ flowchart TB
 | Frontend | SvelteKit (adapter-static SPA), Svelte 5, TypeScript, Vite | built | Runs in the Tauri webview; no server of its own (ADR-0002, ADR-0011) |
 | Backend | Rust, Tauri 2, serde | built | Owns the files; reads each game's Brief |
 | Capture in the window | WebView2 `getUserMedia` | built | The capture card's picture and sound, subtitles drawn over it (ADR-0022, ADR-0029). The browser scales the picture; sharper WebGL scaling is not built |
+| Ollama | TranslateGemma 4B | optional | A separate program that the player installs. Used only for text the player drags over (ADR-0044) |
 | Agent server + relay | MCP, localhost + token; `--mcp` relay mode | planned | How Claude Code asks for batches and submits translations (ADR-0021) |
-| App data | Plain files per game; SQLite planned with the agent server | built (partly) | `games/<id>/` with the Brief, `script/lines.jsonl`, `translations/sentences.jsonl` and `translations/speakers.json` (ADR-0016, ADR-0027, ADR-0041) |
+| App data | Plain files per game; SQLite planned with the agent server | built (partly) | `games/<id>/` with the Brief, `script/lines.jsonl`, `translations/sentences.jsonl`, `translations/speakers.json` and `translations/words.json`, and the looked-up texts in `lookups.json` (ADR-0016, ADR-0027, ADR-0041, ADR-0044) |
 
 ## 3. Components
 
@@ -126,18 +134,23 @@ flowchart LR
     state["state.rs: AppState"]
     cl["commands/library.rs"]
     cp["commands/play.rs"]
+    ck["commands/lookup.rs"]
     cu["commands/update.rs"]
   end
   subgraph core["blue-codex-core — all logic, no Tauri"]
     library
     play
+    lookup
     ocr
     play --> ocr
+    play -- "checks words.json" --> lookup
+    lookup --> ocr & library
   end
-  lib --> state & cl & cp & cu
+  lib --> state & cl & cp & ck & cu
   cl --> library
   cp --> play
-  state --> library & play
+  ck --> lookup
+  state --> library & play & lookup
 ```
 
 | Component | Crate | Status | Responsibility | Doc |
@@ -145,12 +158,14 @@ flowchart LR
 | `lib.rs`, `state.rs` | app | built | Tauri builder, window, `AppState`, `AppPaths`, command registration | [backend_guidelines](../backend/docs/backend_guidelines.md) |
 | `commands/library.rs` | app | built | The Library's commands (thin) | [library](../backend/docs/modules/library.md) |
 | `commands/play.rs` | app | built | Play's commands (thin), and the fake game with its faults in development builds | [play](../backend/docs/modules/play.md) |
+| `commands/lookup.rs` | app | built | Translates a dragged area, and cancels it (thin) | [lookup](../backend/docs/modules/lookup.md) |
 | `library` | core | built | The games folder and each game's Brief (read-only): list games, read one Brief; plus each game's cover light map, the one thing the app writes (ADR-0016, ADR-0019, ADR-0024) | [library](../backend/docs/modules/library.md) |
 | `setup/main.rs` | app | built | The setup program, a second binary built only for a release: runs Tauri's installer silently behind our window (ADR-0035) | [setup](../backend/docs/modules/setup.md) |
 | `commands/update.rs` | app | built | Finds a newer version on GitHub and installs it, over Tauri's updater plugin (ADR-0034) | [update](../backend/docs/modules/update.md) |
 | translation store | core | planned | Writing translations and missed lines, with the agent server; reading them is in `play` (ADR-0020, ADR-0027) | — |
 | `agent` | core + app | planned | The agent server: batches with context, checks on submit, progress; the `--mcp` relay (ADR-0021) | — |
 | `ocr` | core | built | Read the words in a whole picture; Windows OCR behind a swappable engine (ADR-0023, ADR-0028) | [ocr](../backend/docs/modules/ocr.md) |
+| `lookup` | core | built | Text outside the script: the words of an area → texts → the game's own words, an earlier answer, or the small model in Ollama (ADR-0044) | [lookup](../backend/docs/modules/lookup.md) |
 | `play` | core | built | Group the words into texts, tell dialogue (on a speech bubble) from narration (on the scene), follow them until a line is sure, find it in the whole script, return its Vietnamese or why there is none; restart the OCR when it fails (ADR-0027, ADR-0028, ADR-0036). Each sitting writes a log of what was read and shown (ADR-0033) | [play](../backend/docs/modules/play.md) |
 
 ### Frontend (`frontend/src/`)
@@ -161,7 +176,7 @@ flowchart LR
 | `lib/app/` | built | Shell: TopBar (the app's own title bar: brand, status slot, drag region, WindowControls for Minimise / Maximise-Restore / Close, ADR-0025), ThresholdOverlay (the one page transition: Bayer wipe, 225 ms cover + 225 ms uncover, off with reduced motion), fileDrop (cancels stray file drops so WebView2 never opens a file in place of the app) and layout | — |
 | `lib/shared/` | built | `invoke`/`listen`, `errorText`, design tokens and `bc-*` classes (and the dithered scroll bar in `app.css`); `dither/` (the live Canvas 2D art engine, scenes, the night's measures and the poster-to-cover conversion, ADR-0024); `ui/` (`PageShell`, `LogoMark`, `pointers` for the app's own mouse, `easedWheel` for the eased mouse wheel) | [styling](../frontend/docs/styling_guidelines.md), [dithering](../frontend/docs/dithering_guidelines.md) |
 | `lib/modules/library` | built | Library (`/`): one full-window picture of the chosen game (its cover in a night of stars, title, counts, Open) over a row of small covers with **+** (folder picker → `import_game`), ADR-0042; a game's page (`/games/<id>`): the wide cover, Play, and the Brief in four tabs (People, Words, Story, Notes) with search, later story covered; the cover editor (poster → dithered light map; with the import, one of the two things the UI writes) | [library](../frontend/docs/modules/library.md) |
-| `lib/modules/play` | built | `PlayEntry` on a game's page (the Play button, whether the Vietnamese is ready, which card; asks only what it cannot know, ADR-0030), then `/play/<id>`: `Stage` (the card's picture and sound, subtitles over it, one message when something is wrong; settings for card, sound, volume and the hero's name beside the game, ADR-0032). Opens and recovers the card, copies the picture to the reader about 4 times a second. The fake game (`/dev/fake-game`, development only) plays 29 checks on the real stage | [play](../frontend/docs/modules/play.md) |
+| `lib/modules/play` | built | `PlayEntry` on a game's page (the Play button, whether the Vietnamese is ready, which card; asks only what it cannot know, ADR-0030), then `/play/<id>`: `Stage` (the card's picture and sound, subtitles over it, one message when something is wrong; settings for card, sound, volume and the hero's name beside the game, ADR-0032). Opens and recovers the card, copies the picture to the reader about 4 times a second. `Lens`: drag over text in the picture to read it in Vietnamese (ADR-0044). The fake game (`/dev/fake-game`, development only) plays 29 checks on the real stage | [play](../frontend/docs/modules/play.md) |
 | `lib/modules/setup` | built | The setup program's one screen (`/setup`): the codex opens while the app is installed (ADR-0035) | [setup](../frontend/docs/modules/setup.md) |
 | `lib/modules/update` | built | `UpdateComet` on the Library: the newer version on a gold comet with Update and Later; the download runs for the whole app, installing waits for the Library (ADR-0034, ADR-0043) | [update](../frontend/docs/modules/update.md) |
 
@@ -245,6 +260,8 @@ the game page, and Play sends each subtitle with its timings to the window.
 | play | `update_game_text` | `PlayCheck` | Takes `source`, a folder; checks its script and translations, then puts them in place and keeps the old ones as the previous copy |
 | play | `read_picture` | `Reading` | Takes grey bytes as the raw body and the size and session number in the headers `width`, `height` and `session`; returns the subtitles and marks to show now, what was heard (each text and what became of it), the OCR time, restarts, and a problem sentence |
 | play | `close_play` | nothing | Ends the session with that number; a late close never ends a newer one |
+| lookup | `translate_area` | `Answer` | Takes a grey cut-out as the raw body and, in headers, its `width` and `height`, the area in it (`left`, `top`, `right`, `bottom`) and the `game`; returns each text with its English, Vietnamese and place, and a problem sentence. A newer call ends it |
+| lookup | `cancel_lookup` | nothing | Ends the running translation |
 | play | `open_fake_game` | `{ session, lines }` | Development builds only: opens a session on invented lines, with one `fault` if asked |
 | setup | `install`, `open_app` | nothing | Only in the setup program: install the app; start it and end the setup |
 | update | `check_update` | `NewVersion` or null | Asks GitHub for a newer version and its notes; always null in development builds |
@@ -397,6 +414,20 @@ flowchart LR
   miss --> win
 ```
 
+**Translate an area (built, ADR-0044).** The player drags over text that is not part of the
+story. The window holds the picture, cuts out the area and sends it once. Nothing of this runs
+unless asked for, and the game and its subtitles go on underneath.
+
+```mermaid
+flowchart LR
+  drag["window: Lens<br/>drag over the held picture"] -- "grey cut-out" --> ocr["ocr: Windows OCR"]
+  ocr --> rows["lookup: words → texts"]
+  rows --> known{"the game's own word,<br/>or answered before?"}
+  known -- yes --> show["window: Vietnamese beside,<br/>under or above the area"]
+  known -- no --> ollama[["Ollama:<br/>TranslateGemma 4B"]]
+  ollama -- "kept in lookups.json" --> show
+```
+
 ## 5. Where data lives
 
 | Data | Location | In git? |
@@ -404,7 +435,7 @@ flowchart LR
 | The card, volume and hero names; the game the Library showed last; per game the cover's band and open chapters | the window's local storage | no |
 | Code, docs | repo | yes |
 | The installers and `latest.json` | GitHub Releases, made from a tag ([how](../tools/release/README.md)) | no (built) |
-| Games, their Briefs and covers (`games/<id>/`, cover in `cover.bin` + `cover.json`), their script and translations by sentence; Play's logs (`logs/`, the newest 10) | `%APPDATA%\dev.hieu.bluecodex\` | no |
+| Games, their Briefs and covers (`games/<id>/`, cover in `cover.bin` + `cover.json`), their script and translations by sentence, word list and looked-up texts; Play's logs (`logs/`, the newest 10) | `%APPDATA%\dev.hieu.bluecodex\` | no |
 | A game's Brief, working copy (cast, glossary, story), its script and its translations | `data/games/<game>/`, `data/source/` | no (gitignored) |
 | Specs, plans, handoff, proposal slides | `docs/superpowers/` | no (local only) |
 

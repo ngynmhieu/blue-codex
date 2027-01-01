@@ -1,4 +1,4 @@
-// Typed wrappers over backend/crates/blue-codex-app/src/commands/play.rs.
+// Typed wrappers over backend/crates/blue-codex-app/src/commands/play.rs and lookup.rs.
 import { invoke } from '$lib/shared/api';
 
 /** A box in picture pixels. */
@@ -97,6 +97,33 @@ export const readPicture = (session: number, { width, height, bytes }: Grey) =>
 
 /** Fine when that session is not open any more. */
 export const closePlay = (session: number) => invoke<void>('close_play', { session });
+
+/** A text of a selected area and its Vietnamese. */
+export interface Found {
+  en: string;
+  vi: string;
+  /** In the pixels of the picture that was sent. */
+  area: Area;
+  rows: number;
+  /** A name over a description. */
+  heading: boolean;
+}
+
+export interface Answer {
+  /** Empty when no words are there. */
+  found: Found[];
+  /** Why the rest is missing, as a sentence. */
+  problem: string | null;
+}
+
+/** Translates the words in `area` of a cut-out of the picture. A newer call ends this one. */
+export const translateArea = (game: string | null, { width, height, bytes }: Grey, area: Area) =>
+  invoke<Answer>('translate_area', bytes, {
+    headers: Object.fromEntries(Object.entries({ game: game ?? '', width, height, ...area }).map(([name, value]) => [name, String(value)])),
+  });
+
+/** The last area is not wanted any more. */
+export const cancelLookup = () => invoke<void>('cancel_lookup');
 
 /** A fault of the fake game's reader. */
 export type Fault = 'no_english' | 'slow' | 'hang' | 'error';

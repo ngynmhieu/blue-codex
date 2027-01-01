@@ -1,9 +1,10 @@
 # Backend guidelines
 
 The Rust side of Blue Codex. It owns the files: it reads each game's
-Brief, and does the OCR and matching for Play. Later it also writes the
+Brief, does the OCR and matching for Play, and looks up text outside the script. Later it also writes the
 translation store and runs the agent server (ADR-0020 to ADR-0023). There is no
-translation model and no GPU work in the backend. The frontend reaches it
+model and no GPU work in the backend: `lookup` asks Ollama, a separate program
+(ADR-0044). The frontend reaches it
 only through Tauri commands and events (see `docs/architecture.md`,
 "Commands and events").
 
@@ -15,7 +16,7 @@ two crates (Rust packages), built together, sharing one `Cargo.lock` and one
 
 | Crate | Kind | What it is | Depends on |
 |---|---|---|---|
-| `blue-codex-core` | library | **All the logic**: the games library and their Briefs, reading the picture (`ocr`) and Play's reader (`play`). Plain Rust. | serde, serde_json, windows (OCR)… **never Tauri** |
+| `blue-codex-core` | library | **All the logic**: the games library and their Briefs, reading the picture (`ocr`), Play's reader (`play`) and text outside the script (`lookup`). Plain Rust. | serde, serde_json, windows (OCR)… **never Tauri** |
 | `blue-codex-app` | binary (+ lib) | **The desktop app**: opens the window, holds `AppState`, defines the Tauri commands and events. A thin layer. | `blue-codex-core`, `tauri` |
 
 ```mermaid
@@ -26,21 +27,25 @@ flowchart LR
     subgraph app["crate: blue-codex-app (bin)"]
       lib["lib.rs<br/>run(): window, setup, register commands"]
       state["state.rs<br/>AppState, AppPaths"]
-      cmds["commands/<br/>library.rs, play.rs, update.rs"]
+      cmds["commands/<br/>library.rs, lookup.rs, play.rs, update.rs"]
     end
     subgraph core["crate: blue-codex-core (lib) — no Tauri"]
       library["library"]
       play["play"]
       ocr["ocr"]
+      lookup["lookup"]
       play --> ocr
+      play -- "checks words.json" --> lookup
+      lookup --> ocr
+      lookup -- "Term" --> library
     end
   end
   ui -- "invoke / listen" --> cmds
   lib --> state
   lib --> cmds
   cmds --> state
-  cmds --> library & play
-  state --> library & play
+  cmds --> library & play & lookup
+  state --> library & play & lookup
 ```
 
 **Why two crates:** the rule "logic never touches Tauri" is enforced by the
@@ -66,8 +71,9 @@ backend/
    ├─ blue-codex-core/           library — the logic
    │  ├─ Cargo.toml
    │  └─ src/
-   │     ├─ lib.rs               declares the modules: library, ocr, play
+   │     ├─ lib.rs               declares the modules: library, lookup, ocr, play
    │     ├─ library/             GameLibrary: the games folder, each game's Brief (read-only) and its cover (`cover.rs`, written by the app)
+   │     ├─ lookup/              an area of the picture → the Vietnamese of its words, through a small model
    │     ├─ ocr/                 the words in a picture, with Windows OCR
    │     └─ play/                the English of dialogue and narration → its Vietnamese (`Session` is what the commands use)
    └─ blue-codex-app/            binary — the Tauri app
@@ -82,6 +88,7 @@ backend/
          ├─ state.rs             AppState (shared by all commands), AppPaths, app_paths()
          └─ commands/            one file per feature: #[tauri::command] fns + event payloads
             ├─ library.rs
+            ├─ lookup.rs         an area of the picture in, its Vietnamese out
             ├─ play.rs           a picture in, what to show out
             └─ update.rs         a newer version of the app: find it, install it
          (and src/setup/main.rs, the setup program, built only with the feature `setup`)
@@ -110,7 +117,9 @@ the same name (`frontend/src/lib/modules/<feature>`) calls those commands.
    `generate_handler![…]` in `blue-codex-app/src/lib.rs`, the wrapper and types
    in the frontend `api.ts`, and the commands table in `docs/architecture.md`.
 5. **Core module dependencies go one way.** Today there are
-   `library`, `ocr` and `play`. `play` uses `ocr`; `library` is on its own. Phase 2 modules may depend on
+   `library`, `lookup`, `ocr` and `play`. `ocr` and `library` are on their own; `lookup` uses
+   `ocr` and the Brief's terms from `library`; `play` uses `ocr`, and `lookup` only to check
+   the word list of an update. `lookup` never uses `play`. Phase 2 modules may depend on
    `library`, never the reverse. Inside the
    core, paths are `crate::<module>`; in the app, `blue_codex_core::<module>`.
 6. **Dependency versions live in the workspace `Cargo.toml`**

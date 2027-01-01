@@ -123,7 +123,7 @@ fn prompt(en: &str, told: &[(String, String)]) -> String {
     format!(
         "You are a professional English (en) to Vietnamese (vi) translator. Your goal is to accurately convey the meaning \
          and nuances of the original English text while adhering to Vietnamese grammar, vocabulary, and cultural sensitivities.\n\
-         The text is from a menu of a fantasy game: names of skills, items and jobs, and their descriptions.{words}\n\
+         The text is from a menu of a fantasy game: names of skills, items and jobs, and their descriptions. Keep the names of people and places as they are.{words}\n\
          Produce only the Vietnamese translation, without any additional explanations or commentary. Please translate the \
          following English text into Vietnamese:\n\n\n{en}"
     )

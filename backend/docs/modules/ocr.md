@@ -4,7 +4,7 @@
 
 Given a grey picture, this module returns its words and where each one stands.
 It knows nothing about games or bubbles: [play](play.md) makes sense of the
-words. The engine is Windows' own OCR, behind a small interface so another one
+words, and so does [lookup](lookup.md) for a part of the picture that the player drags over. The engine is Windows' own OCR, behind a small interface so another one
 can take its place (ADR-0023, ADR-0028).
 
 ## From the game's picture to the subtitle
@@ -58,12 +58,15 @@ flowchart LR
 
 ```
 backend/crates/blue-codex-core/src/ocr/
-├─ mod.rs       Picture, Area, Word, TextLine, the OcrEngine interface
+├─ mod.rs       Picture (and its doubled() size), Area (around(), times()), Word, TextLine,
+│               the OcrEngine interface, MakeEngine
 └─ windows.rs   WindowsOcr, turn_back
 ```
 
 ## Notes
 
+- **`MakeEngine` makes a fresh engine** on the thread that will use it. Play and lookup each
+  make their own, so they never wait for each other.
 - **`Picture::new` checks the size** against the number of bytes and returns an
   error sentence. A wrong picture must never crash the app.
 - **No English in Windows:** `WindowsOcr::new` fails with a sentence that says

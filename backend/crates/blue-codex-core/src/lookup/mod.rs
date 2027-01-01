@@ -204,10 +204,10 @@ mod tests {
         let words = words::tests::words(r#"[{"en":"Fire","vi":"Lửa"}]"#, &[]);
         let mut kept = Kept::load(None);
         let mut model = Pretend::default();
-        let all = ["Fire", "Casts fire", "Heal"];
+        let all = ["Fire", "Casts Fire", "Heal"];
         let first = answer(texts(&all), &words, &mut kept, &mut model, &|| true);
-        assert_eq!(vietnamese(&first), ["Lửa", "[Casts fire]", "[Heal]"]);
-        assert_eq!(model.asked, [("Casts fire".into(), "Fire = Lửa".into()), ("Heal".into(), String::new())]);
+        assert_eq!(vietnamese(&first), ["Lửa", "[Casts Fire]", "[Heal]"]);
+        assert_eq!(model.asked, [("Casts Fire".into(), "Fire = Lửa".into()), ("Heal".into(), String::new())]);
         let again = answer(texts(&all), &words, &mut kept, &mut model, &|| true);
         assert_eq!((again, model.asked.len()), (first, 2));
     }

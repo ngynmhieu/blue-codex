@@ -300,6 +300,7 @@ games/<id>/
 ├─ script/lines.jsonl             the script in use
 ├─ translations/sentences.jsonl   the Vietnamese in use
 ├─ translations/speakers.json     the speakers' titles in Vietnamese (optional)
+├─ translations/words.json        the game's own words, for lookup.md (optional)
 ├─ text.previous/                 the last good copy from before an update
 ├─ .text-copy/                    an update being checked (short-lived)
 └─ .text-new/                     a checked update being moved in (short-lived)
@@ -308,7 +309,8 @@ games/<id>/
 `GameText::load` reads the current files. When they do not load, it uses
 `text.previous/` and says why in `damaged`. Damaged means a broken row, a
 missing or empty script, a broken `speakers.json`, or translations of which none match the
-script.
+script. A broken `words.json` does not count: Play does not use it
+([lookup](lookup.md#the-games-words) does). An update that brings a broken one is refused.
 
 `GameText::update` takes new files from a folder that has the game's id as its
 name. The library's "Add a game" refuses a game that is already there, so this
@@ -318,8 +320,8 @@ is how new translations reach the app.
 flowchart TD
   pick["the folder the user picked"] --> right{"named like the game,<br/>has a script, is not the<br/>app's own copy?"}
   right -- no --> refuse["one sentence,<br/>nothing changed"]
-  right -- yes --> copy["copy to .text-copy<br/>(no translations or speakers there?<br/>keep the present ones)"]
-  copy --> loads{"does it load?"}
+  right -- yes --> copy["copy to .text-copy<br/>(no translations, speakers or words there?<br/>keep the present ones)"]
+  copy --> loads{"does it load,<br/>also the words?"}
   loads -- no --> refuse
   loads -- yes --> ready["rename to .text-new"]
   ready --> move["file by file: current → text.previous,<br/>new → current"]

@@ -63,3 +63,4 @@ boundary between modules, or reverses an earlier record.
 | [0041](0041-speakers-titles-in-vietnamese.md) | Speakers' titles are shown in Vietnamese, their names are not | Accepted |
 | [0042](0042-the-library-shows-one-game.md) | The Library shows one game, as large as the window | Accepted |
 | [0043](0043-a-new-version-comes-as-a-comet.md) | A new version comes as a comet, and installs when the Library shows it | Accepted; supersedes 0037, amends 0034 |
+| [0044](0044-a-small-model-for-text-outside-the-script.md) | A small model on the PC translates text outside the script, on demand | Accepted; amends 0020 |
