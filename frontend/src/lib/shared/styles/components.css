@@ -11,21 +11,21 @@ button, input, select { font: inherit; color: inherit; }
 
 .bc-label { color: var(--lapis); }
 
-.bc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: var(--radius-xs); border: 1px solid transparent; cursor: pointer; transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out); }
+.bc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: var(--radius-xs); border: 1px solid transparent; cursor: var(--pointer-hand, pointer); transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out); }
 .bc-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.bc-btn:disabled { opacity: 0.5; cursor: default; }
+.bc-btn:disabled { opacity: 0.5; cursor: var(--pointer-arrow, default); }
 .bc-btn--primary { background: var(--gold); color: var(--on-gold); font-weight: 600; }
 .bc-btn--primary:hover:enabled { background: var(--gold-bright); }
 .bc-btn--outline { background: transparent; color: var(--ink); border-color: var(--line-strong); }
 .bc-btn--outline:hover { background: var(--night-300); border-color: var(--lapis); }
 /* A quiet action among text: no box, so it lines up with the words beside it. */
-.bc-link { padding: 0; border: 0; background: none; color: var(--lapis); cursor: pointer; transition: color var(--dur-hover) var(--ease-out); }
+.bc-link { padding: 0; border: 0; background: none; color: var(--lapis); cursor: var(--pointer-hand, pointer); transition: color var(--dur-hover) var(--ease-out); }
 .bc-link:hover:enabled { color: var(--ink); }
 .bc-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-.bc-link:disabled { color: var(--ink-faint); cursor: default; }
+.bc-link:disabled { color: var(--ink-faint); cursor: var(--pointer-arrow, default); }
 
 .bc-tabs { display: flex; gap: 36px; }
-.bc-tab { position: relative; height: 44px; padding: 0; border: 0; background: none; color: var(--ink-muted); cursor: pointer; transition: color var(--dur-hover) var(--ease-out); }
+.bc-tab { position: relative; height: 44px; padding: 0; border: 0; background: none; color: var(--ink-muted); cursor: var(--pointer-hand, pointer); transition: color var(--dur-hover) var(--ease-out); }
 .bc-tab span { margin-left: 2px; color: var(--lapis); }
 .bc-tab:hover, .bc-tab[aria-selected="true"] { color: var(--ink); }
 .bc-tab:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }

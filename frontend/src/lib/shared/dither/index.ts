@@ -1,9 +1,10 @@
 // Public API of the live dither engine: the Bayer matrix, the tone rule, the palette,
-// the cell layout, the shared loop, the scenes, the page-text rasteriser (pageText), the logo's part map (logo),
+// the cell layout, the night's measures (nightStage), the shared loop, the scenes, the ink of rasterised letters (pageText), the logo's part map (logo),
 // poster-to-cover conversion (convert, lightmap) and the DitherCanvas component.
 export * from './bayer';
 export * from './palette';
 export * from './cells';
+export * from './nightStage';
 export * from './engine';
 export * from './threshold';
 export * from './wipe';

@@ -105,11 +105,11 @@
   h1, .act, p { position: absolute; margin: 0; line-height: 1; }
   h1 { left: 44px; top: 52px; font-size: var(--text-title); font-weight: 500; color: var(--ink); pointer-events: none; }
   .act { right: 48px; top: 78px; font-size: var(--text-head); color: var(--ink-muted); }
-  .act button { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--gold); cursor: pointer; transition: color var(--dur-hover) var(--ease-out); }
+  .act button { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--gold); cursor: var(--pointer-hand, pointer); transition: color var(--dur-hover) var(--ease-out); }
   .act button:hover { color: var(--gold-bright); }
   button:focus-visible { outline: 2px solid var(--gold); outline-offset: 6px; }
   p { left: 48px; right: 48px; top: 136px; font-size: var(--text); line-height: 1.2; color: var(--warn); }
-  .close { position: absolute; right: 0; top: 0; width: 46px; height: var(--titlebar-h); padding: 0; border: 0; background: none; color: var(--ink-muted); cursor: pointer; }
+  .close { position: absolute; right: 0; top: 0; width: 46px; height: var(--titlebar-h); padding: 0; border: 0; background: none; color: var(--ink-muted); cursor: var(--pointer-hand, pointer); }
   .close:hover { color: var(--ink); }
   .close:focus-visible { outline-offset: -4px; }
   .close svg { width: 10px; height: 10px; stroke: currentColor; }

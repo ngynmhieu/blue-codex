@@ -41,6 +41,10 @@ a line whose words were changed by hand counts as missing, and is added again.
 
 The new sentences have no Vietnamese yet. Until they do, Play lists them as "No translation yet".
 
+Speakers who go by a title can have a Vietnamese one, in an optional
+`translations/speakers.json` beside the sentences
+([format](../../backend/docs/modules/play.md#the-speakers-titles), ADR-0041).
+
 ## The file
 
 UTF-8, one JSON object per script line, in script order:

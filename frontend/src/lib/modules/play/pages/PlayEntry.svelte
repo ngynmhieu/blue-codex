@@ -194,10 +194,10 @@
 <style>
   .entry { display: flex; align-items: center; gap: var(--space-8); margin-top: 26px; }
   /* No plate: the gold console is the button, with its word. */
-  .play { flex: none; display: inline-flex; align-items: center; gap: 20px; padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--text-head); font-weight: 500; line-height: 1; cursor: pointer; transition: color var(--dur-hover) var(--ease-out); }
+  .play { flex: none; display: inline-flex; align-items: center; gap: 20px; padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--text-head); font-weight: 500; line-height: 1; cursor: var(--pointer-sword, pointer); transition: color var(--dur-hover) var(--ease-out); }
   .play:hover:enabled { color: var(--gold); }
   .play:focus-visible { outline: 2px solid var(--gold); outline-offset: 8px; }
-  .play:disabled { opacity: 0.5; cursor: default; }
+  .play:disabled { opacity: 0.5; cursor: var(--pointer-arrow, default); }
   .facts { max-width: 70ch; color: var(--ink-muted); }
   b { font-weight: 500; color: var(--ink); }
   p { margin: 0; }

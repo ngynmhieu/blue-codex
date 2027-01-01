@@ -26,11 +26,16 @@ description: Use when building or restyling any Blue Codex screen or component â
    (`ChapterMark`, light rising in a big numeral), Travel (the line
    under the tabs, the diamond in Play's lists) and Depth (far layer cell 4, near layer cell 3).
    Never particle effects. Visible gold focus outline on everything
-   interactive. Respect `prefers-reduced-motion`.
-7. Frame: every page sits in `shared/ui/PageShell` (the Library and a game's page
-   place their own, so their image spans the full width); the TopBar is in the layout. **One gold thing per screen**
+   interactive. Respect `prefers-reduced-motion`. The mouse is the app's own
+   (`shared/ui/pointers.ts`): write `cursor: var(--pointer-hand, pointer)` (or `-sword`
+   for the one main action, `-quill` for adding, `-beam` for text, `-arrow`), never a
+   system cursor but `none` and `progress`; a test checks it.
+7. Frame: every page sits in `shared/ui/PageShell` (a game's page places its own, so
+   its image spans the full width; the Library is one full-window picture without it,
+   ADR-0042); the TopBar is in the layout. **One gold thing per screen**
    (exempt: the brand diamond, the picked tab's line and focus outline,
-   and an uploaded cover; the written Vietnamese line on the Library, on a
+   and an uploaded cover; on the Library Open (and the update's comet while there
+   is one), the line under the chosen cover and the cover's own gold; on a
    game's page Play, the selected star, the opened chapters); status labels stay
    muted, art that must not compete goes through `withoutGold`.
    The window has no system frame: the TopBar is the app's own 44 px title bar

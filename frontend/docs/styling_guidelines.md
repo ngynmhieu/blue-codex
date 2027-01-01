@@ -42,27 +42,25 @@ copy in the app.
    or shadows inside the app. Dithered art and UI are never mixed: text is
    never dithered.
 8. **One gold thing per screen** (see below).
-9. **Every page sits in `PageShell`** (the Library and a game's page place it
-   themselves, so their image can span the full width while the text keeps the
-   column) and starts from the shared classes and
+9. **Every page sits in `PageShell`** (a game's page places it itself, so its image
+   can span the full width while the text keeps the column; the Library is one
+   full-window picture without it) and starts from the shared classes and
    the dither engine; a new screen should not need anything invented.
 
 ## One gold thing per screen
 
-Gold marks the single thing the eye should land on: the Vietnamese line
-written on the Library's opening page, the speaker's name in Play. A game's page has
+Gold marks the single thing the eye should land on: Open on the Library,
+the speaker's name in Play. A game's page has
 one in each view: **Play** at the top, the selected star among the People, the lit
 numerals of the chapters you opened.
 Everything else stays night, lapis and ink. Exemptions: the brand mark (`LogoMark`) in
 the title bar and elsewhere, and an uploaded cover (artwork Hieu chose; gold is its brightest
 part). So:
 
-- On the Library the gold thing is the Vietnamese line on the opening page
-  (`codexPage`); its stars and paper stay below gold, the "Add a game" card
-  (`pageCard`) has no gold, and a game without its own cover shows
-  `withoutGold(crest)` on the shelf. While a newer version is out, the update's ribbon is
-  the gold thing instead, and the Vietnamese line is written in ink.
-- Card status labels are muted ink with a lapis diamond, never gold.
+- On the Library the gold is **Open**; the **comet** while there is a newer version (its
+  Update is gold text); the line under the chosen small cover; and the chosen game's own
+  cover, which is artwork. The small covers and the crest of a game without a cover are
+  drawn without gold.
 - The fallback crest across a game's page is drawn without gold too.
 - Controls do not borrow gold: sliders use `accent-color: var(--lapis)`; only
   a real drop box (`bc-drop`, the cover editor's) turns gold on hover.
@@ -78,15 +76,15 @@ drawn once, the page swap is instant, a lamp is lit or dark at once).
 
 | Motion | What it does | Where | Code |
 |---|---|---|---|
-| **Lantern** | The art's light follows the pointer (or keyboard focus on the link or button around the art) softly, then eases back to the centre and rests | Hero book, uploaded covers | `lantern` prop of `DitherCanvas` |
+| **Lantern** | The art's light follows the pointer (or keyboard focus on the link or button around the art) softly, then eases back to the centre and rests | The logo, the wide cover on a game's page, the setup window | `lantern` prop of `DitherCanvas` |
 | **Threshold** | One page hands over to the next through the Bayer pattern: night cells cover the old page left to right (225 ms), then uncover the new one (225 ms). Between tabs the same, below the tabs only, faster (170 ms each) and in the direction of travel. The panels beside the game in Play are uncovered the same way (460 ms) | Every route change; the tabs on a game's page; the panels beside the game in Play | `app/ThresholdOverlay.svelte`, `library/widgets/TabWipe.svelte`, `shared/dither/wipe.ts` |
 | **Lamp** | Gold light rises from the foot of a big dithered numeral: half way when you point at its row, all the way when it is open; it sinks when it goes dark (700 ms) | The chapters on a game's page | `modules/library/widgets/ChapterMark.svelte`, `shared/dither/numeral.ts` |
 | **Travel** | The gold line under the tabs slides to the picked one, its front edge ahead of its back edge (260 and 460 ms); a gold diamond slides to the picked name (380 ms) | The tabs on a game's page; the lists in Play's settings | `modules/library/pages/GamePage.svelte`, `modules/play/widgets/PickList.svelte` |
 | **Depth** | Far layers dither with bigger pixels (cell 4) than near ones (cell 3) | Heroes, where a scene has a background and a subject | two stacked `DitherCanvas` boxes |
 
-Two other motions run without input: the slow twinkle of the stars, and a gloss that runs down the
-update's ribbon every 6 seconds. The ribbon also slides out and back, and its seal dips when it is
-pressed ([Update](modules/update.md)).
+A few other motions run without input: the slow twinkle of the stars; on the Library a gloss that
+crosses the picture every 14 s and the 0.7 s change from one cover to the next; the wave in the
+comet's tail ([Update](modules/update.md)); and the shine across the mouse pointer.
 
 The dithered buttons act out what they do (the door opens, the gear turns, the bubble fills with text, the screen
 grows, Play's console clicks together) and light up gold in about 0.4 s; at once under reduced motion.
@@ -98,7 +96,8 @@ Code in `src/lib/shared/ui/` and `src/lib/app/`:
 | Piece | Use |
 |---|---|
 | `PageShell` | Wraps every route's page: centred, max 1280 px, side padding `--space-12`. Pages add no horizontal padding of their own. It does not run the page transition (the layout's `ThresholdOverlay` does, because it must outlive the page being left) |
-| `LogoMark` | The brand mark: the dithered codex logo lit by the Lantern, `size` in CSS pixels (dithering guide, "The logo"). It replaces the gold ◆ as the brand mark; the title bar shows it at `size={22}` |
+| `LogoMark` | The brand mark: the dithered codex logo lit by the Lantern, `size` in CSS pixels (dithering guide, "The logo"). It replaces the gold ◆ as the brand mark; the title bar shows it at `size={44}` |
+| `usePointers` (`ui/pointers.ts`) | The app's own mouse, see "The mouse" |
 | `DitherButton`, `DitherIcon` + `buttons.ts` | A button or link that is a small dithered picture acting out what it does: `door`, `gear`, `screen(full)`; `word` shows its label. `DitherIcon` is the picture alone, for a button of another shape: `console`, the gold object beside the word Play (cells of 4 px, no plate, no dark edge) |
 | `TopBar` (`lib/app/`) | The app's own title bar (see "The title bar" below): the brand (a link to the Library), an optional status slot (one `.bc-status`), the window buttons |
 | `WindowControls` (`lib/app/`) | Minimise, Maximise/Restore and Close, inside the TopBar |
@@ -112,7 +111,7 @@ The window has no system frame (ADR-0025); `TopBar` is the title bar.
   `--night-100`, exactly the page's surface, and no border or shadow under
   it: the bar and the page read as one object. Nothing scrolls under it (the
   layout's content box starts below it).
-- **Left:** the brand: `LogoMark size={22}` and "Blue Codex" (weight 600). It is a link to
+- **Left:** the brand: `LogoMark size={44}` (pulled 7 px left, 12 px before the name) and "Blue Codex" (weight 600). It is a link to
   the Library. There are no section links: the Library is the only section, and you play
   from a game's page (ADR-0030).
 - **Middle:** an empty spacer that, with the bar itself, is the drag region.
@@ -121,6 +120,27 @@ The window has no system frame (ADR-0025); `TopBar` is the title bar.
   `--ink-muted`. Hover: `--night-300` behind, `--ink` icon. **Close** hovers
   `--warn` with a `--night-000` icon, the only warm colour in the bar.
 - Text in the bar cannot be selected (`user-select: none`).
+
+## The mouse
+
+The pointers are drawn in the same dots as the art. `usePointers` (called once by the layout,
+so the setup window has them too) draws them from the tokens into five custom properties,
+`--pointer-arrow`, `-sword`, `-hand`, `-quill` and `-beam`, used as
+`cursor: var(--pointer-hand, pointer)`.
+
+| Pointer | Where |
+|---|---|
+| arrow | everywhere else, disabled buttons, the window buttons (`html` in `app.css`) |
+| sword | the one main action: Open, Play on a game's page, the comet, Update |
+| hand | every other button, link, tab, cover, star, list row, slider, and pictures that can be dragged |
+| quill | **+** (Add a game) |
+| beam | text fields |
+
+The only system cursors left are `none` over a resting game in Play and `progress` while a game
+is added; `shared/styles/cursors.test.ts` fails on any other. A shine runs across a pointer every
+3.6 s (not under reduced motion, not while the window is hidden); it is pressed down while a
+button is held. Near the right and bottom edges, within 18 px of the left and 5 px of the top,
+the pointer is drawn at 32 px, because browsers swap a larger one for the system's there.
 
 ## The scroll bar
 
@@ -141,8 +161,8 @@ frontend guidelines, "App frame").
   Hieu turned down pictures made of many small parts, and a knob that looked like a clock.
 - **The door is the way back**, at the same place on both screens: from Play to the game's
   page, from there to the Library.
-- **In Play the word shows only when pointed at**, because the game comes first, in
-  the 22 px serif with a dark shadow. On a game's page the door has no word (Hieu).
+- **The word shows only when pointed at**, in the 22 px serif with a dark shadow, because
+  the game comes first. The door says "Leave" on both screens (Hieu).
 - **A panel stands beside the game, never over it** (the settings, what the app reads), on `--night-100`: a 40 px title,
   lapis labels, faint names of which the picked one is `--ink` with a gold diamond.
   No boxes, no `<select>`.

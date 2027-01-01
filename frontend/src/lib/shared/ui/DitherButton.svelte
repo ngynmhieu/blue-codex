@@ -41,7 +41,7 @@
 </svelte:element>
 
 <style>
-  .button { position: relative; display: grid; place-items: center; width: 66px; height: 60px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .button { position: relative; display: grid; place-items: center; width: 66px; height: 60px; padding: 0; border: 0; background: none; cursor: var(--pointer-hand, pointer); }
   .button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   /* It may lie on any picture, so a dark edge keeps it readable. */
   span { position: absolute; left: calc(100% + 10px); white-space: nowrap; font-family: var(--font-display); font-size: 22px; font-weight: 500; color: var(--ink); text-shadow: 0 0 2px var(--night-000), 0 0 2px var(--night-000), 0 0 3px var(--night-000), 0 0 6px var(--night-000), 0 0 14px var(--night-000); opacity: 0; translate: -8px 0; transition: opacity 200ms, translate 300ms var(--ease-out); pointer-events: none; }

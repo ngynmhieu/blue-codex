@@ -1,6 +1,6 @@
 # ADR-0037: The update is a ribbon on the Library's book
 
-- **Status:** Accepted. Amends ADR-0034
+- **Status:** Superseded by [ADR-0043](0043-a-new-version-comes-as-a-comet.md)
 - **Date:** 2026-12-29
 - **Deciders:** Hieu (chose the ribbon, its place and the wax seal from drafts); Claude (the details)
 

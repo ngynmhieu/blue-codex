@@ -7,7 +7,7 @@
 export type RGB = [number, number, number];
 
 /**
- * Which dark tone to use: `night` for the hero (--night-100, melts into the page)
+ * Which dark tone to use: `night` for art across the page (--night-100, melts into it)
  * and `field` for small art and cards (--field-700).
  */
 export type Ground = 'night' | 'field';

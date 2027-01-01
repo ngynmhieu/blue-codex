@@ -25,6 +25,7 @@ flowchart LR
   reader -- "bubble text, speaker,<br/>last line found" --> finder
   finder --> answer["Found, Unsure or NotFound"]
   vi["translations/sentences.jsonl"] --> tr["play::Translations"]
+  names["translations/speakers.json"] --> tr
   answer --> sub["subtitle()"]
   tr --> sub
   sub --> out["View: speaker + Vietnamese,<br/>or the reason for a mark"]
@@ -298,6 +299,7 @@ when the game has a `hero_name` and the player's name differs from it.
 games/<id>/
 ├─ script/lines.jsonl             the script in use
 ├─ translations/sentences.jsonl   the Vietnamese in use
+├─ translations/speakers.json     the speakers' titles in Vietnamese (optional)
 ├─ text.previous/                 the last good copy from before an update
 ├─ .text-copy/                    an update being checked (short-lived)
 └─ .text-new/                     a checked update being moved in (short-lived)
@@ -305,7 +307,8 @@ games/<id>/
 
 `GameText::load` reads the current files. When they do not load, it uses
 `text.previous/` and says why in `damaged`. Damaged means a broken row, a
-missing or empty script, or translations of which none match the script.
+missing or empty script, a broken `speakers.json`, or translations of which none match the
+script.
 
 `GameText::update` takes new files from a folder that has the game's id as its
 name. The library's "Add a game" refuses a game that is already there, so this
@@ -315,7 +318,7 @@ is how new translations reach the app.
 flowchart TD
   pick["the folder the user picked"] --> right{"named like the game,<br/>has a script, is not the<br/>app's own copy?"}
   right -- no --> refuse["one sentence,<br/>nothing changed"]
-  right -- yes --> copy["copy to .text-copy<br/>(no translations there? keep the present ones)"]
+  right -- yes --> copy["copy to .text-copy<br/>(no translations or speakers there?<br/>keep the present ones)"]
   copy --> loads{"does it load?"}
   loads -- no --> refuse
   loads -- yes --> ready["rename to .text-new"]
@@ -434,11 +437,28 @@ that names the row.
 
 | Search answer | Subtitle |
 |---|---|
-| Found, all sentences translated | `Show`: the speaker (without a script number such as "(1)"; empty for narration) and the Vietnamese, joined in order |
+| Found, all sentences translated | `Show`: the speaker ([below](#the-speakers-titles); empty for narration) and the Vietnamese, joined in order |
 | Found, some sentence missing | `NotTranslated` with the missing ids. Half a bubble is never shown |
 | Unsure, but every candidate gives the same speaker and Vietnamese | `Show`: the choice makes no difference |
 | Unsure otherwise | `Unsure` with the candidate ids |
 | NotFound | `NotFound` |
+
+## The speakers' titles
+
+`games/<id>/translations/speakers.json` gives the Vietnamese for speakers who go by a title
+or a role ([ADR-0041](../../../docs/adr/0041-speakers-titles-in-vietnamese.md)):
+
+```
+{ "Head Cook": "Bếp trưởng", "Duke Arlen": "Công tước Arlen" }
+```
+
+- The key is the script's `speaker` without its number: "Guard (1)" and "Guard (2)" are
+  both "Guard". `Translations::speaker` looks it up.
+- **A speaker who is not in the file keeps the script's name.** So personal names are left
+  out, and stay as the game shows them.
+- The subtitle and the list beside the game both use it. The search does not: it compares
+  the English name.
+- The file is optional. A broken one counts as a damaged text.
 
 ## The hero's name
 

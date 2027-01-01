@@ -51,7 +51,7 @@
 
 <style>
   article { margin-bottom: 28px; }
-  .head { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: center; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+  .head { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: center; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: var(--pointer-hand, pointer); }
   .head:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
   .title { display: block; font-weight: 400; font-size: var(--text-head); line-height: 1.1; letter-spacing: -0.01em; color: var(--ink-muted); transition: color 500ms var(--ease-out); }
   .head:hover .title, .shown .title { color: var(--ink); }

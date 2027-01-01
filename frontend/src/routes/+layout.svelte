@@ -7,6 +7,7 @@
   import { onMount } from 'svelte';
   import { guardFileDrops } from '$lib/app/fileDrop';
   import { easeWheel } from '$lib/shared/ui/easedWheel';
+  import { usePointers } from '$lib/shared/ui/pointers';
 
   let { children } = $props();
 
@@ -17,6 +18,8 @@
   onMount(() => guardFileDrops());
   // Mouse-wheel notches glide instead of jumping (see lib/shared/ui/easedWheel.ts).
   onMount(() => easeWheel(content));
+  // The app's own mouse, on every page, the setup window too.
+  onMount(() => usePointers(document.documentElement));
 
   // The window no longer scrolls, so SvelteKit's own scroll handling (reset to the top,
   // restore on back/forward) misses the content box: every new page starts at its top.

@@ -2,123 +2,82 @@
 
 ## Overview
 
-- **Library** (`/`): the opening image (the hero), then the **shelf**: one
-  `CoverCard` per game in
-  the games folder (3:4 dithered cover, status, title, a progress meter at 0%
-  and the size of its Brief as "N people, N words"). The whole
-  card is one link to the game's page and lifts 6px on hover or focus. The status
-  label above the title is one of three, picked in this order:
-  - **Cannot read** (in `--warn`, with the reason under the title): the game
-    has an `error`;
-  - **No Brief yet**: no error and all three counts (characters, terms,
-    scenes) are zero, i.e. the game folder exists but has no Brief;
-  - **Brief ready** (a lapis diamond, then the label in muted ink, never
-    gold: the screen's gold is not spent on status): anything else.
-  The last tile is always the **Add a game** card (below).
-  - A card draws the game's own cover when it has one (see **Covers** below),
-    otherwise `withoutGold(crest)` (the optional `scene` prop sets that
-    fallback).
-
-### The opening image (hero)
-
-`LibraryPage` is the one page that places its own `PageShell`: the route
-(`routes/+page.svelte`) renders it bare, so the hero can span the full width
-of the content box under the title bar, while the hero's text and the shelf
-each sit in a `PageShell` and line up with the page column.
-
-- **The art:** one `DitherCanvas` in a full-width box 440 px high (cell 2,
-  `ground="night"`, `lantern`, `animated`) drawing `heroScene`, a
-  `codexPage(text, half)` scene: a huge open book seen up close, spanning
-  exactly the content column (its outer page edges line up with the first
-  cover card's left edge and the column's right edge), its pages running
-  off the bottom into the shelf, stars in the sky above (see
-  [dithering_guidelines.md, Page scenes](../dithering_guidelines.md#page-scenes)).
-- **The text** ("Your library" label, the h1 "The codex that knows the
-  story", and the count "N games · N with a Brief" or "No games yet") lies
-  over the sky, top-left in the column (62 px from the top, the h1 on one line). The text layer has `pointer-events: none`, so the
-  pointer anywhere over the hero reaches the canvas's Lantern.
-- **The book's width:** the hero's `PageShell` holds a zero-height probe
-  (`<div class="column">`) before the intro; its box is the content column
-  (PageShell's width minus its side padding). On mount LibraryPage measures
-  the art box and the probe with `getBoundingClientRect`, and the book's
-  half-width is `column / (2 · art width)` (PageShell is centred, and so is
-  the book). A `ResizeObserver` watches both the art box and the probe (the
-  column stops growing at PageShell's 1280 px while the art keeps growing)
-  and measures again 200 ms after the last resize.
-- **The writing:** `heroScene` (a `$state`) starts as
-  `codexPage(NO_TEXT, 0.5)` and, on mount, becomes `codexPage(NO_TEXT,
-  half)`: blank pages of the right width. When `document.fonts.load('700
-  28px "Cormorant Garamond"', text)` resolves (`text` is all of `PAGE_LINES`
-  joined: the 700 face is split into latin and vietnamese files and the
-  browser loads only those whose unicode-range covers the text, so without
-  it the gold line's ừ, ị, ẵ would be drawn in a fallback face), it becomes
-  `codexPage(rasterizePageText(PAGE_LINES, { width: column, height }, cell), half)`:
-  the mask covers the book's width (the column) by the hero's height at one
-  mask pixel per dither cell, `cell = 2 / devicePixelRatio` CSS px (the hero
-  canvas's `cellPx` is `HERO_CELL_PX` = 2, finer than the other art's 3 or 4
-  so the letters get about 1.5× more cells across), so the strokes stay solid at 175 %
-  Windows scaling. A `matchMedia('(resolution: <dpr>dppx)')` listener
-  measures again when the scaling changes (it matches only the current ratio,
-  so it is set up again for each new one). The scene is rebuilt only when the
-  art size, the column width, the ratio, the font state or `goldLine` really changed (a new scene makes the canvas repaint), never per frame;
-  before the font has loaded a resize still swaps the book's width, with
-  blank pages (the letters would come out in a fallback face). A failed font
-  load is ignored: the pages stay blank. On unmount the observer is
-  disconnected and the timer cleared. Under jsdom there is no
-  `document.fonts` and `rasterizePageText` returns `NO_TEXT`. The left page's
-  lines start at u −0.80 so that at the 960 px minimum window they end short
-  of the gutter (see dithering_guidelines.md, "Writing on a page").
-- **What lies on the book:** the route may pass a `notice`, which stands right under the hero
-  and may reach up over it: the [update's ribbon](update.md). The route then sets
-  `goldLine={false}`, and the Vietnamese line is written in ink, so the ribbon is the one gold
-  thing.
-- **Gold:** otherwise the Vietnamese line on the right page is the Library's one gold
-  thing. While the pointer is over the hero it writes itself left to right
-  and starts again; at rest (and under reduced motion) it is complete. The
-  app's scroll area (`tabindex="-1"`, focused after each navigation) does not
-  turn the hero's Lantern on (DitherCanvas ignores tabindex -1 hosts): it used
-  to, so the line kept rewriting itself and looked cut off ("Từng câu thoại d")
-  with the pointer away. The
-  old `stars` + `bookCutout` layers are gone (the scenes are still exported
-  by `shared/dither`).
+**Library** (`/`) is one full-window picture
+([ADR-0042](../../../docs/adr/0042-the-library-shows-one-game.md)): the chosen game's dithered
+cover on the right dissolves into a night sky with stars on the left, where its title, its counts
+and one gold button **Open** stand. Small covers along the bottom choose the game. It never
+scrolls, from a 960×600 window to 3840×2160. A newer version of the app comes over it as a
+[comet](update.md).
 
 ```mermaid
-flowchart LR
-  M[LibraryPage mounts] --> MS["measure: art box + column probe<br/>(getBoundingClientRect)"]
-  RO[ResizeObserver on the art box and the column] -->|debounced 200 ms| MS
-  MS --> R{"art size, column, dpr, font state<br/>or goldLine changed?"}
-  F["document.fonts.load(700 Cormorant, PAGE_LINES text)"] -->|resolved| R
-  R -->|"yes, font not loaded"| N["heroScene = codexPage(NO_TEXT, half)<br/>half = column / 2·art width"]
-  DPR["matchMedia resolution change"] --> MS
-  R -->|"yes, font loaded"| T["rasterizePageText(PAGE_LINES,<br/>column × hero height,<br/>cell = 2 / dpr)"]
-  T --> S["heroScene = codexPage(text, half)"]
-  N --> D[DitherCanvas repaints]
-  S --> D
+flowchart TB
+  route["routes/+page.svelte"] -- "notice: the comet" --> LP["LibraryPage<br/>the list, the chosen game"]
+  LP --> SKY["DitherCanvas<br/>widgets/night.ts: stars + cover"]
+  LP --> W["title, counts,<br/>OpenButton"]
+  LP --> ROW["GameRow<br/>SmallCover per game, +"]
+  LP <--> S[("settings.ts<br/>game chosen last")]
+  LP --> C["useCover<br/>the chosen game's light map"]
+  C --> SKY
+  ROW -- "onchoose, onadded" --> LP
+  SKY -. "quiet boxes: no star behind words" .- W
 ```
 
-### Add a game card
+### The page
 
-`widgets/AddGameCard.svelte` (prop `onadded(id)`) is pure art: a `<button>`
-whose accessible name is "Add a game", holding a 3:4 box with
-`DitherCanvas scene={pageCard} cellPx={2} lantern` (one upright blank page,
-folded corner, a bold + in ink; no gold) and only the title "Add a game"
-under it, in `--ink-muted`,
-`--ink` on hover or focus. Like a cover card it lifts 6 px on hover or focus;
-the Lantern lights the page and the + grows. No instructions, no path.
+- **Which game:** the one chosen last (`loadGame`, key `blue-codex.library.game`), else the
+  first. Clicking a small cover, Left or Right (no further than the ends, not with a modifier,
+  not while a dialog is open) and adding a game choose and save it.
+- **The words:** the title (split like the game page's, at its first ": " or " - "), then
+  "N people, N words" (or "No Brief yet"), then Open, a link to `/games/<id>` named
+  "Open <title>". A game that cannot be read shows "Cannot read" and the reason in `--warn` in
+  place of the counts; Open stays. The title is at most two lines, everything else one, cut with
+  an ellipsis and whole in its `title` attribute. The title is a polite live region.
+- **Where they stand:** from 6.5 % to 42.5 % of the width. The block of words and Open lies
+  between 30 % of the height plus 24 px and the row's top, a quarter of the room that is left
+  above it. The Open link is put on whole cells, so its dots line up with the sky's
+  (`placeWords`).
+- **Sizes:** a window under 1700 px wide, or a page under 900 px high, takes the small ones
+  (title 40, subtitle 22, covers 60×80); else 72, 40 and 120×160.
+- **No games:** "No games yet" over the stars and only the **+**. **The list cannot be loaded:**
+  the reason alone over the stars (`role="alert"`). A failed reload or a refused game keeps the
+  page and says why under the row.
+- **Keyboard:** Tab reaches the comet, Update, Later, Open, the covers and **+**; the focus
+  outline is gold.
 
-- **Click:** `pickGameFolder()` opens the system folder picker. Cancel
-  (`null`): nothing happens. A path: `importGame(path)`, then `onadded(id)`;
-  `LibraryPage` reloads `listGames()`, so the new game appears on the shelf.
-  If that reload fails, the shelf stays as it was and the reason shows above
-  it (`role="alert"`, `--warn`); only a failed first load, with no shelf yet,
-  shows the reason alone.
-- **Busy:** from the click until the import ends the button has
-  `aria-busy="true"` (progress cursor) and ignores further clicks.
-- **Refusal:** a rejected pick or import shows its sentence (`errorText`)
-  under the card in `--warn` with `role="alert"` (for example 'A game called
-  "fft" is already in your library.'). A later successful import clears it.
-- The copy itself (checks, temp folder, rename) is in the backend doc:
-  [backend/docs/modules/library.md, Importing a game](../../../backend/docs/modules/library.md#importing-a-game).
+### The night (`widgets/night.ts`)
+
+`nightStage(width, height, scaling)` (in `shared/dither`) gives the cell (a whole number of
+device pixels, so about 278 to 425 rows), the grid, the first cell of the picture and the comet's
+head. The comet uses the same, so both layers line up.
+
+- `makeNight(stage, quiet)` works out what depends only on the window: stars (few at the far
+  left, thicker towards the picture), how much of the cover each cell shows, where it dissolves
+  into dots, and where its gold may stay gold. No star stands in a `quiet` box.
+- `nightScene(night, showing)` reads the covers onto it once. Each frame is then little more
+  than a look into arrays. It draws the stars' twinkle, a gloss that crosses the picture every
+  14 s, and the change from one cover to the next in 0.7 s, block by block through the Bayer
+  pattern. Under reduced motion it stands still and changes at once.
+- **Quiet boxes:** everything marked `data-quiet` (the words, the row, the row's reason, the
+  comet's words) is measured with 9 cells around it. LibraryPage measures again when the page,
+  the words or the row change size (`ResizeObserver`), and when the comet or the row change
+  their content (`MutationObserver`).
+- **The picture** changes only when the chosen game's `useCover` is no longer `pending`; until
+  then the old one stays, while the title changes at once. A game without a cover shows the crest
+  without gold (`sceneLight`).
+
+### Open and the row
+
+- `widgets/OpenButton.svelte` + `openButton.ts`: the link drawn as a gold plate with "Open" in
+  night dots. A gold edge of dots comes up while it is pointed at or has the keyboard, and it goes
+  down while pressed.
+- `widgets/GameRow.svelte`: a `SmallCover` per game (without gold; the chosen one bright, with a
+  gold line under it) in a box of 39 % of the window's width that scrolls sideways, by the wheel
+  too, without a scroll bar; the chosen one is brought into view, and takes the focus if a cover
+  had it. **+** (Add a game) stands
+  outside it. It opens the folder picker (`pickGameFolder`), imports (`importGame`) and hands the
+  new id to the page, which reloads the list and shows the new game. A refusal shows its sentence
+  under the row (for example 'A game called "reef" is already in your library.'). The copy itself
+  is in the [backend doc](../../../backend/docs/modules/library.md#importing-a-game).
 
 ## A game's page (`/games/<id>`)
 
@@ -145,7 +104,7 @@ flowchart TB
   it shows; drag the picture up or down (or focus it and use the arrow keys) to
   choose which. A game without a cover shows the crest without gold.
 - **The door** at the top left of the cover leads back to the
-  Library (`DitherButton`). It is there too while the game loads or cannot be opened.
+  Library (`DitherButton`). Pointed at, it opens and says "Leave", as in Play. It is there too while the game loads or cannot be opened.
 - **The title** is split at its first ": " or " - ": the name at 72 px, the rest under
   it at 40 px.
 - **Play** is filled in by the route ([play.md, Before playing](play.md#before-playing),
@@ -230,7 +189,8 @@ Update the game's text, which the route hands to `PlayEntry`.
 ### What it remembers
 
 `settings.ts` keeps, per game, the cover's band and the open chapters, in the window's
-local storage (`blue-codex.library`). It is how the page looks, not part of the game,
+local storage (`blue-codex.library`), and the game the Library showed last
+(`blue-codex.library.game`). It is how the page looks, not part of the game,
 so it is not in the game's folder. Anything damaged becomes its default.
 
 ## The sky's geometry
@@ -291,7 +251,8 @@ nothing is written before Save.
     most once per frame. The
     crop box always stays inside the poster; ×1 is the largest 3:4 box that
     fits.
-  - Settings: Pixel size Fine/Bold (3 or 4 screen px per cell), Gold amount
+  - Settings: Pixel size Fine/Bold (3 or 4 screen px per cell; since ADR-0042 it changes only
+    this preview, the Library and the game's page draw with cells of their own), Gold amount
     0–15%, Brightness −25..25 (−0.25..0.25), Contrast 0.8–2.0, Edge detail
     0–1.5 (narrower than what the backend accepts). The preview redraws live.
     The sliders use `accent-color: var(--lapis)` (gold is not spent on
@@ -307,24 +268,16 @@ nothing is written before Save.
     and focuses Set cover. An error stays in the dialog (`errorText`, `role="alert"`).
     Escape or Cancel closes without writing anything. Tab and Shift+Tab wrap
     inside the dialog.
-- **Loading a cover** (`widgets/cover.svelte.ts`, `useCover(id, cover,
-  fallback)`): used by `CoverCard` and `GamePage` with getters for the
-  game id and its `cover` settings. When the settings are set it calls
-  `getCover` once, and again only when the id or the settings object
-  changes (a reloaded Brief brings a new object, so a saved cover shows at
-  once). New settings for the same game keep the old cover on screen until
-  the new map arrives, so the page does not flash the crest; the cover is
-  dropped at once only when the id changes or the cover is removed. It gives the `scene` (`lightMapScene(map, gold)`), the `cellPx` from
-  the pixel setting, `map` (the bytes and the gold amount, for `WideCover`), and `own` (true once the cover loaded, which turns the
-  lantern on). With no cover, while loading, or when `getCover` fails it
-  gives the fallback: `withoutGold(crest)` on the shelf (a module-level
-  value in `CoverCard`, so its identity is stable for the key). On the Library the hero's Vietnamese line is the one gold thing, so the
-  shelf crests do not reach gold. The canvas is keyed on the scene, since `DitherCanvas` reads
-  `cellPx` and `lantern` when it mounts.
-- An uploaded cover keeps its gold wherever it is drawn, on the shelf and across
-  the game's page: it is the game's picture, and its gold amount is set by
-  the Gold slider (a plateau at the cut turns gold whole, see the tone map).
-  The crest fallback is always drawn without gold.
+- **Loading a cover** (`widgets/cover.svelte.ts`, `useCover(id, cover)`): used by
+  `LibraryPage`, `SmallCover` and `GamePage` with getters for the game id and its `cover`
+  settings. When the settings are set it calls `getCover` once, and again only when the id or the
+  settings object changes (a reloaded Brief brings a new object, so a saved cover shows at once).
+  New settings for the same game keep the old cover until the new map arrives; it is dropped at
+  once only when the id changes or the cover is removed. It gives `map` (the bytes and the gold
+  amount, or null) and `pending`.
+- An uploaded cover keeps its gold in the Library's picture and across the game's page: it is
+  the game's picture, and its gold amount is set by the Gold slider (a plateau at the cut turns
+  gold whole, see the tone map). The small covers and the crest are drawn without gold.
 
 The conversion and the cover tone map are in
 [dithering_guidelines.md](../dithering_guidelines.md#6-poster-covers).
@@ -335,7 +288,7 @@ sequenceDiagram
   participant D as shared/dither
   participant A as api.ts
   participant R as Rust (set_cover / get_cover)
-  participant V as CoverCard / GamePage
+  participant V as LibraryPage / GamePage
   E->>E: createImageBitmap(poster), crop + settings
   E->>D: cropTo → 240×320 RGBA → toLightMap
   D-->>E: 76,800 bytes; lightMapScene → live preview
@@ -344,7 +297,7 @@ sequenceDiagram
   E-->>V: onsaved → Brief reloads (new cover settings)
   V->>A: useCover: getCover(id)
   A->>R: invoke get_cover
-  R-->>V: map → lightMapScene(map, gold) → DitherCanvas + lantern
+  R-->>V: map → the night's picture, or the wide cover
 ```
 
 Backend: `backend/docs/modules/library.md`. Screens follow board S1 of the
@@ -359,12 +312,15 @@ switch (ADR-0021).
 lib/modules/library/
 ├─ api.ts                 listGames, getBrief, getCover/setCover/removeCover, pickGameFolder, importGame + the types (snake_case, as in Rust)
 ├─ index.ts               export * from './api'
-├─ settings.ts            what the page remembers per game: cover band, open chapters (+ settings.test.ts)
+├─ settings.ts            what the pages remember: cover band, open chapters, game chosen last (+ settings.test.ts)
+├─ title.ts               splitTitle: a title's name and second half (+ title.test.ts)
 ├─ widgets/
-│  ├─ CoverCard.svelte    a game on the Library shelf, with its cover (+ CoverCard.test.ts)
-│  ├─ AddGameCard.svelte  the last shelf tile: pageCard art, folder picker → import (+ AddGameCard.test.ts)
+│  ├─ night.ts            the Library's sky and picture (+ night.test.ts)
+│  ├─ OpenButton.svelte   the gold Open link; openButton.ts draws it (+ openButton.test.ts)
+│  ├─ GameRow.svelte      the small covers and + (+ GameRow.test.ts)
+│  ├─ SmallCover.svelte   one game in the row
 │  ├─ CoverEditor.svelte  poster → cover dialog: crop, settings, live preview, Save (+ CoverEditor.test.ts)
-│  ├─ cover.svelte.ts     useCover: fetch a game's cover once, fall back to the crest
+│  ├─ cover.svelte.ts     useCover: fetch a game's cover once (+ cover.test.ts, CoverProbe.svelte)
 │  ├─ WideCover.svelte    the cover across a game's page, moved by dragging
 │  ├─ CastSky.svelte      the people as a sky: canvas, names, keyboard (+ CastSky.test.ts)
 │  ├─ Person.svelte       the selected person's details (live region)
@@ -375,7 +331,7 @@ lib/modules/library/
 │  ├─ ChapterMark.svelte  a chapter's numeral, lit like a lamp
 │  └─ chapter.ts          what a covered chapter may say, and its numeral (+ chapter.test.ts)
 └─ pages/
-   ├─ LibraryPage.svelte  route / (full-width hero, own PageShell for text and shelf) (+ LibraryPage.test.ts)
+   ├─ LibraryPage.svelte  route / : one full-window picture (+ LibraryPage.test.ts)
    ├─ GamePage.svelte     route /games/[id] (own PageShell under the wide cover) (+ GamePage.test.ts)
    └─ index.ts
 routes/games/[id]/+page.svelte   GamePage with Play's PlayEntry inside it

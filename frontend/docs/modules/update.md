@@ -2,67 +2,82 @@
 
 ## Overview
 
-When a newer version is out, a **gold ribbon** lies on the right page of the Library's open book.
-The new version's number is written down it, and a dark **wax seal** with an arrow closes it.
-Press the seal to update: it is pressed in, the number becomes the download's percentage, and the
-gold runs down the ribbon with it. **Later**, beside it, pulls the ribbon back until only its tip
-shows at the page's edge; the tip brings it back. It is nowhere else, so it never comes up during
-Play. Why a ribbon: [ADR-0037](../../../docs/adr/0037-the-update-is-a-ribbon-on-the-book.md). The
-Rust side, and what installing does: [backend, Update](../../../backend/docs/modules/update.md).
+When a newer version is out, a **gold comet** crosses the Library's sky. The new version's number
+is written in its tail, with **Update** and **Later** under it. The comet or Update starts the
+download: the number becomes the percentage and gold runs along the tail. When it is there, the
+comet says "Opening again", flies off to the right, and the app closes and opens again. **Later**
+leaves a small gold star that brings it back. It is nowhere else, so it never comes up during
+Play; someone who opens a game during the download plays on, and the app installs when the Library
+shows again. Why: [ADR-0043](../../../docs/adr/0043-a-new-version-comes-as-a-comet.md). The Rust
+side, and what installing does: [backend, Update](../../../backend/docs/modules/update.md).
 
 ```
 modules/update/
-├─ api.ts      checkUpdate, installUpdate
-├─ offer.ts    when to ask GitHub, and which version was put off
-├─ index.ts    public API (api.ts only)
-├─ widgets/    ribbon.ts: the drawing of the ribbon, its seal and its number
-└─ pages/      UpdateRibbon: the route `/` hands it to the Library as `notice`
+├─ api.ts              checkUpdate, downloadUpdate, installUpdate
+├─ offer.ts            when to ask GitHub, and which version was put off
+├─ progress.svelte.ts  the one running update of the app: version, step, percent, problem
+├─ index.ts            public API (api.ts only)
+├─ widgets/            comet.ts: the drawing; figures.ts: the number's figures in dots
+└─ pages/              UpdateComet: the route `/` hands it to the Library as `notice`
 ```
+
+## The states
 
 ```mermaid
 stateDiagram-v2
   [*] --> nothing
-  nothing --> ribbon: a newer version
-  nothing --> tip: a newer version, put off before
-  ribbon --> tip: Later
-  tip --> ribbon: click the tip
-  ribbon --> downloading: press the seal
-  downloading --> installing: 100%
+  nothing --> offered: a newer version
+  nothing --> star: a newer version, put off before
+  offered --> star: Later
+  star --> offered: click the star
+  offered --> loading: comet or Update
+  loading --> opening: downloaded and signed right
+  loading --> failed
+  opening --> flying: after 1.3 s
+  flying --> installing: after 1.7 s
   installing --> [*]: the app closes and opens again
-  downloading --> failed
   installing --> failed
-  failed --> downloading: press the seal
-  failed --> tip: Later
+  failed --> loading: comet or Try again
+  failed --> star: Later (forgets the download)
 ```
 
-A failed update is the ribbon as before, with the reason in a line under the book.
+A failure says "It did not work", with the reason in its tooltip. Under reduced motion the comet
+stands still, and after "Opening again" it is simply gone instead of flying.
 
-## How the ribbon lies on the book
-
-The Library knows nothing about updates. `UpdateRibbon` stands right under the opening image and
-lays a transparent `DitherCanvas` over it, of the same height (440 px) and with the same cells, so
-the two pictures look like one.
+## Who keeps what
 
 ```mermaid
 flowchart LR
-  O["offer.ts<br/>newerVersion, isPostponed"] --> U["UpdateRibbon<br/>offered, later or working"]
-  I["installUpdate<br/>percent"] --> U
-  U -->|"number or percent"| W["writeDown<br/>the letters, once per text"]
-  U -->|"tip, gold, pointed, pressed"| R["ribbon()<br/>the scene"]
-  W --> R
-  P["pageTop<br/>the paper's top edge"] --> R
-  R --> C["DitherCanvas over the hero"]
-  U -->|"shown"| L["route /: goldLine = false<br/>the book's gold line turns to ink"]
+  O["offer.ts<br/>newerVersion, isPostponed"] --> U["UpdateComet<br/>offered, star, timers"]
+  P["progress.svelte.ts<br/>running"] --> U
+  U -- "start, install, forget" --> P
+  P -- "downloadUpdate, installUpdate" --> R[Rust]
+  S["nightStage<br/>same cells as the night"] --> U
+  U -- "look: state, text, gold, pointed" --> C["cometScene"]
+  C --> D["transparent DitherCanvas<br/>over the night"]
 ```
 
-- **It follows the paper:** the ribbon starts at the page's top edge (`pageTop`) and nothing of it
-  stands above the book. The seal does not lean with the page.
-- **Real buttons** lie over the drawing, with names for a screen reader; the canvas itself takes no
-  pointer, so the hero's Lantern still works around them. The download is a `progressbar`.
-- **Its place** is `MIDDLE` across the right page, both in the drawing and in the CSS. In the
-  smallest window it covers the ends of the page's lines.
-- **Motion:** it slides out and back, the seal dips when it is pressed, and a gloss runs down it
-  every 6 seconds. Under reduced motion it only changes from one state to the next.
+- **The download outlives the page.** `running` is one state for the whole app, so leaving the
+  Library does not stop it, and coming back shows it without asking GitHub again.
+- **Installing needs the Library.** The two timers (saying so, flying) live in `UpdateComet`;
+  leaving the page stops them, so nothing is installed elsewhere. They stop at the click, not
+  when the next page is there: the route passes `leaving` while a navigation runs. They also wait while a game is
+  being added (`shared/work.svelte.ts`), so closing never cuts a copy off.
+
+## The drawing
+
+`cometScene(stage, look, now)` fills one buffer of the whole grid when a frame's first cell is
+asked for; cells without the comet are transparent. A round gold head stands at the stage's
+`head`; the tail goes up to the left, its rows ending at different places, with a wave running
+along it. The number's figures (`figures.ts`) are night dots on gold just behind the head; a long
+number gets a longer solid stretch. The download's gold runs down the tail. `now` keeps what eases
+from frame to frame (the gold, how much of the comet shows, the pointed-at swell, the star).
+
+Real buttons lie over the drawing, with names for a screen reader: the head ("Update to version
+X"), Update or Try again, Later, and the star ("Show version X again"). The download is a
+`progressbar`. The words are centred under the head, end 20 px before the picture, are a polite
+live region, and are marked `data-quiet` so no star stands behind them. When a button goes away
+the keyboard moves on: Later → star, star → comet, Update → progress, failure → comet.
 
 ## Notes
 

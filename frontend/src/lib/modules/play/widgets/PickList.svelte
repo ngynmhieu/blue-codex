@@ -29,7 +29,7 @@
   legend { padding: 0; color: var(--lapis); }
   .rows { position: relative; }
   svg { position: absolute; left: 0; top: 13px; width: 10px; height: 10px; fill: var(--gold); shape-rendering: crispEdges; transition: translate 380ms cubic-bezier(0.3, 1.35, 0.5, 1); }
-  label { display: block; height: 36px; padding-left: 24px; overflow: hidden; line-height: 36px; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-faint); cursor: pointer; transition: color var(--dur-hover) var(--ease-out), translate var(--dur-hover) var(--ease-out); }
+  label { display: block; height: 36px; padding-left: 24px; overflow: hidden; line-height: 36px; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-faint); cursor: var(--pointer-hand, pointer); transition: color var(--dur-hover) var(--ease-out), translate var(--dur-hover) var(--ease-out); }
   label:hover { color: var(--ink-muted); translate: 4px 0; }
   label:has(:checked) { color: var(--ink); translate: none; }
   label:has(:focus-visible) { outline: 2px solid var(--gold); outline-offset: -2px; }

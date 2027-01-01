@@ -23,7 +23,7 @@
 
 <header class="bar" data-tauri-drag-region>
   <a class="brand" href="/" title="Library">
-    <LogoMark size={22} />
+    <LogoMark size={44} />
     <span class="wordmark">Blue Codex</span>
   </a>
 
@@ -46,11 +46,13 @@
   .brand {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     padding: 0 10px 0 var(--space-4);
     color: var(--ink);
     text-decoration: none;
   }
+  /* The logo's box has room around the book. */
+  .brand > :global(.logo-mark) { margin-left: -7px; }
   .wordmark { font-weight: 600; line-height: 1; }
   .drag { flex: 1; }
   .status { display: flex; align-items: center; padding: 0 var(--space-4); }

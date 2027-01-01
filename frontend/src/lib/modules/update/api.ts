@@ -10,9 +10,12 @@ export interface NewVersion {
 /** Null when this is the newest version; always null in a development build. */
 export const checkUpdate = () => invoke<NewVersion | null>('check_update');
 
-/** Closes the app and opens the new version. It comes back only when that fails. */
-export function installUpdate(onpercent: (percent: number) => void) {
+/** Downloads the version that the last check found, telling how far it is. */
+export function downloadUpdate(onpercent: (percent: number) => void) {
   const progress = new Channel<number>();
   progress.onmessage = onpercent;
-  return invoke<void>('install_update', { progress });
+  return invoke<void>('download_update', { progress });
 }
+
+/** Installs what was downloaded: closes the app and opens the new version. It comes back only when that fails. */
+export const installUpdate = () => invoke<void>('install_update');

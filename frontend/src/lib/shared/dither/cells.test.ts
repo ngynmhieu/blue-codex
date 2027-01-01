@@ -30,6 +30,11 @@ describe('cellLayout', () => {
     expect(d).toEqual({ w: 96, h: 96, cssW: 128, cssH: 128 });
   });
 
+  test('a cell may be any whole number of device pixels', () => {
+    expect(cellLayout(1200, 600, 1, 6)).toEqual({ w: 200, h: 100, cssW: 1200, cssH: 600 });
+    expect(cellLayout(101, 51, 1, 5, 'cover')).toEqual({ w: 21, h: 11, cssW: 105, cssH: 55 });
+  });
+
   test('an empty box has no cells', () => {
     expect(cellLayout(0, 0, 2, 4)).toEqual({ w: 0, h: 0, cssW: 0, cssH: 0 });
   });

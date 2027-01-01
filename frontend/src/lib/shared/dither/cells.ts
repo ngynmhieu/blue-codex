@@ -25,7 +25,7 @@ export function cellLayout(
   cssW: number,
   cssH: number,
   dpr: number,
-  cellPx: 1 | 2 | 3 | 4,
+  cellPx: number,
   fit: 'inside' | 'cover' = 'inside',
 ): CellLayout {
   const round = fit === 'cover' ? Math.ceil : Math.floor;

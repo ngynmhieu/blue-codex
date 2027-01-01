@@ -4,17 +4,19 @@
    * matrix into three flat tones, one pixel per cell, and shows it enlarged with hard
    * edges. It fills its parent, whose background should be the dark tone.
    *
-   * Cells are whole device pixels (cells.ts). With `lantern`, the pointer over the
-   * parent, and keyboard focus inside the nearest focusable ancestor (a link, button or
-   * [tabindex] other than -1, else the parent), moves a soft light the scene can use; when the light
-   * goes off it also drifts back to the centre. The canvas animates only while that
-   * light is still easing. Otherwise it is drawn once, and again on resize, unless
-   * `animated` asks for the shared loop (engine.ts) to redraw it every frame. A new
-   * `scene` is painted at once, so a still canvas (or reduced motion) still shows a
-   * changed selection. Every event that may need a draw wakes the shared loop, which
-   * idles otherwise. The palette is read from the tokens at each resize.
+   * Cells are whole device pixels (cells.ts): `fit` 'inside' keeps them within the box,
+   * 'cover' reaches its every edge and may overhang, so the parent should clip. With
+   * `lantern`, the pointer over the parent, and keyboard focus inside the nearest focusable
+   * ancestor (a link, button or [tabindex] other than -1, else the parent), moves a soft light
+   * the scene can use; when the light goes off it also drifts back to the centre. The canvas
+   * animates only while that light is still easing. Otherwise it is drawn once, and again when
+   * it is laid out, unless `animated` asks for the shared loop (engine.ts) to redraw it every
+   * frame. A new `scene` is painted at once, so a still canvas (or reduced motion) still shows
+   * a changed selection. Every event that may need a draw wakes the shared loop, which idles
+   * otherwise. It is laid out again on a resize and when `cellPx`, `fit` or the display
+   * scaling changes; the palette is read from the tokens each time.
    */
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { BAYER8, tone } from './bayer';
   import { readPalette, type Ground } from './palette';
   import { cellLayout } from './cells';
@@ -24,13 +26,16 @@
   let {
     scene,
     cellPx = 4,
+    fit = 'inside',
     ground = 'field',
     lantern = false,
     animated = false,
     label,
   }: {
     scene: Scene;
-    cellPx?: 1 | 2 | 3 | 4;
+    /** A cell's side in device pixels, a whole number. */
+    cellPx?: number;
+    fit?: 'inside' | 'cover';
     ground?: Ground;
     lantern?: boolean;
     animated?: boolean;
@@ -44,6 +49,8 @@
   let canvas: HTMLCanvasElement;
   /** Paints one frame now; set once mounted. */
   let repaint: () => void = () => {};
+  /** Lays the cells out again in the box's last size; set once mounted. */
+  let relayout: () => void = () => {};
 
   onMount(() => {
     const parent = canvas.parentElement;
@@ -53,6 +60,8 @@
     const light: Light = { x: 0.5, y: 0.5, on: 0 };
     const target = { x: 0.5, y: 0.5, on: 0 };
     let cells = { w: 0, h: 0 };
+    /** The parent's size in CSS px, as last observed. */
+    let box = { width: 0, height: 0 };
     let aspect = 1;
     let image: ImageData | null = null;
     let pal = readPalette(ground);
@@ -101,9 +110,10 @@
       ctx!.putImageData(image, 0, 0);
     }
 
-    function resize(width: number, height: number) {
+    function layout() {
+      const { width, height } = box;
       const dpr = window.devicePixelRatio || 1;
-      const c = cellLayout(width, height, dpr, cellPx);
+      const c = cellLayout(width, height, dpr, cellPx, fit);
       if (c.w === 0 || c.h === 0) {
         image = null;
         return;
@@ -125,10 +135,27 @@
       typeof ResizeObserver === 'function'
         ? new ResizeObserver((entries) => {
             const r = entries[0].contentRect;
-            resize(r.width, r.height);
+            box = { width: r.width, height: r.height };
+            layout();
           })
         : null;
     sizeObserver?.observe(parent);
+
+    // A change of display scaling (Windows scaling, or another monitor) changes the
+    // cells' size while the CSS box may stay the same. The query matches only the
+    // current ratio, so it fires once and is set up again for the new one.
+    let resolution: MediaQueryList | null = null;
+    const watchResolution = () => {
+      resolution?.removeEventListener?.('change', onResolution);
+      resolution =
+        typeof matchMedia === 'function' ? matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`) : null;
+      resolution?.addEventListener?.('change', onResolution);
+    };
+    function onResolution() {
+      watchResolution();
+      layout();
+    }
+    watchResolution();
 
     const seen =
       typeof IntersectionObserver === 'function'
@@ -173,10 +200,12 @@
       draw(performance.now() / 1000);
       wake();
     };
+    relayout = layout;
 
     return () => {
       unregister();
       sizeObserver?.disconnect();
+      resolution?.removeEventListener?.('change', onResolution);
       seen?.disconnect();
       parent.removeEventListener('pointermove', point);
       parent.removeEventListener('pointerleave', off);
@@ -188,6 +217,13 @@
   $effect(() => {
     void scene;
     repaint();
+  });
+
+  $effect(() => {
+    void cellPx;
+    void fit;
+    // Untracked: painting reads the scene, which has its own effect above.
+    untrack(relayout);
   });
 </script>
 

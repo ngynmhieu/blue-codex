@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 const SCRIPT: &str = "script/lines.jsonl";
-const FILES: [&str; 2] = [SCRIPT, "translations/sentences.jsonl"];
+const FILES: [&str; 3] = [SCRIPT, "translations/sentences.jsonl", "translations/speakers.json"];
 const PREVIOUS: &str = "text.previous";
 const COPY: &str = ".text-copy";
 const NEW: &str = ".text-new";
@@ -45,8 +45,8 @@ impl GameText {
     }
 
     /// Takes the script and translations from `source`, a folder with the
-    /// game's id as its name. Without translations there, the present ones
-    /// stay. Nothing changes unless the new text loads. The text in use becomes
+    /// game's id as its name. Without translations or speakers' names there, the
+    /// present ones stay. Nothing changes unless the new text loads. The text in use becomes
     /// the previous copy, unless it is damaged and that copy is not.
     pub fn update(game_dir: &Path, source: &Path) -> Result<LoadReport, String> {
         let name = |path: &Path| path.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -287,6 +287,21 @@ mod tests {
         put(&source, "Halt!", None);
         assert_eq!(GameText::update(&game, &source).unwrap().translated, 1);
         assert_eq!(GameText::load(&game).unwrap().report.translated, 1);
+    }
+
+    #[test]
+    fn an_update_brings_the_speakers_names() {
+        let (_tmp, game, source) = setup();
+        put(&source, "Halt!", Some("Đứng lại!"));
+        write(&source, "translations/speakers.json", r#"{"Cook": "Đầu bếp"}"#);
+        GameText::update(&game, &source).unwrap();
+        assert_eq!(GameText::load(&game).unwrap().translations.speaker("Cook"), "Đầu bếp");
+        // An update without them keeps them; a damaged one changes nothing.
+        fs::remove_file(source.join("translations/speakers.json")).unwrap();
+        GameText::update(&game, &source).unwrap();
+        write(&source, "translations/speakers.json", "{oops");
+        assert!(GameText::update(&game, &source).is_err());
+        assert_eq!(GameText::load(&game).unwrap().translations.speaker("Cook"), "Đầu bếp");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # ADR-0034: A version tag makes a release, and the app offers it as an update
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by ADR-0043
 - **Date:** 2026-12-27
 - **Deciders:** Hieu (wants a tag to become an update that the app offers; for Hieu's own use for now); Claude (the details)
 
@@ -24,7 +24,9 @@ hand. The installed copy was soon weeks behind. The repository is public on GitH
 - **The version stands in one place,** the root `package.json`. `npm version` writes it,
   and, since [ADR-0038](0038-rules-protect-the-repository.md), the tag comes after the merge.
 - **The app offers, and never insists:** a quiet line in the Library with what is new, Update
-  and Later (a ribbon on the open book since [ADR-0037](0037-the-update-is-a-ribbon-on-the-book.md)). Never during Play, because Windows must close the app to install.
+  and Later (a comet since [ADR-0043](0043-a-new-version-comes-as-a-comet.md), which also splits
+  downloading from installing). It installs only while the Library shows, never during Play,
+  because Windows must close the app to install.
 - **What is new** comes from `CHANGELOG.md`; a version without a part there is not released.
 
 ## Alternatives considered

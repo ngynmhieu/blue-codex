@@ -88,7 +88,7 @@
   .sky {
     position: relative;
     height: clamp(560px, 70vh, 720px);
-    cursor: pointer;
+    cursor: var(--pointer-hand, pointer);
   }
   .sky:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .star {
