@@ -1,4 +1,4 @@
-//! A game's text on disk: its script and its Vietnamese, with the copy that
+//! A game's text on disk: its script, its Vietnamese and its word list, with the copy that
 //! was there before the last update, in case the new one is damaged.
 //!
 //! An update is first copied to `.text-copy`, checked there, and renamed to
@@ -7,12 +7,13 @@
 
 use super::script::Script;
 use super::translations::{LoadReport, Translations};
+use crate::lookup::{WORDS_FILE, Words};
 use std::fs;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 const SCRIPT: &str = "script/lines.jsonl";
-const FILES: [&str; 3] = [SCRIPT, "translations/sentences.jsonl", "translations/speakers.json"];
+const FILES: [&str; 4] = [SCRIPT, "translations/sentences.jsonl", "translations/speakers.json", WORDS_FILE];
 const PREVIOUS: &str = "text.previous";
 const COPY: &str = ".text-copy";
 const NEW: &str = ".text-new";
@@ -45,7 +46,7 @@ impl GameText {
     }
 
     /// Takes the script and translations from `source`, a folder with the
-    /// game's id as its name. Without translations or speakers' names there, the
+    /// game's id as its name. Without translations, speakers' names or words there, the
     /// present ones stay. Nothing changes unless the new text loads. The text in use becomes
     /// the previous copy, unless it is damaged and that copy is not.
     pub fn update(game_dir: &Path, source: &Path) -> Result<LoadReport, String> {
@@ -82,6 +83,8 @@ fn failed(e: std::io::Error) -> String {
 
 /// Copies the new text next to the old and makes sure that it loads.
 fn prepare(game_dir: &Path, source: &Path, copy: &Path) -> Result<LoadReport, String> {
+    // A damaged word list in use does not count: looking things up works without it.
+    Words::check(source)?;
     remove(copy).map_err(failed)?;
     for file in FILES {
         let newest = [source, game_dir].map(|dir| dir.join(file)).into_iter().find(|path| path.is_file());
@@ -302,6 +305,25 @@ mod tests {
         write(&source, "translations/speakers.json", "{oops");
         assert!(GameText::update(&game, &source).is_err());
         assert_eq!(GameText::load(&game).unwrap().translations.speaker("Cook"), "Đầu bếp");
+    }
+
+    #[test]
+    fn an_update_brings_the_games_words() {
+        let (_tmp, game, source) = setup();
+        let words = |vi: &str| format!(r#"[{{"en":"Fire","vi":"{vi}"}}]"#);
+        let fire = || Words::load(&game, &[]).whole("Fire").map(String::from);
+        put(&source, "Halt!", None);
+        write(&source, WORDS_FILE, &words("Lửa"));
+        GameText::update(&game, &source).unwrap();
+        assert_eq!(fire().as_deref(), Some("Lửa"));
+        write(&source, WORDS_FILE, "{oops");
+        assert!(GameText::update(&game, &source).unwrap_err().contains("words.json"));
+        fs::remove_file(source.join(WORDS_FILE)).unwrap();
+        GameText::update(&game, &source).unwrap();
+        assert_eq!(fire().as_deref(), Some("Lửa"));
+        // A damaged list that is in use never stands in the way.
+        write(&game, WORDS_FILE, "{oops");
+        assert!(GameText::update(&game, &source).is_ok());
     }
 
     #[test]

@@ -4,9 +4,8 @@
 use super::bubbles::{SeenBubble, group};
 use super::log::Log;
 use super::reader::{Heard, Reader, View};
-use crate::ocr::{OcrEngine, Picture};
+use crate::ocr::{MakeEngine, Picture};
 use serde::Serialize;
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -18,9 +17,6 @@ const FAILURES_TO_TELL: u32 = 3;
 /// must not pile up.
 const SLOW_TRIES: Duration = Duration::from_secs(5);
 const STOPPED: &str = "Reading the text stopped. Trying again.";
-
-/// Makes a fresh engine. It is called on the thread that will use it.
-pub type MakeEngine = Arc<dyn Fn() -> Result<Box<dyn OcrEngine>, String> + Send + Sync>;
 
 /// The answer to one picture.
 #[derive(Debug, Clone, Serialize)]
@@ -182,6 +178,8 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ocr::OcrEngine;
+    use std::sync::Arc;
     use crate::ocr::{Area, TextLine, Word};
     use crate::play::script::Script;
     use crate::play::translations::Translations;

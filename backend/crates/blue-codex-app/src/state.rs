@@ -1,9 +1,11 @@
 //! App state shared by the commands, and where its files live on disk.
 
 use blue_codex_core::library::{games_dir, GameLibrary};
+use blue_codex_core::lookup::Ollama;
 use blue_codex_core::ocr::Picture;
 use blue_codex_core::play::{Reading, Session};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Everything the commands share. Lives in Tauri's managed state.
@@ -12,6 +14,11 @@ pub struct AppState {
     /// Where Play writes what it read.
     pub logs_dir: PathBuf,
     play: Mutex<Play>,
+    /// Translates text outside the script. Apart from `play`, so a slow model
+    /// never holds the subtitles.
+    translator: Mutex<Ollama>,
+    /// How many areas were asked for; only the last one is still wanted.
+    asked: AtomicU64,
 }
 
 /// The open Play session, if any. Sessions are numbered, so that a read or a
@@ -25,7 +32,7 @@ struct Play {
 
 impl AppState {
     pub fn new(paths: AppPaths) -> Self {
-        Self { library: GameLibrary::new(paths.games_dir), logs_dir: paths.logs_dir, play: Mutex::default() }
+        Self { library: GameLibrary::new(paths.games_dir), logs_dir: paths.logs_dir, play: Mutex::default(), translator: Mutex::default(), asked: AtomicU64::new(0) }
     }
 
     /// Held for the whole read, so reads and closing take turns.
@@ -57,6 +64,18 @@ impl AppState {
         if play.number == number {
             play.session = None;
         }
+    }
+
+    /// Ends what was asked before, and gives a way to see whether this is still
+    /// the last one.
+    pub fn ask(&self) -> impl Fn() -> bool + '_ {
+        let mine = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
+        move || self.asked.load(Ordering::SeqCst) == mine
+    }
+
+    /// One text at a time; an older one gives way within a moment.
+    pub fn translator(&self) -> MutexGuard<'_, Ollama> {
+        self.translator.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn read(&self, number: u64, picture: Picture) -> Result<Reading, String> {
@@ -153,6 +172,15 @@ mod tests {
         let second = state.open_play(|| Ok(session())).unwrap();
         assert_eq!(read(&state, first).err().as_deref(), Some("Play is not open."));
         assert_ne!(first, second);
+    }
+
+    #[test]
+    fn only_the_last_area_is_wanted() {
+        let state = state();
+        let first = state.ask();
+        assert!(first());
+        let second = state.ask();
+        assert_eq!((first(), second()), (false, true));
     }
 
     #[test]

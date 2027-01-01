@@ -42,6 +42,8 @@ pub fn run() {
             commands::play::update_game_text,
             commands::play::read_picture,
             commands::play::close_play,
+            commands::lookup::translate_area,
+            commands::lookup::cancel_lookup,
             commands::update::check_update,
             commands::update::download_update,
             commands::update::install_update,
