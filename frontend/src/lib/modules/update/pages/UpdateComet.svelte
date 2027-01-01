@@ -13,6 +13,11 @@
   import { isPostponed, newerVersion, postpone } from '../offer';
   import { cometScene, rest, type Look } from '../widgets/comet';
 
+  let { leaving = false }: {
+    /** The player is on the way to another page, while this one still shows. */
+    leaving?: boolean;
+  } = $props();
+
   /** How long it says "Opening again", and how long it flies. */
   const SAY_MS = 1300;
   const FLY_MS = 1700;
@@ -56,10 +61,10 @@
   const head = $derived({ x: stage.head.x * stage.cell, y: stage.head.y * stage.cell });
   const picture = $derived(stage.left * stage.cell);
 
-  // Downloaded: say so, fly off, install. Leaving the page stops the timers, and so does
-  // work that closing would cut off; they start again when it is done.
+  // Downloaded: say so, fly off, install. Leaving the page stops the timers, from
+  // the click on, and so does work that closing would cut off; they start again after it.
   $effect(() => {
-    if (running.step !== 'ready' || work.running > 0) {
+    if (running.step !== 'ready' || leaving || work.running > 0) {
       end = 'saying';
       return;
     }

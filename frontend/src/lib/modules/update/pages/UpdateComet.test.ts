@@ -195,6 +195,22 @@ describe('UpdateComet', () => {
     expect(api.installUpdate).toHaveBeenCalledTimes(1);
   });
 
+  it('stays once the player is on the way to another page', async () => {
+    vi.useFakeTimers();
+    const { rerender } = await downloading();
+    done();
+    await pass(2900);
+    expect(look().state).toBe('flying');
+    // The old page still shows while the next one comes.
+    await rerender({ leaving: true });
+    await pass(10_000);
+    expect(api.installUpdate).not.toHaveBeenCalled();
+    // The way there was broken off: the Library shows again.
+    await rerender({ leaving: false });
+    await pass(3000);
+    expect(api.installUpdate).toHaveBeenCalledTimes(1);
+  });
+
   it('waits while a game is being added', async () => {
     vi.useFakeTimers();
     const { work } = await import('$lib/shared/work.svelte');

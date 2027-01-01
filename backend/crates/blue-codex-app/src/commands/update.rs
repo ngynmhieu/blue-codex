@@ -11,6 +11,8 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 const ASK_FOR_AT_MOST: Duration = Duration::from_secs(15);
 /// The whole installer must come within this, however slow the line.
 const DOWNLOAD_FOR_AT_MOST: Duration = Duration::from_secs(30 * 60);
+/// A download that brings nothing for this long has lost its line, and fails.
+const SILENT_FOR_AT_MOST: Duration = Duration::from_secs(60);
 
 /// The version that the last check found, for `download_update`.
 #[derive(Default)]
@@ -43,7 +45,13 @@ pub async fn check_update(app: AppHandle, found: State<'_, Found>) -> Result<Opt
     if cfg!(debug_assertions) {
         return Ok(None);
     }
-    let updater = app.updater_builder().timeout(ASK_FOR_AT_MOST).build().map_err(|e| e.to_string())?;
+    let updater = app
+        .updater_builder()
+        .timeout(ASK_FOR_AT_MOST)
+        // The update that is found keeps this for its download.
+        .configure_client(|client| client.read_timeout(SILENT_FOR_AT_MOST))
+        .build()
+        .map_err(|e| e.to_string())?;
     let update = updater.check().await.map_err(|e| e.to_string())?;
     let new = update.as_ref().map(|u| NewVersion { version: u.version.clone(), notes: u.body.clone().unwrap_or_default() });
     found.set(update);

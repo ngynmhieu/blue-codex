@@ -7,6 +7,7 @@ write it for the player: short lines, no technical words.
 
 - The Library now shows one game as large as the window, with small covers to choose another. The app has its own mouse pointers.
 - A new version now crosses the Library as a gold comet. Click it to update; a game you are playing is never closed.
+- In a game's subtitles, a speaker's title can be in Vietnamese too; names stay as they are.
 
 ## 0.3.1
 

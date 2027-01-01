@@ -20,7 +20,7 @@ sequenceDiagram
   P->>G: latest.json
   G-->>U: version and notes, or nothing newer
   U->>C: download_update (Update is pressed)
-  C->>P: download (30 min at most)
+  C->>P: download (30 min at most, 60 s without a byte)
   P->>G: the installer
   P-->>U: percent, through a channel
   P->>P: signature and version right?
@@ -38,7 +38,8 @@ sequenceDiagram
   which `install_update` installs. A later check never touches `Ready`. Without it,
   `install_update` answers "There is no new version."
 - **The download has its own time limit.** The plugin would give it the 15 s of the check, so
-  `download_update` sets 30 minutes.
+  `download_update` sets 30 minutes. A line that brings nothing for 60 s has died: the download
+  fails then, and the comet offers **Try again**.
 - **A development build never finds one** (`check_update` answers nothing), or it would
   install the released app over your work.
 - **The settings** are in `tauri.conf.json` under `plugins.updater`: where `latest.json` is, the

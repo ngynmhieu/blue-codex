@@ -60,7 +60,8 @@ flowchart LR
 - **The download outlives the page.** `running` is one state for the whole app, so leaving the
   Library does not stop it, and coming back shows it without asking GitHub again.
 - **Installing needs the Library.** The two timers (saying so, flying) live in `UpdateComet`;
-  leaving the page stops them, so nothing is installed elsewhere. They also wait while a game is
+  leaving the page stops them, so nothing is installed elsewhere. They stop at the click, not
+  when the next page is there: the route passes `leaving` while a navigation runs. They also wait while a game is
   being added (`shared/work.svelte.ts`), so closing never cuts a copy off.
 
 ## The drawing
