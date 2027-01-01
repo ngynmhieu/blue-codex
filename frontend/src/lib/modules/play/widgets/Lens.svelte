@@ -48,9 +48,11 @@
   /** Counts what was asked; the answer to an older one is not shown. */
   let asked = 0;
 
+  /** The layer is as wide as the subtitles', and has the picture's own shape. */
+  const layerHeight = $derived(box.width ? (LAYER.width * box.height) / box.width : LAYER.height);
   const placed = $derived.by(() => {
     void fonts;
-    return area && texts.length && probe ? placeTexts(texts, area, heightOf) : { texts: [], over: false };
+    return area && texts.length && probe ? placeTexts(texts, area, heightOf, layerHeight) : { texts: [], over: false };
   });
 
   function heightOf(vi: string, width: number, size: number) {
@@ -66,13 +68,15 @@
     const picture = video.getBoundingClientRect();
     const scale = LAYER.width / box.width;
     const inside = (v: number, most: number) => Math.min(most, Math.max(0, v * scale));
-    return { x: inside(e.clientX - picture.left - box.left, LAYER.width), y: inside(e.clientY - picture.top - box.top, LAYER.height) };
+    return { x: inside(e.clientX - picture.left - box.left, LAYER.width), y: inside(e.clientY - picture.top - box.top, layerHeight) };
   }
 
   function pressed(e: PointerEvent) {
     swallow = false;
     if (e.button || !video.videoWidth || press) return;
     press = { x: e.clientX, y: e.clientY, from: onLayer(e), pointer: e.pointerId };
+    // So that letting go is heard too when that happens beside the picture.
+    video.setPointerCapture?.(e.pointerId);
   }
 
   function moved(e: PointerEvent) {
@@ -86,8 +90,7 @@
   }
 
   function start() {
-    dragging = true;
-    video.setPointerCapture?.(press!.pointer);
+    dragging = swallow = true;
     forget();
     if (open) return;
     held.width = video.videoWidth;
@@ -103,7 +106,7 @@
     const dragged = dragging;
     press = null;
     dragging = false;
-    swallow = open;
+    swallow ||= open;
     if (!open) return;
     const big = area && area.right - area.left >= SMALLEST.width && area.bottom - area.top >= SMALLEST.height;
     if (dragged && big) void look(area!);
@@ -112,10 +115,8 @@
 
   /** The pointer was taken away in the middle of a drag. */
   function lost() {
-    if (!press) return;
     press = null;
     if (dragging) end();
-    dragging = false;
   }
 
   async function look(wanted: Area) {
@@ -155,6 +156,8 @@
 
   function end() {
     if (!open) return;
+    press = null;
+    dragging = false;
     forget();
     open = false;
     keys()?.unlock?.();
@@ -167,7 +170,7 @@
   $effect(() => {
     const context = dots.getContext('2d');
     if (!context) return;
-    context.clearRect(0, 0, LAYER.width, LAYER.height);
+    context.clearRect(0, 0, LAYER.width, layerHeight);
     if (!area) return;
     const { left, top, right, bottom } = area;
     const style = getComputedStyle(dots);
@@ -216,7 +219,6 @@
     on<KeyboardEvent>(window, 'keydown', (e) => {
       if (!open || e.key !== 'Escape') return;
       e.stopImmediatePropagation();
-      lost();
       end();
     }, true);
     on(document.fonts ?? new EventTarget(), 'loadingdone', () => fonts++);
@@ -233,7 +235,7 @@
   style:left="{box.left}px"
   style:top="{box.top}px"
   style:width="{LAYER.width}px"
-  style:height="{LAYER.height}px"
+  style:height="{layerHeight}px"
   style:transform="scale({box.width / LAYER.width})"
 >
   <canvas class="held" bind:this={held}></canvas>
@@ -243,7 +245,7 @@
       style:left="{area.left}px" style:top="{area.top}px" style:width="{area.right - area.left}px" style:height="{area.bottom - area.top}px"
     ></div>
   {/if}
-  <canvas class="dots" width={LAYER.width} height={LAYER.height} bind:this={dots}></canvas>
+  <canvas class="dots" width={LAYER.width} height={layerHeight} bind:this={dots}></canvas>
   <p class="text probe" bind:this={probe} aria-hidden="true"></p>
   {#if open}
     <div role="status">

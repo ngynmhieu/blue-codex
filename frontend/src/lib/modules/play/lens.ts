@@ -41,15 +41,15 @@ type Height = (vi: string, width: number, size: number) => number;
 const middle = (a: Area) => (a.top + a.bottom) / 2;
 const sentence = (text: string) => /[.!?]["')”’]*$/.test(text);
 
-/** `over`: no side had room, so the texts stand on the area itself. */
-export function placeTexts(texts: LensText[], area: Area, height: Height): { texts: PlacedText[]; over: boolean } {
+/** `bottom` is where the picture ends. `over`: no side had room, so the texts stand on the area itself. */
+export function placeTexts(texts: LensText[], area: Area, height: Height, bottom = LAYER.height): { texts: PlacedText[]; over: boolean } {
   const list = texts.length > 1 && texts.every((t) => t.rows === 1 && !t.heading && !sentence(t.en));
-  const placed = (list && beside(texts, area, height)) || stacked(texts, area, height);
-  return placed ? { texts: placed, over: false } : { texts: over(texts, height), over: true };
+  const placed = (list && beside(texts, area, height, bottom)) || stacked(texts, area, height, bottom);
+  return placed ? { texts: placed, over: false } : { texts: over(texts, height, bottom), over: true };
 }
 
 /** A list: each text at the height of its own English row. */
-function beside(texts: LensText[], area: Area, height: Height): PlacedText[] | null {
+function beside(texts: LensText[], area: Area, height: Height, bottom: number): PlacedText[] | null {
   const right = LAYER.width - area.right >= area.left;
   const width = (right ? LAYER.width - area.right : area.left) - BESIDE.gap - BESIDE.edge;
   if (width < BESIDE.narrowest) return null;
@@ -64,7 +64,7 @@ function beside(texts: LensText[], area: Area, height: Height): PlacedText[] | n
     const placed = rows.map(({ vi, at }): PlacedText => ({
       vi, heading: false, ours: false, left: right ? area.right + BESIDE.gap : BESIDE.edge, top: middle(at) - (size * ROW) / 2, width, size, align: right ? 'left' : 'right',
     }));
-    const fits = placed.every((p, n) => p.top >= 0 && p.top + height(p.vi, width, size) <= (placed[n + 1]?.top ?? LAYER.height));
+    const fits = placed.every((p, n) => p.top >= 0 && p.top + height(p.vi, width, size) <= (placed[n + 1]?.top ?? bottom));
     if (fits) return placed;
   }
   return null;
@@ -85,23 +85,23 @@ function measure(texts: LensText[], width: number, size: number, height: Height)
   return { heights, all: heights.reduce((sum, h) => sum + h, 0) + STACK.between * (texts.length - 1) };
 }
 
-function stacked(texts: LensText[], area: Area, height: Height): PlacedText[] | null {
+function stacked(texts: LensText[], area: Area, height: Height, bottom: number): PlacedText[] | null {
   const width = Math.min(STACK.widest, Math.max(STACK.narrowest, area.right - area.left));
   const left = Math.min(LAYER.width - STACK.edge - width, Math.max(STACK.edge, area.left));
   for (let size = LARGEST; size >= SMALLEST; size -= STEP) {
     const { heights, all } = measure(texts, width, size, height);
     const under = area.bottom + STACK.under;
     const above = area.top - STACK.above - all;
-    if (under + all <= LAYER.height) return column(texts, heights, { left, top: under, width }, size);
+    if (under + all <= bottom) return column(texts, heights, { left, top: under, width }, size);
     if (above >= 0) return column(texts, heights, { left, top: above, width }, size);
   }
   return null;
 }
 
-function over(texts: LensText[], height: Height): PlacedText[] {
+function over(texts: LensText[], height: Height, bottom: number): PlacedText[] {
   const width = LAYER.width - 2 * OVER.edge;
   for (let size = LARGEST; ; size -= STEP) {
     const { heights, all } = measure(texts, width, size, height);
-    if (size <= OVER.smallest || OVER.top + all <= LAYER.height) return column(texts, heights, { left: OVER.edge, top: OVER.top, width }, size);
+    if (size <= OVER.smallest || OVER.top + all <= bottom) return column(texts, heights, { left: OVER.edge, top: OVER.top, width }, size);
   }
 }

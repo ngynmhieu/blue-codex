@@ -48,5 +48,5 @@ export function cutOut(canvas: HTMLCanvasElement, area: Area): CutOut {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('The picture could not be copied.');
   const bytes = toGrey(context.getImageData(left, top, width, height).data);
-  return { grey: { width, height, bytes }, area: { left: area.left - left, top: area.top - top, right: area.right - left, bottom: area.bottom - top }, left, top };
+  return { grey: { width, height, bytes }, area: { left: area.left - left, top: area.top - top, right: Math.min(width, area.right - left), bottom: Math.min(height, area.bottom - top) }, left, top };
 }

@@ -132,7 +132,7 @@ stateDiagram-v2
   [*] --> Game
   Game --> Dragging: pressed and moved more than 6 px<br/>(the picture is held)
   Dragging --> Waiting: let go
-  Dragging --> Game: tiny area, or the pointer is lost
+  Dragging --> Game: tiny area (under 30×20 on the layer),<br/>Esc, or the pointer is lost
   Waiting --> Shown: the answer
   Shown --> Dragging: another area, on the same held picture
   Waiting --> Dragging: another area (the running one is cancelled)
@@ -141,23 +141,27 @@ stateDiagram-v2
 ```
 
 - **The picture is held, the game is not.** The Switch goes on, and so do the sound, the
-  reading and the subtitles, which are only hidden. A line that is still open is there
-  afterwards.
+  reading and the subtitles, which are only hidden, like the buttons and messages at the
+  top. A line that is still open is there afterwards.
 - **A click keeps its meaning:** up to 6 px of movement it closes the panel, and a double click
-  is full screen. Between the buttons at the top a drag can start too.
-- **Where the words go** (`lens.ts`): a list of names stands beside the area, each name at its
-  own row, on the side with more room. Anything else stands under the area, or above it where
-  there is no room. When the whole picture is selected they stand on it, and it goes dark.
-  The letters are as large as a subtitle and shrink to 24 px (18 on the dark) only to fit.
+  is full screen. While the picture is held, a click or Esc only goes back to the game; an open
+  panel stays. Between the buttons at the top a drag can start too.
+- **Where the words go** (`lens.ts`): a list of names stands beside the area, on the side with more
+  room, each name at its own row; names in the same row are joined with " · ". Anything else, or
+  a list that does not fit there, stands under the area, or above it. The letters are as large
+  as a subtitle and shrink to 24 px only to fit. If that is not enough, as when the whole
+  picture is selected, they stand on the area itself, which then goes dark too, down to 18 px.
 - **After 2 seconds** without an answer it says that the first time can take a minute, as the
-  model has to be loaded. "Nothing to translate here" means that Windows read no words.
+  model has to be loaded. "Nothing to translate here" means that Windows read nothing, or
+  only numbers and short marks such as "HP".
   Anything wrong is a sentence under what was found
   ([backend](../../../backend/docs/modules/lookup.md#the-model)).
 - **It also ends** when full screen starts or ends, the window is hidden, or the picture is lost
   or changes its size. Every end cancels a running translation.
 - **In full screen Esc is the lens's first:** the browser lends it the key meanwhile, so the
   first press ends the lens and the next one leaves full screen.
-- Coordinates: the layer is 1920×1080 like the subtitles'. `cutOut` in `picture.ts` works in the
+- Coordinates: the layer is 1920 wide like the subtitles', and as high as the picture's shape
+  asks (1080 for 16:9). `cutOut` in `picture.ts` works in the
   video's own pixels, so a 1280×720 picture works as well.
 
 ### The panels beside the game

@@ -97,6 +97,7 @@ backend/
 A feature has one folder in the core (`src/<feature>/`) and, if the UI needs
 it, one file in the app (`src/commands/<feature>.rs`). The frontend module of
 the same name (`frontend/src/lib/modules/<feature>`) calls those commands.
+One exception: `lookup` has no frontend module of its own, its UI is `Lens.svelte` in `modules/play`.
 
 ## Rules
 

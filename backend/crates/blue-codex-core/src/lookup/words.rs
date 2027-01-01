@@ -25,12 +25,14 @@ pub struct Words {
 impl Words {
     /// No file, or a damaged one: only the terms.
     pub fn load(dir: &Path, terms: &[Term]) -> Words {
+        let filled = |e: &Entry| !e.en.trim().is_empty() && !e.vi.trim().is_empty();
         let mut entries = read(dir).unwrap_or_default();
+        entries.retain(filled);
         let terms = terms.iter().map(|t| Entry { en: t.en.clone(), vi: t.vi.clone() });
         // The list comes first, so it wins over the terms.
         let terms: Vec<Entry> = terms.filter(|t| !entries.iter().any(|e| e.en.to_lowercase() == t.en.to_lowercase())).collect();
         entries.extend(terms);
-        entries.retain(|e| !e.en.trim().is_empty() && !e.vi.trim().is_empty());
+        entries.retain(filled);
         entries.sort_by_key(|e| std::cmp::Reverse(e.en.chars().count()));
         Words { entries }
     }
@@ -148,7 +150,8 @@ pub(super) mod tests {
 
     #[test]
     fn the_list_wins_over_the_terms() {
-        assert_eq!(words(LIST, &[("FIRE", "Hỏa")]).whole("fire"), Some("Lửa"));
+        let words = words(LIST, &[("FIRE", "Hỏa"), ("Empty", "Trống")]);
+        assert_eq!((words.whole("fire"), words.whole("empty")), (Some("Lửa"), Some("Trống")));
     }
 
     #[test]

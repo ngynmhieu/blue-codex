@@ -29,11 +29,15 @@ pub struct Kept {
 
 impl Kept {
     /// A missing or damaged file is empty: it only costs asking again. With no
-    /// folder nothing is saved.
+    /// folder nothing is saved, nor when the file cannot be read just now, so the
+    /// answers in it are not replaced.
     pub fn load(dir: Option<&Path>) -> Kept {
         let file = dir.map(|dir| dir.join(FILE));
-        let text = file.as_ref().and_then(|file| std::fs::read_to_string(file).ok());
-        let saved = text.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+        let (file, text) = match file.as_ref().map(std::fs::read) {
+            Some(Err(e)) if e.kind() != std::io::ErrorKind::NotFound => (None, vec![]),
+            read => (file, read.and_then(Result::ok).unwrap_or_default()),
+        };
+        let saved = serde_json::from_slice(&text).unwrap_or_default();
         Kept { file, saved, changed: false }
     }
 
@@ -93,6 +97,17 @@ mod tests {
         assert_eq!(kept.saved.answers.len(), 1);
         assert_eq!(kept.find("Heal", "small", "Heal = Hồi"), Some("Hồi máu"));
         assert!(kept.save().is_ok());
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_left_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        // A folder in its place cannot be read as a file.
+        std::fs::create_dir(tmp.path().join(FILE)).unwrap();
+        let mut kept = Kept::load(Some(tmp.path()));
+        kept.add("Heal", "Chữa", "small", "");
+        assert!(kept.save().is_ok());
+        assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 1);
     }
 
     #[test]

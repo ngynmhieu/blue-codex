@@ -102,7 +102,7 @@ flowchart TB
   be -- "HTTP, one text at a time" --> ollama
   cc -- "MCP over stdio" --> relay
   relay -- "localhost" --> srv
-  be -- "read (today) / write (planned)" --> data
+  be -- "read; write covers, game text, logs, lookups.json<br/>(translation store: planned)" --> data
 ```
 
 | Container | Tech | Status | Notes |
@@ -119,7 +119,8 @@ flowchart TB
 Both sides are split into the same feature modules (ADR-0010). A feature
 called `x` has its logic in `backend/crates/blue-codex-core/src/x`, its Tauri
 commands in `backend/crates/blue-codex-app/src/commands/x.rs`, and its UI in
-`frontend/src/lib/modules/x`. UI and backend talk only through those
+`frontend/src/lib/modules/x`. One exception: `lookup` has its UI in `modules/play`
+(`Lens.svelte`, and its commands in `play/api.ts`). UI and backend talk only through those
 commands and their events (ADR-0011).
 
 ### Backend (`backend/`, a Cargo workspace of two crates)
@@ -159,7 +160,7 @@ flowchart LR
 | `commands/library.rs` | app | built | The Library's commands (thin) | [library](../backend/docs/modules/library.md) |
 | `commands/play.rs` | app | built | Play's commands (thin), and the fake game with its faults in development builds | [play](../backend/docs/modules/play.md) |
 | `commands/lookup.rs` | app | built | Translates a dragged area, and cancels it (thin) | [lookup](../backend/docs/modules/lookup.md) |
-| `library` | core | built | The games folder and each game's Brief (read-only): list games, read one Brief; plus each game's cover light map, the one thing the app writes (ADR-0016, ADR-0019, ADR-0024) | [library](../backend/docs/modules/library.md) |
+| `library` | core | built | The games folder and each game's Brief (read-only): list games, read one Brief; plus each game's cover light map, the one thing this module writes besides the import (ADR-0016, ADR-0019, ADR-0024) | [library](../backend/docs/modules/library.md) |
 | `setup/main.rs` | app | built | The setup program, a second binary built only for a release: runs Tauri's installer silently behind our window (ADR-0035) | [setup](../backend/docs/modules/setup.md) |
 | `commands/update.rs` | app | built | Finds a newer version on GitHub and installs it, over Tauri's updater plugin (ADR-0034) | [update](../backend/docs/modules/update.md) |
 | translation store | core | planned | Writing translations and missed lines, with the agent server; reading them is in `play` (ADR-0020, ADR-0027) | — |
@@ -257,7 +258,7 @@ the game page, and Play sends each subtitle with its timings to the window.
 | library | `remove_cover` | nothing | Deletes a game's cover; fine when there is none |
 | play | `check_play` | `PlayCheck` | Before playing: how many sentences are translated, and what is wrong with the text or with reading English, if anything |
 | play | `open_play` | number | Opens a session on a game's text, with the player's name for the hero; returns the session's number |
-| play | `update_game_text` | `PlayCheck` | Takes `source`, a folder; checks its script and translations, then puts them in place and keeps the old ones as the previous copy |
+| play | `update_game_text` | `PlayCheck` | Takes `source`, a folder; checks its script, translations and word list, then puts them in place and keeps the old ones as the previous copy |
 | play | `read_picture` | `Reading` | Takes grey bytes as the raw body and the size and session number in the headers `width`, `height` and `session`; returns the subtitles and marks to show now, what was heard (each text and what became of it), the OCR time, restarts, and a problem sentence |
 | play | `close_play` | nothing | Ends the session with that number; a late close never ends a newer one |
 | lookup | `translate_area` | `Answer` | Takes a grey cut-out as the raw body and, in headers, its `width` and `height`, the area in it (`left`, `top`, `right`, `bottom`) and the `game`; returns each text with its English, Vietnamese and place, and a problem sentence. A newer call ends it |
@@ -299,8 +300,7 @@ flowchart TB
 writes its Brief (Cast with forms of address, Glossary, Story) as JSON files
 under `data/games/<id>/` (ADR-0019); Hieu may correct them. Put into the
 app data folder (`games/<id>/`) with the Library's **+** (next flow), the
-Brief is shown read-only (the cover is the only thing besides the import
-that the app writes): Library → the game's page (`list_games`, `get_brief`). The
+Brief is shown read-only; the app never changes it: Library → the game's page (`list_games`, `get_brief`). The
 format is in `tools/brief/README.md`.
 
 **Add a game (built, ADR-0026).** The **+** after the Library's covers opens the system

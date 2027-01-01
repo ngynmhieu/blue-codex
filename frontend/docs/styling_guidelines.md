@@ -133,7 +133,7 @@ so the setup window has them too) draws them from the tokens into five custom pr
 | arrow | everywhere else, disabled buttons, the window buttons (`html` in `app.css`) |
 | sword | the one main action: Open, Play on a game's page, the comet, Update |
 | hand | every other button, link, tab, cover, star, list row, slider, and pictures that can be dragged |
-| quill | **+** (Add a game) |
+| quill | **+** (Add a game); the game in Play, where you can drag over text |
 | beam | text fields |
 
 The only system cursors left are `none` over a resting game in Play and `progress` while a game
@@ -198,7 +198,8 @@ Hieu chose this look; the game picture comes first.
 When the player drags over text in Play (`play/widgets/Lens.svelte`):
 
 - The area stays as it is inside a line of square gold dots, 6 px wide, 12 px apart. The rest of
-  the held picture goes dark (`--lens-dark`), so the area is the one bright thing.
+  the held picture goes dark (`--lens-dark`), so the area is the one bright thing. Only when
+  the words must stand on the area itself does it go dark too.
 - While the answer is made the dots run around the area; with reduced motion they stand still.
 - The Vietnamese looks like a subtitle, with the shadow at full strength. The name over a
   description is gold (`--gold-bright`). The app's own sentences use `--subtitle-mark`, weight 500.

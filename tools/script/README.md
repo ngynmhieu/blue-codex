@@ -56,10 +56,13 @@ text in Play ([how](../../backend/docs/modules/lookup.md#the-games-words), ADR-0
 ```
 
 - List names that a small model gets wrong: skills, items, equipment, jobs, states, the
-  numbers of a character, places in menus. Descriptions are not needed, the model does those.
-- Write `en` as the game writes it, with its capitals. Use the same Vietnamese as the Brief
+  names of a character's values (Speed), menus. Descriptions are not needed, the model does
+  those. Marks without a word of three letters, such as HP, are never looked up.
+- Write `en` as the game writes it, with its capitals, in the singular; a plural
+  with -s is found too. Use the same Vietnamese as the Brief
   and the subtitles. `kind` is a note for people.
-- It reaches the app with "Update the game's text", like the translations.
+- It reaches the app with "Update the game's text" on the game's page, under Notes, like the
+  translations.
 
 ## The file
 
@@ -94,7 +97,7 @@ do the same in the translations. Never change or reuse another id.
 It is personal data, like the Brief: never commit it. Copy the game's folder
 with the PowerShell step in [`tools/brief/README.md`](../brief/README.md),
 which copies `script/` and `translations/` too. For a game that is already in
-the app, use "Update the game's text" on the Play page and pick this folder: it
+the app, use "Update the game's text" on the game's page (Notes) and pick this folder: it
 checks the files first and keeps the old ones as a previous copy.
 
 ## Tests

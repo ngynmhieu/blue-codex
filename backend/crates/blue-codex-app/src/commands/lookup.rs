@@ -17,6 +17,8 @@ use tauri::ipc::{InvokeBody, Request};
 /// one. A newer call, or `cancel_lookup`, ends this one.
 #[tauri::command(async)]
 pub fn translate_area(state: State<'_, AppState>, request: Request<'_>) -> Result<Answer, String> {
+    // First of all, so a cancel that comes right after this call still counts.
+    let wanted = state.ask();
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("The picture must be sent as raw bytes.".into());
     };
@@ -25,7 +27,6 @@ pub fn translate_area(state: State<'_, AppState>, request: Request<'_>) -> Resul
     let area = area_from(header, picture.width(), picture.height())?;
     let (folder, words) = game(&state.library, header("game").unwrap_or_default())?;
 
-    let wanted = state.ask();
     let texts = lookup::read(Arc::new(|| Ok(Box::new(WindowsOcr::new()?))), picture, area)?;
     let mut translator = state.translator();
     // Loaded in turn, so two calls never write over each other's answers.

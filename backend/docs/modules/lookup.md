@@ -12,10 +12,11 @@ itself: [frontend, Translate an area](../../../frontend/docs/modules/play.md#tra
 ```mermaid
 flowchart TD
   cut["a grey cut-out of the picture,<br/>and the area in it"] --> read["ocr: Windows reads the words"]
-  read --> none{"any words<br/>in the area?"}
-  none -- "no: once more at<br/>twice the size" --> read
-  none -- yes --> rows["rows.rs: words → rows → texts"]
-  rows --> whole{"is the text one of<br/>the game's words?"}
+  read --> rows["rows.rs: words → rows → texts<br/>(numbers and short marks left out)"]
+  rows --> none{"any text left?"}
+  none -- "no, first time: once more<br/>at twice the size" --> read
+  none -- "no, second time" --> empty["nothing to translate"]
+  none -- yes --> whole{"is the text one of<br/>the game's words?"}
   whole -- yes --> out["Vietnamese"]
   whole -- no --> kept{"answered before?<br/>lookups.json"}
   kept -- yes --> out
@@ -46,7 +47,7 @@ half a sentence cannot be translated and a list must stay a list.
 - A wide gap in a row (1.5 times its height) starts another column.
 - A row goes on with the text above it when it stands right under it, is about as high, lines
   up at the left, the middle or the right, the text above has no end mark, **and** either the
-  row begins with a small letter, or the row above is a long one (six words or more) that fills
+  row begins with a small letter (or with a number, under four words or more), or the row above is a long one (six words or more) that fills
   the paragraph. So names under each other stay apart.
 - A short row over a description is its **heading**, and is shown in gold.
 - Left out: numbers, and marks without a word of three letters, such as "HP" or "Lv. 6". The
@@ -77,7 +78,7 @@ other files ([play](play.md)).
 `games/<id>/lookups.json` keeps each answer with its English, the model's name and the words
 the model was told. When the model or those words change, the text is translated again. The
 file is written to the side and renamed. If it is missing, damaged or cannot be written, the
-only loss is time. It can be deleted at any moment.
+only loss is time. If it cannot be read just now, nothing is saved, so what is in it stays. It can be deleted at any moment.
 
 ## The model
 
@@ -107,10 +108,14 @@ sequenceDiagram
 
 | What is wrong | The sentence begins with |
 |---|---|
+| Windows does not read the picture in 3 s | The text could not be read in time |
+| Windows cannot read, for example without English | the sentence of [ocr](ocr.md) |
 | Nothing answers at the address (2 s) | The translator is not running. Start Ollama |
 | Ollama does not have the model | The translation model is not on this PC yet |
 | No answer in 90 s | The translator did not answer in time |
-| Anything else | The translator did not work: … |
+| Anything else that goes wrong with Ollama | The translator did not work: … |
+
+When the reading itself fails there is only the sentence, because no text was found yet.
 
 ## Checked on real pictures
 
@@ -123,4 +128,5 @@ cargo test --manifest-path backend/Cargo.toml -p blue-codex-core --test menu_pic
 
 With `SHOW=1` it also asks the real model and prints everything. On 2027-01-01 the texts of all
 13 areas were grouped right, with at most three wrong letters in a text. Reading took 2 to
-31 ms, a name about 0.1 s, a long paragraph about 1 s, and loading the model about 3 s.
+31 ms, a name about 0.1 s, a long paragraph about 1 s, and loading the model about 3 s (78 s the first time after its
+download).

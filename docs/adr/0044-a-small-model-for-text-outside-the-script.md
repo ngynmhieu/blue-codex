@@ -31,7 +31,7 @@ more than a fine one later.
 
 ## Alternatives considered
 
-- **TranslateGemma 12B**, the winner of the old blind test: 8 GB more, slower, and not
+- **TranslateGemma 12B**, the winner of the old blind test: about 8 GB instead of 3.3, slower, and not
   noticeably better for descriptions.
 - **The cloud:** costs money for each text and sends the game's picture or words away.
 - **Bundling the model and its server, as before ADR-0020:** the app had to start, watch and
@@ -41,8 +41,9 @@ more than a fine one later.
 
 ## Consequences
 
-- One more thing to install for those who want it. The first text after a pause takes about
-  4 seconds while the model loads, later ones 0.2 to 1 second.
+- One more thing to install for those who want it. The very first text after the download
+  took 78 seconds, which is why the limit is 90. The first one after a pause takes about 4
+  seconds while the model loads, later ones 0.2 to 1 second.
 - The model can be wrong, most of all with a name alone. The remedy is the word list.
 - The English still has to be read by Windows OCR, which misses letters drawn on a busy
   picture.

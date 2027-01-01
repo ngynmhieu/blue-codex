@@ -10,6 +10,8 @@ const ROW_OF_A_PARAGRAPH: usize = 6;
 /// Such a row nearly fills its paragraph's width.
 const FULL: f32 = 0.85;
 const HEADING_WORDS: usize = 5;
+/// Fewer words above a number are a name in a list.
+const NAME_WORDS: usize = 4;
 
 /// One text to translate.
 #[derive(Debug, Clone, PartialEq)]
@@ -80,7 +82,11 @@ fn goes_on(text: &[Row], row: &Row) -> bool {
     if !near || !lined_up || ended(&last.en) {
         return false;
     }
-    let small = row.en.chars().find(|c| c.is_alphanumeric()).is_some_and(|c| !c.is_uppercase());
+    // A number goes on with a sentence, but not with a name: "3 Ethers" is an item.
+    let small = match row.en.chars().find(|c| c.is_alphanumeric()) {
+        Some(c) if c.is_numeric() => words(&last.en) >= NAME_WORDS,
+        first => first.is_some_and(|c| !c.is_uppercase()),
+    };
     let widest = text.iter().chain([row]).map(|r| r.area.right - r.area.left).fold(0.0, f32::max);
     small || (words(&last.en) >= ROW_OF_A_PARAGRAPH && a.right - a.left >= FULL * widest)
 }
@@ -182,6 +188,7 @@ pub(super) mod tests {
             &["Potion", "Hi-Potion", "Phoenix Down"][..],
             &["Iron Ring", "Boots of the Old Wind", "Ash Cloak"][..],
             &["Ash Cloak", "Boots of the Wind"][..],
+            &["Potion", "3 Ethers", "12 Phoenix Down"][..],
         ] {
             assert_eq!(english(under(names)), names);
         }

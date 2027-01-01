@@ -31,12 +31,12 @@ const found = (vi: string): Found => ({ en: vi, vi, area: { left: 40, top: 40, r
 const answer = (...words: string[]): Answer => ({ found: words.map(found), problem: null });
 
 /** The picture is shown at half of the layer's size. */
-function open(size = { width: 1920, height: 1080 }) {
+function open(size = { width: 1920, height: 1080 }, height = 540) {
   video = document.createElement('video');
   Object.defineProperties(video, { videoWidth: { value: size.width }, videoHeight: { value: size.height } });
   video.addEventListener('click', () => clicks++);
   document.body.append(video);
-  return render(Lens, { game: 'fft', video, box: { left: 0, top: 0, width: 960, height: 540 } });
+  return render(Lens, { game: 'fft', video, box: { left: 0, top: 0, width: 960, height } });
 }
 const mouse = (type: string, x: number, y: number) => fireEvent(video, new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }));
 async function drag(from: [number, number], to: [number, number]) {
@@ -79,6 +79,37 @@ it('keeps the area inside the picture, and forgets a tiny one', async () => {
   expect(translateArea.mock.calls[0][2]).toEqual({ left: 40, top: 40, right: 160, bottom: 120 });
   await drag([100, 100], [110, 105]);
   expect([isOpen(view), translateArea.mock.calls.length]).toEqual([false, 1]);
+});
+
+it('reaches the lowest part of a 4:3 picture', async () => {
+  open({ width: 640, height: 480 }, 720);
+  await drag([300, 600], [600, 720]);
+  const [, grey, area] = translateArea.mock.calls[0];
+  expect([grey.width, grey.height]).toEqual([280, 120]);
+  expect(area).toEqual({ left: 40, top: 40, right: 240, bottom: 120 });
+});
+
+it('forgets a press that is let go elsewhere, and takes the pointer so it hears of it', async () => {
+  const view = open();
+  const capture = (video.setPointerCapture = vi.fn());
+  await mouse('pointerdown', 100, 100);
+  expect(capture).toHaveBeenCalledOnce();
+  await mouse('lostpointercapture', 100, 100);
+  await mouse('pointermove', 400, 300);
+  expect(isOpen(view)).toBe(false);
+});
+
+it('keeps the click of a drag that Esc ended', async () => {
+  const view = open();
+  await mouse('pointerdown', 100, 100);
+  await mouse('pointermove', 300, 200);
+  await fireEvent.keyDown(window, { key: 'Escape' });
+  await mouse('pointermove', 320, 220);
+  await mouse('pointerup', 320, 220);
+  await mouse('click', 320, 220);
+  expect([isOpen(view), clicks]).toEqual([false, 0]);
+  await drag([100, 100], [100, 100]);
+  expect(clicks).toBe(1);
 });
 
 it('says when there is nothing, and what went wrong under what was found', async () => {

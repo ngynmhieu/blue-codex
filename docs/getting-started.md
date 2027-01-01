@@ -40,11 +40,15 @@ whether the Vietnamese is there and which capture card is used. It asks for the 
 only when it cannot tell, and once for the name you gave the hero. **Leave** goes back
 to the game, and the door on the game's page (or the name Blue Codex in the title bar) goes to the Library.
 
+How to write a Brief: [tools/brief](../tools/brief/README.md). How to prepare
+the script and its translations for Play:
+[tools/script](../tools/script/README.md).
+
 ## Translate menus and descriptions
 
 The subtitles cover the story. For anything else on the screen (a skill, an item, a help text),
-hold the left mouse button and drag over it: the picture is held, and the Vietnamese stands
-beside it. A click or Esc goes back to the game.
+hold the left mouse button and drag over it: the picture is held, and the Vietnamese appears
+next to the text. A click or Esc goes back to the game.
 
 A small model on your PC does this. It needs [Ollama](https://ollama.com) and, once, this
 download (3.3 GB):
@@ -53,13 +57,10 @@ download (3.3 GB):
 ollama pull translategemma:4b
 ```
 
-A graphics card with 4 GB of free memory makes it quick. The first text after a while takes some
-seconds, until the model is loaded. Without Ollama, everything else works as before
+A graphics card with 4 GB of free memory makes it quick. The very first text after the
+download can take more than a minute. Later, the first one after a pause takes a few seconds,
+until the model is loaded again. Without Ollama, everything else works as before
 ([why](adr/0044-a-small-model-for-text-outside-the-script.md)).
-
-How to write a Brief: [tools/brief](../tools/brief/README.md). How to prepare
-the script and its translations for Play:
-[tools/script](../tools/script/README.md).
 
 ## Test and build
 
