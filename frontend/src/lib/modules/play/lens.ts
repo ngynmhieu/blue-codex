@@ -67,10 +67,11 @@ export function placeTexts(texts: LensText[], area: Area, height: Height, bottom
   return placed ? { texts: placed, over: false } : { texts: over(texts, height, bottom), over: true };
 }
 
-/** Measured heights differ a little where the game's letters do not, so near sizes become one. */
+/** Measured heights differ a little where the game's letters do not, so near sizes become one. A message of ours keeps its own. */
 function alike(texts: LensText[]): LensText[] {
   return texts.map((text) => {
-    const near = texts.map((t) => t.size).filter((size) => Math.abs(size - text.size) <= ALIKE * text.size);
+    if (!text.en) return text;
+    const near = texts.filter((t) => t.en).map((t) => t.size).filter((size) => Math.abs(size - text.size) <= ALIKE * text.size);
     return { ...text, size: near.sort((a, b) => a - b)[near.length >> 1] };
   });
 }

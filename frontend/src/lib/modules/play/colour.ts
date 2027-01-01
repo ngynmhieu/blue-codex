@@ -10,6 +10,8 @@ const READABLE = 140;
 const GREY = 40;
 /** A dark colour first gets stronger, up to this for its strongest part, and only then paler. */
 const STRONG = 240;
+/** About so many pixels are enough to find the letters' colour. */
+const SAMPLES = 20_000;
 /** How much of the picture around the text comes with it, in pixels: what is behind the letters. */
 export const RIM = 3;
 
@@ -48,14 +50,16 @@ function mostCommonInRim(data: Uint8ClampedArray, width: number): Rgb | null {
 /** The colour of the pixels furthest from `behind`, on its light or its dark side, and how far that is. */
 function letters(data: Uint8ClampedArray, behind: Rgb, lighter: boolean): { far: number; colour: Rgb } {
   const level = brightness(behind);
+  // An odd step does not line up with the columns of the box.
+  const step = Math.floor(data.length / 4 / SAMPLES) | 1;
   const away: { far: number; at: number }[] = [];
-  for (let i = 0; i < data.length; i += 4) {
+  for (let i = 0; i < data.length; i += 4 * step) {
     const rgb: Rgb = [data[i], data[i + 1], data[i + 2]];
     if (brightness(rgb) > level === lighter) away.push({ far: Math.hypot(rgb[0] - behind[0], rgb[1] - behind[1], rgb[2] - behind[2]), at: i });
   }
   away.sort((a, b) => b.far - a.far);
   // Not the very furthest: a few pixels may be a spark of the picture.
-  const far = away[Math.floor(data.length / 4 / 50)]?.far ?? 0;
+  const far = away[Math.floor(data.length / 4 / step / 50)]?.far ?? 0;
   const core = away.filter((p) => p.far >= 0.85 * far);
   const middle = (n: number) => core.map((p) => data[p.at + n]).sort((a, b) => a - b)[core.length >> 1] ?? 0;
   return { far, colour: [middle(0), middle(1), middle(2)] };

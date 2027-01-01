@@ -29,6 +29,9 @@ it('is as large as the English, and has its colour', () => {
 it('gives the names of a list one size when the measures differ a little', () => {
   const names = list(150, 'Lửa', 'Băng', 'Đất').map((t, n) => ({ ...t, size: [36, 40, 37][n] }));
   expect(placeTexts(names, box(120, 180, 500, 400), height).texts.map((t) => t.size)).toEqual([37, 37, 37]);
+  const message = text('Không được', box(120, 180, 500, 320), { en: '', rows: 2 });
+  const two = placeTexts([{ ...names[0], size: 36 }, message], box(120, 180, 500, 400), height).texts;
+  expect(two.map((t) => t.size), 'a message does not count').toEqual([36, 42]);
 });
 
 it('joins two columns of a list into one line', () => {

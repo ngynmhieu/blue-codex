@@ -12,16 +12,16 @@ const MOST: usize = 12;
 /// model: it took "On" for a place and "Off" for leaving the game.
 const MENU: [(&str, &str); 5] = [("OK", "Đồng ý"), ("Yes", "Có"), ("No", "Không"), ("On", "Bật"), ("Off", "Tắt")];
 
-/// The Vietnamese when the text is one of them, in any capitals. The letter of a
+/// The text as one of them, with its Vietnamese, in any capitals. The letter of a
 /// button may stand before it, as in "A OK". Windows reads "OK" alone as "0K",
 /// with a zero, and the button often as a zero too.
-pub(crate) fn menu(en: &str) -> Option<&'static str> {
+pub(crate) fn menu(en: &str) -> Option<(&'static str, &'static str)> {
     let word = match en.trim().split_once(' ') {
         Some((button, word)) if button.chars().count() == 1 => word,
         _ => en,
     };
     let word = word.trim_matches(|c: char| !c.is_alphanumeric()).replace('0', "O");
-    MENU.iter().find(|(known, _)| known.eq_ignore_ascii_case(&word)).map(|&(_, vi)| vi)
+    MENU.into_iter().find(|(known, _)| known.eq_ignore_ascii_case(&word))
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -60,7 +60,8 @@ impl Words {
     /// The Vietnamese when the whole text is one of the words, in any capitals, or
     /// one of every game's menu words. The game's own words win.
     pub fn whole(&self, en: &str) -> Option<&str> {
-        self.entries.iter().find(|e| find(e, en, 0, false) == Some((0, en.len()))).map(|e| e.vi.as_str()).or_else(|| menu(en))
+        let listed = |en: &str| self.entries.iter().find(|e| find(e, en, 0, false) == Some((0, en.len()))).map(|e| e.vi.as_str());
+        listed(en).or_else(|| menu(en).map(|(known, vi)| listed(known).unwrap_or(vi)))
     }
 
     /// The words that occur in the text, as the list writes them, each once,
@@ -152,7 +153,8 @@ pub(super) mod tests {
         for en in ["HP", "A", "0", "00", "", "No way", "AB OK", "On the hill"] {
             assert_eq!(none.whole(en), None, "{en}");
         }
-        assert_eq!(words(r#"[{"en":"OK","vi":"Được"}]"#, &[]).whole("OK"), Some("Được"));
+        let own = words(r#"[{"en":"OK","vi":"Được"}]"#, &[]);
+        assert_eq!([own.whole("OK"), own.whole("0K"), own.whole("A 0K")], [Some("Được"); 3]);
     }
 
     #[test]
