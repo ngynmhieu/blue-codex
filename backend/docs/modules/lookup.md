@@ -117,11 +117,6 @@ sequenceDiagram
 
 When the reading itself fails there is only the sentence, because no text was found yet.
 
-**The model in Play's settings:** `translation_model` gives the model's name for the player
-(`MODEL_NAME`) and, when it cannot translate now, the same sentence as in the table.
-`Ollama::check` only asks Ollama whether it has the model (`/api/show`, at most 3 s); that
-does not load the model.
-
 ## Checked on real pictures
 
 `tests/menu_pictures.rs` looks up 13 areas on still pictures of menus of five games and is

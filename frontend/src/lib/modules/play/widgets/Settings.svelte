@@ -1,11 +1,9 @@
 <script lang="ts">
   /**
    * The settings beside the game: card, sound, volume and the hero's name. Every change
-   * counts at once, so there is nothing to confirm; the stage carries it out. Below them,
-   * only to read: the model that translates areas, and whether it is ready.
+   * counts at once, so there is nothing to confirm; the stage carries it out.
+   * The translation model is shown like the card, as the only one there is.
    */
-  import { errorText } from '$lib/shared/api';
-  import { translationModel, type ModelState } from '../api';
   import { plainName, same, soundOf, type CardSource, type Choice, type Devices } from '../card';
   import PickList from './PickList.svelte';
   import Side from './Side.svelte';
@@ -26,8 +24,9 @@
 
   const OWN = 'own';
   const NONE = 'none';
+  /** The one that lookup/ollama.rs asks. */
+  const MODELS = [{ id: 'translategemma:4b', name: 'TranslateGemma 4B, by Google' }];
 
-  let model = $state.raw<ModelState | null>(null);
   let devices = $state.raw<Devices>({ video: [], audio: [] });
 
   const video = $derived(same(devices.video, choice.video));
@@ -54,14 +53,6 @@
     }
   }
 
-  async function look() {
-    try {
-      model = await translationModel();
-    } catch (e) {
-      model = { name: 'Not known', problem: errorText(e) };
-    }
-  }
-
   function pickCard(id: string) {
     const card = devices.video.find((d) => d.id === id)!;
     onpick({ video: card, audio: soundOf(card, devices.audio) });
@@ -75,17 +66,14 @@
   $effect(() => {
     if (!open) return;
     void list();
-    void look();
     return source.onChange(() => void list());
   });
 </script>
 
-<!-- Coming back from starting Ollama shows the new state. -->
-<svelte:window onfocus={() => open && void look()} />
-
 <Side title="Settings" {open} {covered}>
   <PickList label="Card" options={cards} picked={video?.id ?? null} onpick={pickCard} />
   <PickList label="Sound" options={sounds} picked={heard} onpick={pickSound} />
+  <PickList label="Translation model" options={MODELS} picked={MODELS[0].id} onpick={() => {}} />
   <p class="name">{muted ? 'Volume, muted' : 'Volume'}</p>
   <input
     type="range" min="0" max="1" step="0.05" aria-label="Volume" value={muted ? 0 : volume} style:--part={muted ? 0 : volume}
@@ -95,19 +83,10 @@
     <label class="name" for="hero-name">The hero's name</label>
     <input id="hero-name" type="text" autocomplete="off" spellcheck="false" value={hero} onchange={(e) => onhero?.(e.currentTarget.value.trim())} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
   {/if}
-  {#if model}
-    <div class="model">
-      <p class="name">Translation model</p>
-      <p>{model.name}</p>
-      <p class="name">{model.problem ?? 'Ready, on this PC'}</p>
-    </div>
-  {/if}
 </Side>
 
 <style>
   .name { display: block; margin: 0; color: var(--lapis); }
-  .model { margin-top: 24px; }
-  .model p { margin: 0; overflow-wrap: anywhere; }
   input[type='text'] { width: 100%; height: 40px; padding: 0; border: 0; border-bottom: 1px solid var(--lapis); border-radius: 0; background: none; color: var(--ink); font: inherit; }
   input[type='text']:focus-visible { outline: 0; border-color: var(--gold); }
   input[type='range'] { appearance: none; display: block; width: 100%; height: 30px; margin: 0 0 24px; background: none; cursor: var(--pointer-hand, pointer); }

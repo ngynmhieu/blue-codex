@@ -8,9 +8,8 @@ use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
+/// Its name for the player is in the frontend, in Play's Settings.svelte.
 pub const MODEL: &str = "translategemma:4b";
-/// The model's name for the player.
-pub const MODEL_NAME: &str = "TranslateGemma 4B, by Google";
 
 const NOT_RUNNING: &str = "The translator is not running. Start Ollama (ollama.com), then drag again.";
 const NO_MODEL: &str = "The translation model is not on this PC yet. In a terminal, run \"ollama pull translategemma:4b\" (3.3 GB), then drag again.";
@@ -19,8 +18,6 @@ const TOO_SLOW: &str = "The translator did not answer in time. Drag again to ret
 /// Loading the model took 78 s the first time after its download.
 const LIMIT: Duration = Duration::from_secs(90);
 const CONNECT: Duration = Duration::from_secs(2);
-/// Whether the model is there is said at once, without loading it.
-const CHECK: Duration = Duration::from_secs(3);
 /// How often a waiting request looks whether it is still wanted.
 const LOOK_UP: Duration = Duration::from_millis(50);
 
@@ -59,7 +56,7 @@ impl Translator for Ollama {
             "keep_alive": "5m",
             "options": { "temperature": 0, "num_ctx": 4096, "num_predict": 1024 },
         });
-        let (status, text) = self.post("/api/generate", &body.to_string(), wanted)?;
+        let (status, text) = self.post(&body.to_string(), wanted)?;
         if status == 404 {
             return Err(NO_MODEL.into());
         }
@@ -78,29 +75,14 @@ impl Translator for Ollama {
 }
 
 impl Ollama {
-    /// Whether it could translate now; an error is a sentence for the screen.
-    /// Does not load the model.
-    pub fn check() -> Result<(), String> {
-        Ollama { limit: CHECK, ..Ollama::default() }.has_model()
-    }
-
-    fn has_model(&self) -> Result<(), String> {
-        let body = serde_json::json!({ "model": MODEL }).to_string();
-        match self.post("/api/show", &body, &|| true)?.0 {
-            200 => Ok(()),
-            404 => Err(NO_MODEL.into()),
-            status => Err(broken(&format!("status {status}"))),
-        }
-    }
-
     /// The status and the body of the answer. HTTP/1.0, so the answer comes in
     /// one piece and ends with the connection.
-    fn post(&self, path: &str, body: &str, wanted: &dyn Fn() -> bool) -> Result<(u16, String), String> {
+    fn post(&self, body: &str, wanted: &dyn Fn() -> bool) -> Result<(u16, String), String> {
         let began = Instant::now();
         let mut stream = TcpStream::connect_timeout(&self.at, CONNECT).map_err(|_| NOT_RUNNING)?;
         let failed = |e: std::io::Error| broken(&e.to_string());
         let request = format!(
-            "POST {path} HTTP/1.0\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            "POST /api/generate HTTP/1.0\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             self.at,
             body.len()
         );
@@ -231,16 +213,6 @@ mod tests {
         let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
         let problem = Ollama { at: closed, limit: LIMIT }.translate("Heal", &[], YES).unwrap_err();
         assert_eq!(problem, NOT_RUNNING);
-    }
-
-    #[test]
-    fn says_whether_the_model_is_there() {
-        let (ollama, sent, _) = server(ok(serde_json::json!({ "details": {} })), Duration::ZERO);
-        assert_eq!(ollama.has_model(), Ok(()));
-        let sent = sent.recv().unwrap();
-        assert!(sent.starts_with("POST /api/show ") && sent.contains(MODEL), "{sent}");
-        let (ollama, ..) = server("HTTP/1.0 404 Not Found\r\n\r\n{}".into(), Duration::ZERO);
-        assert_eq!(ollama.has_model(), Err(NO_MODEL.into()));
     }
 
     #[test]

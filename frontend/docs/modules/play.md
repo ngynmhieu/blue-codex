@@ -44,6 +44,7 @@ frontend/src/lib/modules/play/
 ├─ settings.ts   what Play remembers
 ├─ place.ts      which subtitles fit, where, and how large
 ├─ lens.ts       where the Vietnamese of a dragged area goes
+├─ tear.ts       the torn edge of a dragged area, and the dark around it
 ├─ shadow.ts     how strong the shadow behind the words must be
 ├─ heard.ts      the last texts read and what became of them
 ├─ messages.ts   what the stage says when something is wrong
@@ -151,6 +152,10 @@ stateDiagram-v2
   a list that does not fit there, stands under the area, or above it. The letters are as large
   as a subtitle and shrink to 24 px only to fit. If that is not enough, as when the whole
   picture is selected, they stand on the area itself, which then goes dark too, down to 18 px.
+- **The torn edge** (`tear.ts`): the dark around the area is drawn in cells of 2 px, like the app's
+  art. How rough it is depends on the place on the screen, so the edge does not jitter while you
+  drag. While the answer is made the edge moves slowly; with the answer it stops where it is.
+  At rest nothing is drawn.
 - **After 2 seconds** without an answer it says that the first time can take a minute, as the
   model has to be loaded. "Nothing to translate here" means that Windows read nothing, or
   only numbers and short marks such as "HP".
@@ -219,7 +224,7 @@ flowchart LR
 | Sound | "The card's own sound" if it has one, every other sound input, "No sound" | only the sound changes; the picture goes on |
 | Volume | a bar; it says "Volume, muted" while muted | moving it also ends mute |
 | The hero's name | only when the game has a hero and translations | counts when you leave the field or press Enter; subtitles start again with it. Empty means the name in the game's text |
-| Translation model | only to read: the name of the model for [areas](#translate-an-area), and "Ready, on this PC" or what is missing | asked again each time the settings open, and when you come back to the window |
+| Translation model | the model for [areas](#translate-an-area); there is only one | nothing to change yet |
 
 A gold diamond slides to what you pick (`PickList`). A device that is plugged in or out
 changes the lists while they are open. The stage never saves the choice itself, so the fake

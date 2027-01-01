@@ -88,7 +88,7 @@ backend/
          ├─ state.rs             AppState (shared by all commands), AppPaths, app_paths()
          └─ commands/            one file per feature: #[tauri::command] fns + event payloads
             ├─ library.rs
-            ├─ lookup.rs         an area of the picture in, its Vietnamese out; whether the model is ready
+            ├─ lookup.rs         an area of the picture in, its Vietnamese out
             ├─ play.rs           a picture in, what to show out
             └─ update.rs         a newer version of the app: find it, install it
          (and src/setup/main.rs, the setup program, built only with the feature `setup`)

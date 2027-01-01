@@ -197,10 +197,11 @@ Hieu chose this look; the game picture comes first.
 
 When the player drags over text in Play (`play/widgets/Lens.svelte`):
 
-- The area stays as it is inside a line of square gold dots, 6 px wide, 12 px apart. The rest of
-  the held picture goes dark (`--lens-dark`), so the area is the one bright thing. Only when
+- The area stays as it is, and looks torn out of the dark: a small rough edge (about 9 px to
+  each side) in square cells of 2 px, with no line, colour or light around it. The rest of the held picture goes dark (`--lens-dark`), so the area is the one bright thing. Only when
   the words must stand on the area itself does it go dark too.
-- While the answer is made the dots run around the area; with reduced motion they stand still.
+- While the answer is made the edge moves slowly, like burning paper; with reduced motion it
+  stands still. Hieu turned down gold dots, a soft glow, a border of stars and a light passing over.
 - The Vietnamese looks like a subtitle, with the shadow at full strength. The name over a
   description is gold (`--gold-bright`). The app's own sentences use `--subtitle-mark`, weight 500.
 - The mouse over the game is the quill.

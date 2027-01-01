@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
    * Translate an area: drag over text in the game and read its Vietnamese there. The
-   * picture is held still meanwhile, the area stays bright inside gold dots and the rest
-   * goes dark. It listens on the video under it and takes no mouse itself, so a click that
+   * picture is held still meanwhile, the area stays bright and looks torn out of the dark
+   * around it (tear.ts); the edge moves while the answer is made. It listens on the video under it and takes no mouse itself, so a click that
    * does not move keeps its meaning. See frontend/docs/modules/play.md, "Translate an area".
    */
   import { onMount } from 'svelte';
@@ -12,6 +12,7 @@
   import { placeTexts, type LensText } from '../lens';
   import { cutOut } from '../picture';
   import { LAYER } from '../place';
+  import { CELL, drawTear, makeTear } from '../tear';
 
   let { game, video, box, open = $bindable(false) }: {
     /** Null for a game without a folder: nothing is kept. */
@@ -28,12 +29,13 @@
   /** A smaller area, on the layer, is a slip of the hand. */
   const SMALLEST = { width: 30, height: 20 };
   const SAY_WAIT_MS = 2000;
-  const DOT = { size: 6, every: 12 };
+  /** How fast the torn edge moves while it waits, in radians a second. */
+  const EDGE_SPEED = 2.6;
   const NOTHING = 'Nothing to translate here';
   const WAITING = 'Translating… The first time can take a minute.';
 
   let held: HTMLCanvasElement;
-  let dots: HTMLCanvasElement;
+  let dark: HTMLCanvasElement;
   let probe: HTMLParagraphElement;
   let area = $state.raw<Area | null>(null);
   let waiting = $state(false);
@@ -45,6 +47,8 @@
   let dragging = false;
   /** The click of a drag, or of the press that ends this, is not for the video. */
   let swallow = false;
+  /** Where the moving edge stopped. */
+  let angle = 0;
   /** Counts what was asked; the answer to an older one is not shown. */
   let asked = 0;
 
@@ -166,35 +170,33 @@
   /** Not in TypeScript's own types. */
   const keys = () => (navigator as { keyboard?: { lock?(keys: string[]): Promise<void>; unlock?(): void } }).keyboard;
 
-  // The dots stand around the area, and run while the answer is made.
+  const tear = $derived(makeTear(layerHeight));
+
+  // The dark with the area torn out of it. Drawn again only when something changes.
   $effect(() => {
-    const context = dots.getContext('2d');
+    const around = placed.over ? null : area;
+    const context = open && area && dark.getContext('2d');
     if (!context) return;
-    context.clearRect(0, 0, LAYER.width, layerHeight);
-    if (!area) return;
-    const { left, top, right, bottom } = area;
-    const style = getComputedStyle(dots);
-    const [bright, dim] = ['--gold-bright', '--gold-deep'].map((name) => style.getPropertyValue(name));
-    const along = (from: number, to: number) => {
-      const many = Math.max(1, Math.round(Math.abs(to - from) / DOT.every));
-      return Array.from({ length: many }, (_, n) => from + ((to - from) * n) / many);
+    Object.assign(dark, { width: tear.w, height: tear.h });
+    const cells = context.createImageData(tear.w, tear.h);
+    const colour = getComputedStyle(dark).getPropertyValue('--lens-dark');
+    const draw = () => {
+      drawTear(tear, cells.data, around, angle);
+      context.globalCompositeOperation = 'source-over';
+      context.putImageData(cells, 0, 0);
+      context.globalCompositeOperation = 'source-in';
+      context.fillStyle = colour;
+      context.fillRect(0, 0, tear.w, tear.h);
     };
-    const around = [
-      ...along(left, right).map((x) => [x, top]),
-      ...along(top, bottom).map((y) => [right, y]),
-      ...along(right, left).map((x) => [x, bottom]),
-      ...along(bottom, top).map((y) => [left, y]),
-    ];
-    const run = waiting && !reducedMotion();
-    let next = 0;
-    const draw = (t: number) => {
-      around.forEach(([x, y], n) => {
-        context.fillStyle = run && (((n - t / 28) % 34) + 34) % 34 >= 17 ? dim : bright;
-        context.fillRect(Math.round(x - DOT.size / 2), Math.round(y - DOT.size / 2), DOT.size, DOT.size);
-      });
-      if (run) next = requestAnimationFrame(draw);
-    };
-    draw(0);
+    draw();
+    if (!waiting || reducedMotion()) return;
+    let before = performance.now();
+    let next = requestAnimationFrame(function move(now) {
+      angle += (Math.max(0, now - before) / 1000) * EDGE_SPEED;
+      before = now;
+      draw();
+      next = requestAnimationFrame(move);
+    });
     return () => cancelAnimationFrame(next);
   });
 
@@ -239,13 +241,7 @@
   style:transform="scale({box.width / LAYER.width})"
 >
   <canvas class="held" bind:this={held}></canvas>
-  {#if open && area}
-    <div
-      class="area" class:over={placed.over}
-      style:left="{area.left}px" style:top="{area.top}px" style:width="{area.right - area.left}px" style:height="{area.bottom - area.top}px"
-    ></div>
-  {/if}
-  <canvas class="dots" width={LAYER.width} height={layerHeight} bind:this={dots}></canvas>
+  <canvas class="dark" bind:this={dark} style:height="{tear.h * CELL}px"></canvas>
   <p class="text probe" bind:this={probe} aria-hidden="true"></p>
   {#if open}
     <div role="status">
@@ -263,9 +259,8 @@
   .layer { position: absolute; visibility: hidden; transform-origin: 0 0; pointer-events: none; overflow: hidden; }
   .open { visibility: visible; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  /* Its shadow is the dark around it; the layer cuts that off at the picture's edge. */
-  .area { position: absolute; box-shadow: 0 0 0 2000px var(--lens-dark); animation: come var(--dur-hover) ease-out; }
-  .over { background: var(--lens-dark); }
+  .dark { image-rendering: pixelated; }
+  .open .dark { animation: come var(--dur-hover) ease-out; }
   .text {
     position: absolute; margin: 0; font: 700 42px/1.15 var(--font); color: var(--subtitle-ink); text-wrap: pretty; animation: come 300ms ease-out;
     text-shadow: 0 1px 2px rgb(var(--subtitle-shadow)), 0 0 5px rgb(var(--subtitle-shadow)), 0 0 11px rgb(var(--subtitle-shadow)), 0 2px 20px rgb(var(--subtitle-shadow));
@@ -274,5 +269,5 @@
   .ours { color: var(--subtitle-mark); font-weight: 500; }
   .probe { visibility: hidden; animation: none; }
   @keyframes come { from { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .area, .text { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .open .dark, .text { animation: none; } }
 </style>

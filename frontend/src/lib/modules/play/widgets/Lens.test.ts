@@ -15,8 +15,9 @@ let clicks: number;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  const getImageDataOf = (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) });
   const getImageData = (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) });
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage, getImageData, clearRect() {}, fillRect() {} } as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage, getImageData, createImageData: getImageDataOf, putImageData() {}, fillRect() {} } as never);
   drawImage.mockReset();
   cancelLookup.mockClear();
   translateArea.mockReset().mockResolvedValue(answer('Lửa'));

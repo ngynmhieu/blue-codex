@@ -59,8 +59,7 @@ ollama pull translategemma:4b
 
 A graphics card with 4 GB of free memory makes it quick. The very first text after the
 download can take more than a minute. Later, the first one after a pause takes a few seconds,
-until the model is loaded again. The settings in Play
-show the model and whether it is ready. Without Ollama, everything else works as before
+until the model is loaded again. Without Ollama, everything else works as before
 ([why](adr/0044-a-small-model-for-text-outside-the-script.md)).
 
 ## Test and build
