@@ -14,6 +14,11 @@ const HEADING_WORDS: usize = 5;
 /// Fewer words above a number are a name in a list.
 const NAME_WORDS: usize = 4;
 
+/// Parts of a capital letter's height: of a letter such as "o", and what hangs
+/// under the line in "p".
+const LOW_LETTER: f32 = 0.7;
+const UNDER_THE_LINE: f32 = 0.28;
+
 /// One text to translate.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Text {
@@ -22,11 +27,15 @@ pub struct Text {
     pub rows: u32,
     /// A name that stands over a description.
     pub heading: bool,
+    /// How high its capital letters are, so the Vietnamese can be as large.
+    pub capital: f32,
 }
 
 struct Row {
     en: String,
     area: Area,
+    /// What each word says about the height of a capital letter.
+    capitals: Vec<f32>,
 }
 
 /// The texts inside `area`, top to bottom, then left to right.
@@ -63,8 +72,9 @@ fn split(line: TextLine, inside: Area) -> Vec<Row> {
             Some(row) if area.left - row.area.right <= COLUMN_GAP * height => {
                 row.area = row.area.around(area);
                 row.en = format!("{} {text}", row.en);
+                row.capitals.push(capital(&text, area));
             }
-            _ => rows.push(Row { en: text, area }),
+            _ => rows.push(Row { capitals: vec![capital(&text, area)], en: text, area }),
         }
     }
     rows
@@ -95,7 +105,17 @@ fn goes_on(text: &[Row], row: &Row) -> bool {
 fn join(rows: Vec<Row>) -> Text {
     let area = rows.iter().skip(1).fold(rows[0].area, |area, row| area.around(row.area));
     let en = rows.iter().map(|row| row.en.as_str()).collect::<Vec<_>>().join(" ");
-    Text { en, area, rows: rows.len() as u32, heading: false }
+    let mut capitals: Vec<f32> = rows.iter().flat_map(|row| row.capitals.iter().copied()).collect();
+    capitals.sort_by(f32::total_cmp);
+    Text { en, area, rows: rows.len() as u32, heading: false, capital: capitals[capitals.len() / 2] }
+}
+
+/// The height of a capital letter beside this word. A word's box fits its own
+/// letters: "on" is lower than "On", and "Up" reaches under the line.
+fn capital(word: &str, area: Area) -> f32 {
+    let over = if word.chars().all(|c| "acegmnopqrsuvwxyz.,-".contains(c)) { LOW_LETTER } else { 1.0 };
+    let under = if word.contains(['g', 'j', 'p', 'q', 'y', 'Q']) { UNDER_THE_LINE } else { 0.0 };
+    (area.bottom - area.top) / (over + under)
 }
 
 /// Not a number, a short mark like "HP" or "Lv. 6", or a picture read as letters:
@@ -213,6 +233,13 @@ pub(super) mod tests {
         let read = texts(vec![right("Meadow", 900.0, 100.0), right("Ground with short grass.", 900.0, 145.0)], ALL);
         assert_eq!(read.iter().map(|t| t.en.as_str()).collect::<Vec<_>>(), ["Meadow", "Ground with short grass."]);
         assert!(read[0].heading);
+    }
+
+    #[test]
+    fn the_height_of_a_capital_comes_from_the_letters_of_each_word() {
+        let high = |text: &str| texts(vec![row(text, 100.0, 100.0)], ALL)[0].capital.round();
+        assert_eq!([high("Fire"), high("Spear"), high("common"), high("group")], [30.0, 23.0, 43.0, 31.0]);
+        assert_eq!(high("The Oil Flask of common"), 30.0, "the middle of its words");
     }
 
     #[test]

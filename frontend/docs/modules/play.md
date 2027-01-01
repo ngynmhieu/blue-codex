@@ -44,6 +44,7 @@ frontend/src/lib/modules/play/
 ├─ settings.ts   what Play remembers
 ├─ place.ts      which subtitles fit, where, and how large
 ├─ lens.ts       where the Vietnamese of a dragged area goes
+├─ colour.ts     the colour of a text in the picture
 ├─ tear.ts       the torn edge of a dragged area, and the dark around it
 ├─ shadow.ts     how strong the shadow behind the words must be
 ├─ heard.ts      the last texts read and what became of them
@@ -150,9 +151,17 @@ stateDiagram-v2
 - **Where the words go** (`lens.ts`): a list of names stands beside the area, on the side with more
   room, each name at its own row; names in the same row are joined with " · ". Anything else, or
   a list that does not fit there, stands under the area, or above it. Near the right edge single
-  rows end where the area ends, so they stay close to it. The letters are as large
-  as a subtitle and shrink to 24 px only to fit. If that is not enough, as when the whole
+  rows end where the area ends, so they stay close to it. The letters shrink
+  to 24 px only to fit. If that is not enough, as when the whole
   picture is selected, they stand on the area itself, which then goes dark too, down to 18 px.
+- **How the words look:** as large as the English and in its colour, in the subtitles' font.
+  The size comes from the height of a capital letter, which the core measures from the boxes of
+  the words; names that differ by less than a fifth get one size, 24 to 90 px. The
+  colour (`colour.ts`) comes from the held picture: what is most common in a thin rim around the
+  text is behind it, and the pixels furthest from that are the letters. Light letters win over
+  their dark outline. A dark colour is made stronger and lighter until it can be read on the
+  darkened picture. A dark grey or brown, or a text that does not stand out, keeps the
+  subtitles' colours, with gold for a name over a description.
 - **The torn edge** (`tear.ts`): the dark around the area is drawn in cells of 2 px, like the app's
   art. How rough it is depends on the place on the screen, so the edge does not jitter while you
   drag. While the answer is made the edge moves slowly; with the answer it stops where it is.

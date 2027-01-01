@@ -9,7 +9,8 @@
   import { errorText } from '$lib/shared/api';
   import { reducedMotion } from '$lib/shared/dither';
   import { cancelLookup, translateArea, type Answer, type Area } from '../api';
-  import { placeTexts, type LensText } from '../lens';
+  import { RIM, textColour } from '../colour';
+  import { LARGEST, placeTexts, sizeFor, type LensText } from '../lens';
   import { cutOut } from '../picture';
   import { LAYER } from '../place';
   import { CELL, drawTear, makeTear } from '../tear';
@@ -125,7 +126,7 @@
 
   async function look(wanted: Area) {
     const mine = ++asked;
-    const say = (vi: string): LensText => ({ en: '', vi, area: wanted, rows: 2, heading: false });
+    const say = (vi: string): LensText => ({ en: '', vi, area: wanted, rows: 2, heading: false, size: LARGEST, colour: null });
     waiting = true;
     const slow = setTimeout(() => mine === asked && (texts = [say(WAITING)]), SAY_WAIT_MS);
     const k = held.width / LAYER.width;
@@ -141,12 +142,22 @@
     clearTimeout(slow);
     if (mine !== asked) return;
     waiting = false;
-    const found = answer.found.map(({ area, ...text }): LensText => ({
+    const found = answer.found.map(({ area, capital, ...text }): LensText => ({
       ...text,
+      size: sizeFor(capital / k),
+      colour: colourAt(area.left + cut.left, area.top + cut.top, area.right + cut.left, area.bottom + cut.top),
       area: { left: (area.left + cut.left) / k, top: (area.top + cut.top) / k, right: (area.right + cut.left) / k, bottom: (area.bottom + cut.top) / k },
     }));
     const message = answer.problem ?? (found.length ? null : NOTHING);
     texts = message ? [...found, say(message)] : found;
+  }
+
+  /** Of the text in this part of the held picture. */
+  function colourAt(left: number, top: number, right: number, bottom: number) {
+    const [x, y] = [Math.max(0, Math.floor(left) - RIM), Math.max(0, Math.floor(top) - RIM)];
+    const [w, h] = [Math.min(held.width, Math.ceil(right) + RIM) - x, Math.min(held.height, Math.ceil(bottom) + RIM) - y];
+    const context = w > 0 && h > 0 && held.getContext('2d');
+    return context ? textColour(context.getImageData(x, y, w, h).data, w) : null;
   }
 
   /** The area from before, and its answer. */
@@ -248,7 +259,7 @@
       {#each placed.texts as t, n (n + t.vi)}
         <p
           class="text" class:heading={t.heading} class:ours={t.ours} lang={t.ours ? 'en' : 'vi'}
-          style:left="{t.left}px" style:top="{t.top}px" style:width="{t.width}px" style:font-size="{t.size}px" style:text-align={t.align}
+          style:left="{t.left}px" style:top="{t.top}px" style:width="{t.width}px" style:font-size="{t.size}px" style:text-align={t.align} style:color={t.colour}
         >{t.vi}</p>
       {/each}
     </div>

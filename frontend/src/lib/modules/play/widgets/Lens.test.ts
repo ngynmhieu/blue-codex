@@ -28,7 +28,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const found = (vi: string): Found => ({ en: vi, vi, area: { left: 40, top: 40, right: 90, bottom: 60 }, rows: 1, heading: false });
+const found = (vi: string): Found => ({ en: vi, vi, area: { left: 40, top: 40, right: 90, bottom: 60 }, rows: 1, heading: false, capital: 20 });
 const answer = (...words: string[]): Answer => ({ found: words.map(found), problem: null });
 
 /** The picture is shown at half of the layer's size. */
@@ -64,6 +64,17 @@ it('asks for the dragged area and shows the words', async () => {
   expect([game, grey.width, grey.height]).toEqual(['fft', 480, 280]);
   expect(area).toEqual({ left: 40, top: 40, right: 440, bottom: 240 });
   expect(screen.getByText('Lửa')).toHaveAttribute('lang', 'vi');
+});
+
+it('shows the words as large as the English, and in its colour', async () => {
+  const picture = (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(Array.from({ length: w * h }, (_, i) => (i % 5 ? [20, 20, 20, 255] : [240, 200, 90, 255])).flat()) });
+  const canvas = { drawImage, getImageData: picture, createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, fillRect() {} };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(canvas as never);
+  open();
+  await drag([400, 200], [200, 100]);
+  const style = screen.getByText('Lửa').style;
+  expect(style.fontSize).toBe('32px');
+  expect(style.color.match(/\d+/g)).toEqual(['240', '200', '90']);
 });
 
 it('works in the pixels of a smaller picture', async () => {

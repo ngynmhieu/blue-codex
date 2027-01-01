@@ -49,7 +49,10 @@ half a sentence cannot be translated and a list must stay a list.
   up at the left, the middle or the right, the text above has no end mark, **and** either the
   row begins with a small letter (or with a number, under four words or more), or the row above is a long one (six words or more) that fills
   the paragraph. So names under each other stay apart.
-- A short row over a description is its **heading**, and is shown in gold.
+- A short row over a description is its **heading**.
+- Each text also gets `capital`, how high its capital letters are, so the window can show the
+  Vietnamese as large. A word's box fits its own letters ("on" is lower than "On", "Up" reaches
+  under the line), so each word is corrected for that, and the middle value counts.
 - Left out: numbers, and marks without a word of three letters, such as "HP" or "Lv. 6". The
   model only makes things up for those. The [menu words](#the-games-words) stay.
 

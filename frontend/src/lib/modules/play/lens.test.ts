@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import type { Area } from './api';
-import { placeTexts, type LensText } from './lens';
+import { placeTexts, sizeFor, type LensText } from './lens';
 
 const box = (left: number, top: number, right: number, bottom: number): Area => ({ left, top, right, bottom });
-const text = (vi: string, area: Area, more: Partial<LensText> = {}): LensText => ({ en: vi, vi, area, rows: 1, heading: false, ...more });
+const text = (vi: string, area: Area, more: Partial<LensText> = {}): LensText => ({ en: vi, vi, area, rows: 1, heading: false, size: 42, colour: null, ...more });
 /** Letters half as wide as high. */
 const height = (vi: string, width: number, size: number) => Math.ceil((vi.length * size) / 2 / width) * size * 1.15;
 const list = (left: number, ...names: string[]) => names.map((name, n) => text(name, box(left, 200 + 70 * n, left + 200, 230 + 70 * n)));
@@ -14,6 +14,21 @@ it('puts a list beside the area, each text at its own row, on the side with more
   expect(left.texts.map((t) => [t.left, t.align, t.size, t.top + (42 * 1.15) / 2])).toEqual([[544, 'left', 42, 215], [544, 'left', 42, 285]]);
   const right = placeTexts(list(1500, 'Lửa', 'Băng'), box(1450, 180, 1800, 320), height);
   expect(right.texts.map((t) => [t.left, t.width, t.align])).toEqual([[46, 1360, 'right'], [46, 1360, 'right']]);
+});
+
+it('is as large as the English, and has its colour', () => {
+  expect([sizeFor(23), sizeFor(5), sizeFor(300)]).toEqual([37, 24, 90]);
+  const area = box(280, 200, 1100, 300);
+  const name = text('Nhẫn', box(300, 210, 500, 240), { heading: true, size: 60, colour: 'rgb(240 200 90)' });
+  const words = text('Tăng tốc độ.', box(300, 250, 900, 280), { size: 30 });
+  const placed = placeTexts([name, words], area, height).texts;
+  expect(placed.map((t) => [t.size, t.colour])).toEqual([[60, 'rgb(240 200 90)'], [30, null]]);
+  expect(placed[1].top, 'under the larger name').toBeCloseTo(328 + 69 + 12);
+});
+
+it('gives the names of a list one size when the measures differ a little', () => {
+  const names = list(150, 'Lửa', 'Băng', 'Đất').map((t, n) => ({ ...t, size: [36, 40, 37][n] }));
+  expect(placeTexts(names, box(120, 180, 500, 400), height).texts.map((t) => t.size)).toEqual([37, 37, 37]);
 });
 
 it('joins two columns of a list into one line', () => {

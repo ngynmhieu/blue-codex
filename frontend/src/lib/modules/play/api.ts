@@ -107,6 +107,8 @@ export interface Found {
   rows: number;
   /** A name over a description. */
   heading: boolean;
+  /** How high its capital letters are, in the same pixels. */
+  capital: number;
 }
 
 export interface Answer {

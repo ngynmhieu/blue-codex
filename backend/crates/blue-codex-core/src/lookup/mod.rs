@@ -41,6 +41,8 @@ pub struct Found {
     pub area: Area,
     pub rows: u32,
     pub heading: bool,
+    /// How high its capital letters are, in the same pixels.
+    pub capital: f32,
 }
 
 #[derive(Debug, Default, PartialEq, Serialize)]
@@ -77,6 +79,7 @@ fn read_twice(engine: &mut dyn OcrEngine, picture: &Picture, area: Area) -> Resu
     let mut texts = rows::texts(lines, area.times(2.0));
     for text in &mut texts {
         text.area = text.area.times(0.5);
+        text.capital *= 0.5;
     }
     Ok(texts)
 }
@@ -94,7 +97,7 @@ pub fn answer(
     let model = translator.model().to_string();
     let mut problem = None;
     let mut found = Vec::new();
-    for Text { en, area, rows, heading } in texts {
+    for Text { en, area, rows, heading, capital } in texts {
         let told = words.in_text(&en);
         let line = told_line(&told);
         let known = words.whole(&en).or_else(|| kept.find(&en, &model, &line)).map(String::from);
@@ -114,7 +117,7 @@ pub fn answer(
             }
         });
         if let Some(vi) = vi {
-            found.push(Found { en, vi, area, rows, heading });
+            found.push(Found { en, vi, area, rows, heading, capital });
         }
     }
     // The answer matters more than keeping it.
@@ -192,7 +195,7 @@ mod tests {
     }
 
     fn texts(all: &[&str]) -> Vec<Text> {
-        all.iter().map(|en| Text { en: en.to_string(), area: AREA, rows: 1, heading: false }).collect()
+        all.iter().map(|en| Text { en: en.to_string(), area: AREA, rows: 1, heading: false, capital: 20.0 }).collect()
     }
 
     fn vietnamese(answer: &Answer) -> Vec<&str> {

@@ -202,8 +202,9 @@ When the player drags over text in Play (`play/widgets/Lens.svelte`):
   the words must stand on the area itself does it go dark too.
 - While the answer is made the edge moves slowly, like burning paper; with reduced motion it
   stands still. Hieu turned down gold dots, a soft glow, a border of stars and a light passing over.
-- The Vietnamese looks like a subtitle, with the shadow at full strength. The name over a
-  description is gold (`--gold-bright`). The app's own sentences use `--subtitle-mark`, weight 500.
+- The Vietnamese looks like a subtitle, with the shadow at full strength, but as large as the
+  game's own text and in its colour (`play/colour.ts`, never a fixed value). Where that colour is too dark
+  to keep, it is the subtitles' ink, and gold (`--gold-bright`) for the name over a description. The app's own sentences use `--subtitle-mark`, weight 500.
 - The mouse over the game is the quill.
 
 ## Tokens at a glance
